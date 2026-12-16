@@ -1,0 +1,2004 @@
+// ENGINE START
+                                   
+                        
+function m4()      { const m = new Float32Array(16); m[0] = 1; m[5] = 1; m[10] = 1; m[15] = 1; return m; }
+function mMul(a     , b     )      { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; }
+function mPersp(fovy        , asp        , n        , f        )      { const t = 1 / Math.tan(fovy / 2); const m = new Float32Array(16); m[0] = t / asp; m[5] = t; m[10] = (f + n) / (n - f); m[11] = -1; m[14] = 2 * f * n / (n - f); return m; }
+function mT(x        , y        , z        )      { const m = m4(); m[12] = x; m[13] = y; m[14] = z; return m; }
+function mRY(a        )      { const m = m4(); const c = Math.cos(a), s = Math.sin(a); m[0] = c; m[2] = -s; m[8] = s; m[10] = c; return m; }
+function mRX(a        )      { const m = m4(); const c = Math.cos(a), s = Math.sin(a); m[5] = c; m[6] = s; m[9] = -s; m[10] = c; return m; }
+function mRZ(a        )      { const m = m4(); const c = Math.cos(a), s = Math.sin(a); m[0] = c; m[1] = s; m[4] = -s; m[5] = c; return m; }
+function mS(x        , y        , z        )      { const m = m4(); m[0] = x; m[5] = y; m[10] = z; return m; }
+function mC(...ms       )      { let r = ms[0]; for (let i = 1; i < ms.length; i++) r = mMul(r, ms[i]); return r; }
+function hex(h        )     { const v = parseInt(h.replace("#", ""), 16); return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255]; }
+function mix3(a    , b    , t        )     { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+function rnd(seed        )               { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function hash2(x        , y        )         { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+function vnoise(x        , y        )         { const ix = Math.floor(x), iy = Math.floor(y); let fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1); return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; }
+function fbm2(x        , y        )         { let s = 0, a = 0.5; for (let i = 0; i < 5; i++) { s += a * vnoise(x, y); x *= 2.03; y *= 2.03; a *= 0.5; } return s; }
+
+// Materials: 0 matte,1 gloss,2 terrazzo,3 wood floor,4 asphalt,5 lava,6 water,7 glass,8 emissive,9 screen tex,10 v-slats,11 runway,12 stone,13 moss/grass,14 alpha tex,15 aurora,16 snowy,17 sky,18 h-slats/shutter,19 metal. +20 = indoor lighting
+const IN = 20;
+class MB {
+  d           = [];
+  t             = null;
+  v(x        , y        , z        , nx        , ny        , nz        , c    , u        , w        , mat        ) {
+    const m = this.t;
+    if (m) {
+      const X = m[0] * x + m[4] * y + m[8] * z + m[12], Y = m[1] * x + m[5] * y + m[9] * z + m[13], Z = m[2] * x + m[6] * y + m[10] * z + m[14];
+      let NX = m[0] * nx + m[4] * ny + m[8] * nz, NY = m[1] * nx + m[5] * ny + m[9] * nz, NZ = m[2] * nx + m[6] * ny + m[10] * nz;
+      const l = Math.hypot(NX, NY, NZ) || 1; NX /= l; NY /= l; NZ /= l;
+      this.d.push(X, Y, Z, NX, NY, NZ, c[0], c[1], c[2], u, w, mat);
+    } else this.d.push(x, y, z, nx, ny, nz, c[0], c[1], c[2], u, w, mat);
+  }
+  tri(a    , b    , c    , col    , mat        , ua           = [0, 0], ub           = [0, 0], uc           = [0, 0]) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    this.v(a[0], a[1], a[2], nx, ny, nz, col, ua[0], ua[1], mat); this.v(b[0], b[1], b[2], nx, ny, nz, col, ub[0], ub[1], mat); this.v(c[0], c[1], c[2], nx, ny, nz, col, uc[0], uc[1], mat);
+  }
+  quad(a    , b    , c    , d    , col    , mat        , uv           = [0, 0, 1, 1]) {
+    this.tri(a, b, c, col, mat, [uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]]);
+    this.tri(a, c, d, col, mat, [uv[0], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]);
+  }
+  box(x0        , y0        , z0        , x1        , y1        , z1        , col    , mat        , skip = "") {
+    if (skip.indexOf("t") < 0) this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], col, mat);
+    if (skip.indexOf("b") < 0) this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], col, mat);
+    if (skip.indexOf("s") < 0) this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col, mat);
+    if (skip.indexOf("n") < 0) this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], col, mat);
+    if (skip.indexOf("e") < 0) this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], col, mat);
+    if (skip.indexOf("w") < 0) this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], col, mat);
+  }
+  // centered box
+  cb(cx        , cy        , cz        , sx        , sy        , sz        , col    , mat        , skip = "") { this.box(cx - sx / 2, cy - sy / 2, cz - sz / 2, cx + sx / 2, cy + sy / 2, cz + sz / 2, col, mat, skip); }
+  // lathe along z: profile [z, r] pairs, center (0,cy,0), optional y-scale
+  lathe(prof            , seg        , colf                                , mat        , cy = 0, ys = 1, a0 = 0, a1 = Math.PI * 2) {
+    for (let i = 0; i < prof.length - 1; i++) {
+      const [z0, r0] = prof[i], [z1, r1] = prof[i + 1];
+      for (let j = 0; j < seg; j++) {
+        const t0 = a0 + (a1 - a0) * j / seg, t1 = a0 + (a1 - a0) * (j + 1) / seg;
+        const p = (z        , r        , t        )     => [Math.cos(t) * r, cy + Math.sin(t) * r * ys, z];
+        const tm = (t0 + t1) / 2, zm = (z0 + z1) / 2;
+        if (r0 < 1e-4 && r1 < 1e-4) continue;
+        this.quad(p(z0, r0, t0), p(z0, r0, t1), p(z1, r1, t1), p(z1, r1, t0), colf(tm, zm), mat);
+      }
+    }
+  }
+  tube(a    , b    , r        , seg        , col    , mat        ) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]; const L = Math.hypot(dx, dy, dz) || 1;
+    const ax     = [dx / L, dy / L, dz / L]; let up     = Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    let u     = [ax[1] * up[2] - ax[2] * up[1], ax[2] * up[0] - ax[0] * up[2], ax[0] * up[1] - ax[1] * up[0]]; const ul = Math.hypot(u[0], u[1], u[2]); u = [u[0] / ul, u[1] / ul, u[2] / ul];
+    const w     = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]];
+    for (let j = 0; j < seg; j++) {
+      const t0 = j / seg * Math.PI * 2, t1 = (j + 1) / seg * Math.PI * 2;
+      const o = (t        , p    )     => [p[0] + (u[0] * Math.cos(t) + w[0] * Math.sin(t)) * r, p[1] + (u[1] * Math.cos(t) + w[1] * Math.sin(t)) * r, p[2] + (u[2] * Math.cos(t) + w[2] * Math.sin(t)) * r];
+      this.quad(o(t0, a), o(t1, a), o(t1, b), o(t0, b), col, mat);
+    }
+  }
+  disc(cx        , cy        , cz        , r        , seg        , col    , mat        ) {
+    for (let j = 0; j < seg; j++) { const t0 = j / seg * Math.PI * 2, t1 = (j + 1) / seg * Math.PI * 2; this.tri([cx, cy, cz], [cx + Math.cos(t1) * r, cy, cz + Math.sin(t1) * r], [cx + Math.cos(t0) * r, cy, cz + Math.sin(t0) * r], col, mat); }
+  }
+  cylY(cx        , cz        , y0        , y1        , r        , seg        , col    , mat        ) { this.tube([cx, y0, cz], [cx, y1, cz], r, seg, col, mat); this.disc(cx, y1, cz, r, seg, col, mat); }
+  withT(m     , f            ) { const old = this.t; this.t = old ? mMul(old, m) : m; f(); this.t = old; }
+}
+
+const VS = [
+  "attribute vec3 aP; attribute vec3 aN; attribute vec3 aC; attribute vec2 aU; attribute float aM;",
+  "uniform mat4 uVP; uniform mat4 uModel;",
+  "varying vec3 vP; varying vec3 vN; varying vec3 vC; varying vec2 vU; varying float vM;",
+  "void main(){ vec4 w = uModel*vec4(aP,1.0); vP=w.xyz; vN=(uModel*vec4(aN,0.0)).xyz; vC=aC; vU=aU; vM=aM; gl_Position=uVP*w; }"
+].join("\n");
+const FS = [
+  "precision highp float;",
+  "varying vec3 vP; varying vec3 vN; varying vec3 vC; varying vec2 vU; varying float vM;",
+  "uniform sampler2D uTex; uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uSkyTop; uniform vec3 uGround; uniform vec3 uFog; uniform vec3 uCam;",
+  "uniform float uFogD; uniform float uTime; uniform float uNight; uniform float uSnow; uniform float uAlarm; uniform float uWet; uniform vec4 uTint; uniform float uAlpha;",
+  "float h(vec2 p){ p=mod(p,512.0); return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }",
+  "float n(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1.0,0.0)),f.x),mix(h(i+vec2(0.0,1.0)),h(i+vec2(1.0,1.0)),f.x),f.y); }",
+  "float fbm(vec2 p){ float s=0.0; float a=0.5; for(int i=0;i<4;i++){ s+=a*n(p); p=p*2.03+vec2(1.7,9.2); a*=0.5; } return s; }",
+  "vec3 skyCol(vec3 d){",
+  "  float y=max(d.y,0.0); vec3 c=mix(uSky,uSkyTop,pow(y,0.55));",
+  "  vec3 L=normalize(uSun); float sd=max(dot(d,L),0.0); c+=uSunCol*(pow(sd,8.0)*0.25+pow(sd,300.0)*1.5)*(1.0-uSnow*0.8);",
+  "  vec2 cp=d.xz/(d.y+0.12)*1.6; float cl=fbm(cp+vec2(uTime*0.01,0.0)); cl=smoothstep(0.35,0.85,cl)*smoothstep(0.0,0.15,d.y);",
+  "  c=mix(c,mix(uSky*1.08+0.04,uSkyTop*0.7,0.3)*(1.0-uNight*0.75),cl*0.75);",
+  "  if(uNight>0.01){ float st=step(0.997,h(floor(d.xz/(d.y+0.3)*300.0))); c+=vec3(st)*uNight*(1.0-cl)*smoothstep(0.05,0.3,d.y);",
+  "    float ax=d.x/(d.y+0.25); float az=d.z/(d.y+0.25); float band=sin(ax*2.0+fbm(vec2(az*1.5,uTime*0.05))*4.0+uTime*0.1);",
+  "    float cur=exp(-pow((az+1.2+sin(ax*1.3+uTime*0.07)*0.5)*2.2,2.0))*(0.6+0.4*band)*smoothstep(0.05,0.35,d.y);",
+  "    float rays=0.6+0.4*sin(ax*40.0+fbm(vec2(ax*6.0,uTime*0.2))*6.0);",
+  "    c+=vec3(0.15,1.0,0.45)*cur*rays*uNight*0.7*(1.0-cl*0.8)+vec3(0.5,0.1,0.6)*cur*cur*0.15*uNight; }",
+  "  return c; }",
+  "void main(){",
+  "  float m=vM; float ind=0.0; if(m>19.5){ ind=1.0; m-=20.0; }",
+  "  vec3 base=vC*uTint.rgb; float gloss=0.0; float alpha=uAlpha; bool unlit=false;",
+  "  vec3 N=normalize(vN); vec3 V=normalize(uCam-vP); float dist=length(uCam-vP); if(dot(N,V)<0.0) N=-N;",
+  "  if(m<0.5){ }",
+  "  else if(m<1.5){ gloss=0.55; }",
+  "  else if(m<2.5){ float s=h(floor(vP.xz*38.0)); float fd=smoothstep(0.03,0.01,dist*0.0013/max(abs(dot(N,V)),0.02)); float fg2=smoothstep(0.12,0.04,dist*0.0013/max(abs(dot(N,V)),0.02)); base*=0.9+0.16*n(vP.xz*2.5)+0.06*n(vP.xz*0.4); if(s>0.97) base+=vec3(0.08)*fd; else if(s>0.9) base+=vec3(0.03,0.027,0.02)*fd; base+=vec3(0.03)*(1.0-fd)*0.0; vec2 g=abs(fract(vP.xz/1.2)-0.5); if(max(g.x,g.y)>0.492) base*=mix(0.93,0.72,fg2); gloss=0.75; }",
+  "  else if(m<3.5){ float row=floor(vP.z/0.22); float off=h(vec2(row,3.0))*1.8; float col=floor((vP.x+off)/1.8); float r=h(vec2(row,col)); float fd=smoothstep(0.07,0.025,dist*0.0013/max(abs(dot(N,V)),0.02)); base*=0.92+0.16*n(vP.xz*vec2(0.35,1.2)); base*=0.8+0.3*mix(0.5,r,fd*fd); base*=1.0-0.05*fd+0.05*fd*sin(vP.z*95.0+r*20.0+n(vP.xz*vec2(0.9,5.0))*3.0); float e=fract(vP.z/0.22); if(e<0.05) base*=mix(0.9,0.62,fd); gloss=0.4; }",
+  "  else if(m<4.5){ float k=fbm(vP.xz*0.35); base*=0.72+0.5*k+0.18*(h(floor(vP.xz*25.0))-0.5); float wp=smoothstep(0.45,0.7,n(vP.xz*0.06)); base*=1.0-wp*uWet*0.35; gloss=uWet*(0.25+0.75*wp); }",
+  "  else if(m<5.5){ float k=fbm(vP.xz*0.03); float mo=smoothstep(0.42,0.68,fbm(vP.xz*0.006+3.0)); base=mix(vec3(0.2,0.19,0.18),vec3(0.42,0.46,0.27),mo)*(0.6+0.8*k); base=mix(base,vec3(0.92,0.94,0.97),uSnow*smoothstep(0.3,0.9,N.y)*(0.6+0.4*k)); }",
+  "  else if(m<6.5){ vec2 w=vP.xz*0.04; float a1=n(w+vec2(uTime*0.08,0.0)); float a2=n(w*2.7-vec2(0.0,uTime*0.11)); N=normalize(vec3((a1-0.5)*0.25,1.0,(a2-0.5)*0.25)); base=vec3(0.03,0.09,0.13); gloss=1.0; }",
+  "  else if(m<7.5){ gloss=1.0; }",
+  "  else if(m<8.5){ unlit=true; }",
+  "  else if(m<9.5){ vec2 uu=vU; if(!gl_FrontFacing) uu.x=1.0-uu.x; base=texture2D(uTex,uu).rgb; unlit=true; }",
+  "  else if(m<10.5){ float s=fract((vP.x+vP.z)*7.0); base*=s<0.55?1.0:0.5; }",
+  "  else if(m<11.5){ float u=vU.x; float v=vU.y; float av=abs(v); float L=3060.0; float mk=0.0;",
+  "    float k=fbm(vP.xz*0.3); base=vec3(0.2,0.2,0.21)*(0.75+0.5*k);",
+  "    float tire=smoothstep(14.0,2.0,av)*(smoothstep(250.0,450.0,u)*smoothstep(1100.0,800.0,u)+smoothstep(L-250.0,L-450.0,u)*smoothstep(L-1100.0,L-800.0,u)); base*=1.0-tire*0.55*n(vP.xz*vec2(0.05,0.8));",
+  "    if(av<0.5 && fract(u/50.0)<0.6 && u>70.0 && u<L-70.0) mk=1.0;",
+  "    if(av>28.0 && av<29.0) mk=1.0;",
+  "    float uu=min(u,L-u); if(uu>6.0 && uu<36.0 && av>3.0 && av<27.5 && fract((av-3.0)/3.6)<0.5) mk=1.0;",
+  "    if(uu>400.0 && uu<460.0 && av>6.0 && av<16.0) mk=1.0;",
+  "    for(int i=1;i<6;i++){ float c=150.0*float(i); if(i==2) continue; if(uu>c && uu<c+22.5 && av>6.0 && av<7.8+float(6-i)*0.6) mk=1.0; if(uu>c && uu<c+22.5 && av>9.0 && av<10.8 && i<4) mk=1.0; }",
+  "    if(uu<1.0) mk=1.0;",
+  "    base=mix(base,vec3(0.9),mk*(0.85+0.15*k)); base=mix(base,vec3(0.93,0.95,0.98),uSnow*0.3*(1.0-mk)); gloss=uWet*0.6; }",
+  "  else if(m<12.5){ base*=0.62+0.6*fbm(vec2(vP.x+vP.z,vP.y)*2.5); }",
+  "  else if(m<13.5){ float k=fbm(vP.xz*0.4); base*=0.65+0.6*k; base=mix(base,vec3(0.93,0.95,0.98),uSnow*0.8); }",
+  "  else if(m<14.5){ vec2 uu=vU; if(!gl_FrontFacing) uu.x=1.0-uu.x; vec4 t=texture2D(uTex,uu); base=t.rgb*vC; alpha=t.a*uAlpha; unlit=true; }",
+  "  else if(m<15.5){ vec2 q=vU; float t=uTime*0.25; vec3 c=mix(vec3(0.01,0.04,0.07),vec3(0.02,0.12,0.16),q.y);",
+  "    float st=step(0.996,h(floor(q*vec2(600.0,200.0)))); c+=st*0.8*q.y;",
+  "    for(int i=0;i<3;i++){ float fi=float(i); float x=q.x*3.0+fi*1.7; float cy=0.55+0.12*sin(x*1.4+t+fi)+0.08*fbm(vec2(x*2.0,t+fi)); float d=q.y-cy; float cur=exp(-d*d*60.0)+smoothstep(0.0,0.35,d)*exp(-d*5.0)*0.9; float r=0.55+0.45*sin(q.x*90.0+fbm(vec2(q.x*12.0,t*2.0))*8.0+fi); c+=vec3(0.1,0.95,0.45)*cur*r*(0.55-fi*0.12)+vec3(0.3,0.9,0.8)*cur*0.1; }",
+  "    float hill=0.22+0.05*sin(q.x*9.0)+0.03*sin(q.x*23.0+1.0); if(q.y<hill){ c=vec3(0.01,0.02,0.03); if(q.y<0.12){ float rf=0.12-q.y; c+=vec3(0.06,0.5,0.25)*exp(-rf*18.0)*(0.5+0.5*sin(q.x*200.0+t*3.0))*0.4; } }",
+  "    base=c*1.25; unlit=true; }",
+  "  else if(m<16.5){ base=mix(vC,vec3(0.94,0.96,1.0),uSnow*smoothstep(0.2,0.8,N.y)); }",
+  "  else if(m<17.5){ vec3 d=normalize(vP-uCam); gl_FragColor=vec4(skyCol(d),1.0); return; }",
+  "  else if(m<18.5){ float s=fract(vP.y*7.0); base*=s<0.75?1.0:0.55; gloss=0.4; }",
+  "  else if(m<19.5){ gloss=0.8; base*=0.9+0.2*n(vP.xy*4.0+vP.zy*4.0); }",
+  "  vec3 col;",
+  "  if(unlit){ col=base*(1.0+uTint.a); }",
+  "  else {",
+  "    vec3 L=normalize(uSun); vec3 R=reflect(-V,N); float fr=pow(1.0-max(dot(N,V),0.0),4.0);",
+  "    if(ind>0.5){",
+  "      vec3 Li=normalize(vec3(0.25,1.0,0.35)); float d=max(dot(N,Li),0.0);",
+  "      float pool=pow(max(0.0,sin(vP.x*0.52)*sin(vP.z*0.52)),2.0); float up=smoothstep(0.5,1.0,N.y); float wallG=(1.0-abs(N.y))*clamp(0.75+fract(vP.y/6.0)*0.4,0.0,1.2); col=base*(vec3(1.0,0.93,0.82)*(0.55+0.5*d)+vec3(1.0,0.8,0.55)*pool*up*0.35+vec3(1.0,0.86,0.68)*wallG*0.12+mix(vec3(0.3,0.27,0.24),vec3(0.55,0.58,0.62),N.y*0.5+0.5)*0.22);",
+  "      float strip=smoothstep(0.82,1.0,sin(vP.x*0.9)*0.5+0.5)*smoothstep(0.7,1.0,R.y);",
+  "      col+=gloss*(vec3(1.0,0.97,0.9)*strip*0.35+pow(max(dot(R,Li),0.0),30.0)*0.25+fr*0.15);",
+  "    } else {",
+  "      float d=max(dot(N,L),0.0); vec3 amb=mix(uGround,uSky,N.y*0.5+0.5);",
+  "      col=base*(amb+uSunCol*d);",
+  "      float sp=pow(max(dot(R,L),0.0),60.0);",
+  "      vec3 env=skyCol(normalize(vec3(R.x,abs(R.y),R.z)));",
+  "      col=mix(col,env*0.9,gloss*(0.08+fr*0.6))+uSunCol*sp*gloss*1.2;",
+  "      float tb=length(max(abs(vP.xz-vec2(10.0,-80.0))-vec2(230.0,140.0),0.0)); col+=vec3(1.0,0.75,0.45)*uNight*exp(-tb/45.0)*0.35*(m>3.5&&m<4.5?1.0:0.4); float fz=length(max(abs(vP.xz-vec2(25.0,105.0))-vec2(175.0,100.0),0.0)); col+=base*vec3(1.0,0.86,0.68)*uNight*exp(-fz/30.0)*smoothstep(45.0,0.0,vP.y)*(m>15.5&&m<16.5?1.3:0.85);",
+  "    }",
+  "    if(m>6.5&&m<7.5){ col=mix(base*0.35,col,0.6)+vec3(1.0,0.82,0.55)*uNight*0.6*ind; alpha=uAlpha*(0.25+fr*0.5+uNight*0.25*ind); }",
+  "  }",
+  "  if(ind>0.5) col+=vec3(1.0,0.05,0.02)*uAlarm*0.35;",
+  "  float fg=1.0-exp(-uFogD*dist); vec3 fc=uFog; col=mix(col,fc,clamp(fg,0.0,1.0));",
+  "  gl_FragColor=vec4(col,alpha);",
+  "}"
+].join("\n");
+const PVS = [
+  "attribute vec3 aP; attribute vec4 aC; attribute float aS; uniform mat4 uVP; uniform vec3 uCam; uniform float uScale; varying vec4 vC;",
+  "void main(){ vC=aC; gl_Position=uVP*vec4(aP,1.0); float d=length(uCam-aP); gl_PointSize=clamp(aS*uScale/max(d,0.5),1.5,64.0); }"
+].join("\n");
+const PFS = [
+  "precision mediump float; varying vec4 vC;",
+  "void main(){ vec2 q=gl_PointCoord-0.5; float r=length(q)*2.0; float a=exp(-r*r*4.0)+0.6*smoothstep(0.35,0.0,r); gl_FragColor=vec4(vC.rgb*a*vC.a,1.0); }"
+].join("\n");
+
+                                                                             
+                                                                                                              
+function mkProg(gl                       , vs        , fs        , unis          , atts          )       {
+  const sh = (t        , s        ) => { const o = gl.createShader(t)               ; gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error("shader: " + gl.getShaderInfoLog(o)); return o; };
+  const p = gl.createProgram()                ; gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("link: " + gl.getProgramInfoLog(p));
+  const u                                              = {}; for (const n of unis) u[n] = gl.getUniformLocation(p, n);
+  const a                         = {}; for (const n of atts) a[n] = gl.getAttribLocation(p, n);
+  return { p, u, a };
+}
+function mkMesh(gl                       , mb    , tex                      = null)       {
+  const buf = gl.createBuffer()               ; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mb.d), gl.STATIC_DRAW);
+  return { buf, count: mb.d.length / 12, tex };
+}
+function mkTex(gl                       , cv                   )               {
+  const t = gl.createTexture()                ; gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+  const pot = (cv.width & (cv.width - 1)) === 0 && (cv.height & (cv.height - 1)) === 0; if (pot) gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pot ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+function updTex(gl                       , t              , cv                   ) {
+  gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); if ((cv.width & (cv.width - 1)) === 0 && (cv.height & (cv.height - 1)) === 0) gl.generateMipmap(gl.TEXTURE_2D);
+}
+function cnv(w        , h        )                                                { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")                            ]; }
+
+
+// ---------- Flights ----------
+                                                                                                                                                
+const AIRLINES                                                                 = {
+  Icelandair: { tail: "#1b3f94", stripe: "#e0218a", name: "Icelandair" },
+  PLAY: { tail: "#f0145a", stripe: "#ffffff", name: "Play" },
+  easyJet: { tail: "#ff6a00", stripe: "#ffffff", name: "easyJet" },
+  Finnair: { tail: "#ffffff", stripe: "#0b1560", name: "Finnair" },
+  "Wizz Air": { tail: "#c6007e", stripe: "#252161", name: "Wizz Air" },
+  Neos: { tail: "#00a7a0", stripe: "#ffffff", name: "Neos" },
+  SAS: { tail: "#0b1c5c", stripe: "#ffffff", name: "SAS" },
+  Delta: { tail: "#0a2b5c", stripe: "#c01933", name: "Delta" },
+};
+function hm(m        )         { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mi = m % 60; return (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi; }
+function parseHM(s        )                { const r = /^(\d{1,2}):(\d{2})$/.exec(s.trim()); if (!r) return null; return parseInt(r[1], 10) * 60 + parseInt(r[2], 10); }
+function mkFlights()           {
+  const L                                                     = [
+    ["Icelandair", "FI204", "Copenhagen", "05:55", "C22", "SK6163"], ["PLAY", "OG400", "Paris CDG", "06:00", "C24", ""],
+    ["PLAY", "OG700", "Berlin Brandenburg", "06:00", "A13", ""], ["Icelandair", "FI306", "Stockholm Arlanda", "06:10", "A11", "SK6156"],
+    ["PLAY", "OG900", "Copenhagen", "06:25", "C28", ""], ["Icelandair", "FI450", "London Heathrow", "06:35", "D22", "B65672"],
+    ["Icelandair", "FI532", "Munich", "06:40", "A15", "B65632"], ["PLAY", "OG460", "Amsterdam", "06:40", "A12", ""],
+    ["Icelandair", "FI416", "Dublin", "06:45", "D15", "B65676"], ["easyJet", "EZY3316", "Edinburgh", "06:50", "D24", ""],
+    ["Icelandair", "FI520", "Frankfurt", "06:55", "A14", "B65620"], ["Icelandair", "FI318", "Oslo", "07:00", "C26", "AY6818"],
+    ["Icelandair", "FI614", "New York JFK", "07:05", "D28", "B65614"], ["Finnair", "AY996", "Helsinki", "07:10", "A16", ""],
+    ["Icelandair", "FI544", "Paris CDG", "07:15", "A1", "B65644"], ["Icelandair", "FI470", "London Gatwick", "07:20", "D16", "B65670"],
+    ["Neos", "NO4924", "Tenerife South", "07:25", "C31", ""], ["Icelandair", "FI500", "Amsterdam", "07:30", "A2", "B65660"],
+    ["Icelandair", "FI853", "Chicago", "07:35", "D26", "B65853"], ["Wizz Air", "W68090", "Vilnius", "07:45", "A3", ""],
+    ["Icelandair", "FI596", "Barcelona", "07:50", "A4", ""], ["Icelandair", "FI681", "Seattle", "07:55", "D31", "AS6681"],
+    ["Icelandair", "FI342", "Helsinki", "08:00", "A6", "B65650"], ["Icelandair", "FI440", "Manchester", "08:10", "D33", "B65656"],
+  ];
+  return L.map(r => ({ airline: r[0], code: r[1], dest: r[2], time: parseHM(r[3])          , gate: r[4], est: null, status: "Auto", share: r[5] }));
+}
+const STATUSES = ["Auto", "On time", "Go to Gate", "Boarding", "Closing", "Gate Closed", "Delayed", "Cancelled", "Departed", "Final call"];
+function fTime(f        )         { return f.est !== null ? f.est : f.time; }
+function fStatus(f        , now        )                                                    {
+  const t = fTime(f); const d = t - now;
+  if (f.status !== "Auto") return { text: f.status, gateShown: f.status !== "Cancelled", key: f.status };
+  if (d > 50) return { text: "Gate shown at " + hm(t - 50), gateShown: false, key: "wait" };
+  if (d > 30) return { text: "Go to Gate", gateShown: true, key: "Go to Gate" };
+  if (d > 20) return { text: "Boarding", gateShown: true, key: "Boarding" };
+  if (d > 15) return { text: "Closing", gateShown: true, key: "Closing" };
+  if (d > 0) return { text: "Gate Closed", gateShown: true, key: "Gate Closed" };
+  return { text: "Departed", gateShown: true, key: "Departed" };
+}
+function gateColor(g        )         { const c = g.charAt(0); return c === "A" ? "#e4235a" : c === "C" ? "#95cf1f" : c === "D" ? "#1f7fe8" : "#1f3fb0"; }
+function walkMin(g        )         { const c = g.charAt(0); const n = parseInt(g.slice(1), 10) || 0; return c === "A" ? (n >= 11 ? 5 : 3) : c === "C" ? 10 : 15; }
+
+// ---------- 2D drawing helpers ----------
+const FONT = "Helvetica Neue, Helvetica, Arial, sans-serif";
+function font(c                          , px        , w = 700) { c.font = w + " " + px + "px " + FONT; }
+function fitText(c                          , s        , x        , y        , maxW        ) { const w = c.measureText(s).width; if (w > maxW) { c.save(); c.translate(x, y); c.scale(maxW / w, 1); c.fillText(s, 0, 0); c.restore(); } else c.fillText(s, x, y); }
+function rr(c                          , x        , y        , w        , h        , r        ) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function tailMark(c                          , airline        , x        , y        , s        ) {
+  const a = AIRLINES[airline] || AIRLINES.Icelandair;
+  c.save(); c.translate(x, y); c.beginPath(); c.moveTo(0, s); c.lineTo(s * 0.55, 0); c.lineTo(s * 1.05, 0); c.lineTo(s * 0.8, s); c.closePath();
+  c.fillStyle = a.tail === "#ffffff" ? "#e8eefc" : a.tail; c.fill();
+  c.beginPath(); c.moveTo(s * 0.05, s); c.lineTo(s * 0.6, 0); c.lineTo(s * 0.68, 0); c.lineTo(s * 0.13, s); c.closePath(); c.fillStyle = a.stripe; c.fill();
+  if (airline === "Icelandair") { c.fillStyle = "#fff"; c.beginPath(); c.moveTo(s * 0.45, s * 0.75); c.lineTo(s * 0.78, s * 0.25); c.lineTo(s * 0.86, s * 0.25); c.lineTo(s * 0.55, s * 0.75); c.fill(); c.fillRect(s * 0.52, s * 0.42, s * 0.28, s * 0.07); }
+  c.restore();
+}
+function walkIcon(c                          , x        , y        , s        ) { c.save(); c.strokeStyle = "#fff"; c.lineWidth = 2; c.strokeRect(x, y, s, s); c.fillStyle = "#fff"; c.beginPath(); c.arc(x + s * 0.55, y + s * 0.22, s * 0.1, 0, 7); c.fill(); c.lineWidth = s * 0.1; c.beginPath(); c.moveTo(x + s * 0.5, y + s * 0.35); c.lineTo(x + s * 0.45, y + s * 0.62); c.lineTo(x + s * 0.3, y + s * 0.85); c.moveTo(x + s * 0.45, y + s * 0.62); c.lineTo(x + s * 0.62, y + s * 0.85); c.moveTo(x + s * 0.3, y + s * 0.5); c.lineTo(x + s * 0.5, y + s * 0.38); c.lineTo(x + s * 0.68, y + s * 0.52); c.stroke(); c.restore(); }
+function boardBg(c                          , w        , h        ) { const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#1a3fe0"); g.addColorStop(1, "#2a5cf2"); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+
+                                                                             
+function drawBoardWide(c                          , fl          , o           )         {
+  const W = 1024, H = 640; boardBg(c, W, H);
+  const rows = 8; const pages = Math.max(1, Math.ceil(fl.length / rows)); const pg = o.page % pages; const list = fl.slice(pg * rows, pg * rows + rows);
+  const M = 34; const cols = [M + 50, 250, 560, 680, 790];
+  font(c, 24, 700); c.fillStyle = "#dfe8ff"; const hy = 34;
+  ["Flight", "Destination", "Time", "Gate", "Status"].forEach((t, i) => c.fillText(t, cols[i], hy));
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i]; const y = 46 + i * 64; const st = fStatus(f, o.now);
+    c.fillStyle = i % 2 ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.13)"; c.fillRect(M - 10, y, W - 2 * M + 20, 60);
+    if (f.code === o.mine) { c.strokeStyle = "#ffd84a"; c.lineWidth = 4; c.strokeRect(M - 9, y + 1, W - 2 * M + 18, 58); }
+    tailMark(c, f.airline, M, y + 12, 36);
+    c.fillStyle = "#fff"; font(c, 32, 800); fitText(c, f.code, cols[0], y + 36, 150); c.fillStyle = "#eef3ff"; font(c, 24, 700); fitText(c, f.airline, cols[0], y + 58, 158); c.fillStyle = "#fff"; fitText(c, f.dest, cols[1], y + 42, 295);
+    if (f.est !== null) { c.fillStyle = "#ffd84a"; c.fillText(hm(f.est), cols[2], y + 42); } else c.fillText(hm(f.time), cols[2], y + 42);
+    if (st.gateShown || f.status !== "Auto") { const g = st.gateShown ? f.gate : f.gate.charAt(0); c.fillStyle = gateColor(f.gate); rr(c, cols[3] - 4, y + 9, 84, 44, 20); c.fill(); c.fillStyle = f.gate.charAt(0) === "C" ? "#173300" : "#fff"; font(c, 28, 800); c.textAlign = "center"; c.fillText(g, cols[3] + 38, y + 41); c.textAlign = "left"; }
+    font(c, 28, 800); const sk = st.key;
+    c.fillStyle = sk === "Gate Closed" || sk === "Cancelled" ? "#ff9db4" : sk === "Boarding" || sk === "Final call" ? "#9dffb0" : "#ffffff";
+    if (sk !== "wait") { c.beginPath(); c.arc(cols[4] + 7, y + 31, 7, 0, 7); c.fill(); fitText(c, st.text, cols[4] + 22, y + 42, W - M - cols[4] - 26); }
+    else fitText(c, st.text, cols[4], y + 42, W - M - cols[4] - 4);
+  }
+  c.fillStyle = "rgba(5,20,110,0.55)"; c.fillRect(0, H - 76, W, 76);
+  c.fillStyle = "#cfe0ff"; font(c, 22, 600); c.fillText("Page " + (pg + 1) + "/" + pages, M, H - 30);
+  c.fillStyle = "#fff"; font(c, 24, 700); c.textAlign = "center"; fitText(c, o.msg || "Enjoy our free Wifi", W / 2, H - 42, 560);
+  font(c, 16, 500); c.fillText("Select Keflavik Airport Wifi as your network", W / 2, H - 16); c.textAlign = "left";
+  font(c, 26, 700); c.fillText(hm(o.now), W - M - 74, H - 30);
+  return pages;
+}
+function drawBoardTall(c                          , fl          , o           ) {
+  const W = 512, H = 1024; boardBg(c, W, H);
+  const rows = 8; const pages = Math.max(1, Math.ceil(fl.length / rows)); const pg = o.page % pages; const list = fl.slice(pg * rows, pg * rows + rows);
+  c.fillStyle = "#dfe8ff"; font(c, 22, 700); c.fillText("Flight", 36, 32); c.fillText("Destination", 160, 32); c.fillText("Time", 372, 32); c.fillText("Gate", 446, 32);
+  c.fillStyle = "rgba(255,255,255,0.5)"; c.fillRect(14, 42, W - 28, 2);
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i]; const y = 52 + i * 112; const st = fStatus(f, o.now);
+    if (f.code === o.mine) { c.fillStyle = "rgba(255,216,74,0.25)"; c.fillRect(10, y, W - 20, 108); }
+    tailMark(c, f.airline, 14, y + 14, 30);
+    c.fillStyle = "#fff"; font(c, 32, 800); fitText(c, f.code, 50, y + 42, 104);
+    if (f.share) { font(c, 19, 600); c.fillStyle = "#d6e2ff"; c.fillText(f.share, 52, y + 72); }
+    c.fillStyle = "#fff"; font(c, 32, 800); fitText(c, f.dest, 160, y + 42, 200); font(c, 28, 700); fitText(c, st.text, 160, y + 86, 270);
+    font(c, 32, 800); c.fillText(hm(fTime(f)), 368, y + 42);
+    if (st.gateShown) { c.fillStyle = gateColor(f.gate); rr(c, 432, y + 58, 70, 40, 18); c.fill(); c.fillStyle = f.gate.charAt(0) === "C" ? "#173300" : "#fff"; font(c, 26, 800); c.textAlign = "center"; c.fillText(f.gate, 467, y + 87); c.textAlign = "left"; }
+  }
+  c.fillStyle = "rgba(5,20,110,0.55)"; c.fillRect(0, H - 56, W, 56);
+  c.fillStyle = "#fff"; font(c, 22, 600); c.fillText("Page " + (pg + 1) + " / " + pages, 20, H - 20); c.fillText(hm(o.now), W - 86, H - 20);
+  c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.arc(W - 106, H - 28, 9, 0, 7); c.stroke(); c.beginPath(); c.moveTo(W - 106, H - 28); c.lineTo(W - 106, H - 34); c.moveTo(W - 106, H - 28); c.lineTo(W - 101, H - 26); c.stroke();
+}
+function drawCheckin(c                          , desk        , airline        , line2        , open         ) {
+  const W = 512, H = 256; const a = AIRLINES[airline] || AIRLINES.Icelandair;
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, open ? "#1b3fd8" : "#1a2340"); g.addColorStop(1, open ? "#0d2797" : "#0d1222"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(70, 78, 52, 0, 7); c.fill(); c.fillStyle = "#0d2797"; font(c, 52, 800); c.textAlign = "center"; c.fillText(String(desk), 70, 96); c.textAlign = "left";
+  tailMark(c, airline, 140, 38, 40); c.fillStyle = "#fff"; font(c, 38, 700); fitText(c, open ? a.name : "Closed", 196, 72, 300);
+  font(c, 24, 500); c.fillStyle = "#dce6ff"; fitText(c, open ? line2 : "Lokað / Closed", 140, 120, 360);
+  c.fillStyle = open ? "#ffffff" : "#33405e"; c.fillRect(0, 160, W, 4);
+  font(c, 26, 700); c.fillStyle = "#fff"; c.fillText(open ? "Bag drop  ·  Economy" : "Please use another desk", 24, 206);
+  font(c, 16, 600); c.fillStyle = "#9fb3ff"; c.fillText("KEFLAVIK AIRPORT", 24, 240); c.textAlign = "right"; c.fillText("Innritun / Check-in", W - 20, 240); c.textAlign = "left";
+}
+function drawGate(c                          , gate        , f               , now        ) {
+  const W = 512, H = 288; const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#14309e"); g.addColorStop(1, "#1d48d8"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = gateColor(gate); rr(c, 18, 16, 140, 70, 35); c.fill(); c.fillStyle = gate.charAt(0) === "C" ? "#173300" : "#fff"; font(c, 46, 800); c.textAlign = "center"; c.fillText(gate, 88, 67); c.textAlign = "left";
+  c.fillStyle = "#cfe0ff"; font(c, 18, 600); c.fillText("Hlið / Gate", 176, 40); font(c, 24, 700); c.fillStyle = "#fff"; c.fillText(hm(now), W - 84, 40);
+  if (!f) { font(c, 30, 700); c.fillStyle = "#fff"; c.fillText("Velkomin til Íslands", 24, 150); font(c, 22, 500); c.fillText("Welcome to Keflavík Airport", 24, 186); return; }
+  const st = fStatus(f, now);
+  tailMark(c, f.airline, 176, 52, 30); font(c, 26, 700); c.fillStyle = "#fff"; c.fillText(f.code, 216, 76);
+  font(c, 42, 800); fitText(c, f.dest, 24, 140, 464);
+  font(c, 24, 600); c.fillStyle = "#dce6ff"; c.fillText("Departure " + hm(f.time) + (f.est !== null ? "  →  " + hm(f.est) : ""), 24, 178);
+  const col = st.key === "Boarding" || st.key === "Final call" ? "#29d17a" : st.key === "Gate Closed" || st.key === "Cancelled" || st.key === "Departed" ? "#e8384f" : st.key === "Closing" ? "#ffb02e" : "#3a62ff";
+  c.fillStyle = col; c.fillRect(0, 204, W, 58); c.fillStyle = "#fff"; font(c, 32, 800); fitText(c, st.key === "wait" ? "On time" : st.text, 24, 245, 460);
+  font(c, 14, 600); c.fillStyle = "#cfe0ff"; c.fillText("KEFLAVIK AIRPORT  ·  Please have your boarding pass ready", 24, 280);
+}
+function drawShopSign(txt        , aspect        )                    {
+  const asp = Math.max(1, aspect); const H = asp > 5.5 ? 128 : asp > 2.8 ? 256 : 512; const [cv, c] = cnv(1024, H); const W = H * asp; c.scale(1024 / W, 1); const p = txt.split("|"); const bg = p[1] || "#1b1b1b", fg = p[2] || "#ffffff", sty = p[3] || "";
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(255,255,255,0.07)"); g.addColorStop(1, "rgba(0,0,0,0.2)"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  let fs = Math.round(H * 0.56); const fam = sty === "elda" || sty === "trattoria" || sty === "jomf" || sty === "rammo" ? "Georgia, 'Times New Roman', serif" : "'Helvetica Neue', Helvetica, Arial, sans-serif";
+  const wt = sty === "eyes" || sty === "lagoon" ? "300" : sty === "elda" || sty === "trattoria" ? "600" : "800";
+  let label = p[0]; if (sty === "lagoon") label = label.split("").join(" ");
+  const setF = () => { c.font = wt + " " + fs + "px " + fam; };
+  setF(); const maxW = W * (sty === "elko" || sty === "point" ? 0.62 : sty === "lagoon" ? 0.5 : 0.86); while (c.measureText(label).width > maxW && fs > 10) { fs -= 2; setF(); }
+  c.textAlign = "center"; c.textBaseline = "middle"; c.shadowColor = fg; c.shadowBlur = Math.round(fs * 0.22); c.fillStyle = fg;
+  const tw = c.measureText(label).width; let cx = W / 2; if (sty === "elko" || sty === "point") cx = W / 2 - fs * 0.45;
+  c.fillText(label, cx, H * 0.53);
+  if (sty === "elko") { const x = cx + tw / 2 + fs * 0.25, y = H * 0.5, s = fs * 0.5; c.fillStyle = "#6fd12a"; c.shadowColor = "#6fd12a"; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * 0.55, y - s); c.lineTo(x + s * 1.25, y); c.lineTo(x + s * 0.55, y + s); c.lineTo(x, y + s); c.lineTo(x + s * 0.7, y); c.closePath(); c.fill(); }
+  if (sty === "point") { const x = cx + tw / 2 + fs * 0.25, y = H * 0.5, s = fs * 0.42; c.fillStyle = "#ff7a1a"; c.shadowColor = "#ff7a1a"; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * 1.3, y); c.lineTo(x, y + s); c.closePath(); c.fill(); }
+  if (sty === "bakad") { c.strokeStyle = "rgba(255,120,60,0.9)"; c.lineWidth = 4; c.strokeRect(10, 10, W - 20, H - 20); }
+  c.textAlign = "left"; c.textBaseline = "alphabetic"; c.shadowBlur = 0;
+  return cv;
+}
+function drawFoodBox()                    {
+  const [cv, c] = cnv(256, 512); const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, "#1a1410"); g.addColorStop(1, "#3a2416"); c.fillStyle = g; c.fillRect(0, 0, 256, 512);
+  const plate = (x        , y        , r        ) => { c.fillStyle = "#e9e4dc"; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.fillStyle = "#c9c2b6"; c.beginPath(); c.arc(x, y, r * 0.78, 0, 7); c.fill();
+    const cols = ["#e8502a", "#6aa83a", "#f2c14e", "#b5332a", "#f4ead2", "#3f7d2e"]; for (let i = 0; i < 14; i++) { const a = i * 2.4, rr = r * 0.5 * ((i * 37) % 10) / 10; c.fillStyle = cols[i % cols.length]; c.beginPath(); c.ellipse(x + Math.cos(a) * rr, y + Math.sin(a) * rr, r * 0.18, r * 0.11, a, 0, 7); c.fill(); } };
+  plate(128, 150, 92); plate(92, 360, 70); plate(190, 400, 52);
+  c.fillStyle = "#ffffff"; c.font = "600 34px Georgia, serif"; c.textAlign = "center"; c.fillText("ELDA", 128, 480); c.textAlign = "left"; return cv;
+}
+function drawMenuBright(name        )                    {
+  const [cv, c] = cnv(512, 256); c.fillStyle = "#f6f1e7"; c.fillRect(0, 0, 512, 256); c.fillStyle = name.indexOf("Tratt") >= 0 ? "#9b2a22" : "#1d2a3a"; c.fillRect(0, 0, 512, 52);
+  c.fillStyle = "#fff"; c.font = "600 30px Georgia, serif"; c.fillText(name, 16, 36);
+  const cols = ["#e8502a", "#6aa83a", "#f2c14e", "#b5332a", "#f4ead2", "#3f7d2e"];
+  for (let k = 0; k < 3; k++) { const x = 90 + k * 165, y = 150; c.fillStyle = "#ffffff"; c.beginPath(); c.arc(x, y, 62, 0, 7); c.fill(); c.strokeStyle = "#ddd"; c.lineWidth = 3; c.stroke(); for (let i = 0; i < 12; i++) { const a = i * 2.4 + k, rr = 40 * ((i * 37 + k * 11) % 10) / 10; c.fillStyle = cols[(i + k) % cols.length]; c.beginPath(); c.ellipse(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 13, 8, a, 0, 7); c.fill(); }
+    c.fillStyle = "#222"; c.font = "700 20px Helvetica, Arial, sans-serif"; c.textAlign = "center"; c.fillText((1990 + k * 400) + " kr", x, 240); c.textAlign = "left"; }
+  return cv;
+}
+function drawSign(kind        , txt = "")                    {
+  if (kind === "gates") {
+    const [cv, c] = cnv(1024, 256); c.fillStyle = "#141619"; c.fillRect(0, 0, 1024, 256);
+    c.fillStyle = "#fff"; c.strokeStyle = "#fff"; c.lineWidth = 8;
+    const arrow = (x        ) => { c.beginPath(); c.moveTo(x, 170); c.lineTo(x, 80); c.moveTo(x - 26, 106); c.lineTo(x, 80); c.lineTo(x + 26, 106); c.stroke(); };
+    arrow(70); arrow(960);
+    c.lineWidth = 5; c.beginPath(); c.arc(170, 128, 46, 0, 7); c.stroke(); font(c, 54, 700); c.fillText("✈", 145, 146);
+    font(c, 46, 700); c.fillText("Gates", 240, 118); c.fillText("Hlið", 240, 170);
+    c.fillStyle = "#ee2b54"; rr(c, 420, 70, 230, 100, 50); c.fill(); c.fillStyle = "#fff"; font(c, 72, 800); c.fillText("A", 450, 148); font(c, 54, 700); c.fillText("11-16", 505, 142);
+    c.fillStyle = "#9ad21d"; c.beginPath(); c.arc(730, 120, 52, 0, 7); c.fill(); c.fillStyle = "#14300a"; font(c, 66, 800); c.fillText("C", 707, 143);
+    c.fillStyle = "#1f80ea"; c.beginPath(); c.arc(860, 120, 52, 0, 7); c.fill(); c.fillStyle = "#fff"; c.fillText("D", 836, 143);
+    font(c, 24, 600); c.fillStyle = "#fff"; c.fillText("🚶 5 min", 495, 212); c.fillText("🚶 10 min", 680, 212); c.fillText("🚶 20 min", 810, 212);
+    return cv;
+  }
+  if (kind === "exit") {
+    const [cv, c] = cnv(1024, 160); c.fillStyle = "#141619"; c.fillRect(0, 0, 1024, 160); c.fillStyle = "#fff"; font(c, 38, 700);
+    c.fillText("Exit to Iceland", 40, 62); c.fillText("Baggage reclaim", 40, 118); font(c, 38, 400); c.fillText("Útgangur", 420, 62); c.fillText("Töskuafhending", 420, 118);
+    c.fillStyle = "#f05a22"; c.beginPath(); c.arc(820, 90, 34, 0, 7); c.fill(); c.fillStyle = "#fff"; c.fillRect(805, 80, 30, 24); c.fillRect(813, 72, 14, 8);
+    c.strokeStyle = "#fff"; c.lineWidth = 8; c.beginPath(); c.moveTo(890, 90); c.lineTo(980, 90); c.moveTo(950, 60); c.lineTo(980, 90); c.lineTo(950, 120); c.stroke(); return cv;
+  }
+  if (kind === "dgates") {
+    const [cv, c] = cnv(1024, 320); c.fillStyle = "#13204a"; c.fillRect(0, 0, 1024, 320);
+    c.fillStyle = "#1f80ea"; c.beginPath(); c.arc(150, 130, 100, 0, 7); c.fill(); c.fillStyle = "#fff"; font(c, 120, 800); c.textAlign = "center"; c.fillText("D", 150, 165); font(c, 30, 600); c.fillText("Gates", 150, 206); c.textAlign = "left";
+    font(c, 64, 700); c.fillText("Departures only", 300, 110); font(c, 60, 500); c.fillText("Aðeins brottfarir", 300, 190);
+    c.fillStyle = "rgba(255,255,255,0.2)"; c.fillRect(0, 250, 1024, 3); c.fillStyle = "#fff"; font(c, 36, 600); c.fillText("Toilets  Snyrtingar  →", 300, 300); return cv;
+  }
+  if (kind === "banner") {
+    const [cv, c] = cnv(1024, 128); c.fillStyle = "#13204a"; c.fillRect(0, 0, 1024, 128); c.fillStyle = "#1f80ea"; c.beginPath(); c.arc(64, 64, 40, 0, 7); c.fill(); c.fillStyle = "#fff"; font(c, 54, 800); c.textAlign = "center"; c.fillText(txt.charAt(0), 64, 84); c.textAlign = "left"; font(c, 46, 600); fitText(c, txt.slice(1), 130, 80, 860); return cv;
+  }
+  if (kind === "shop") {
+    const [cv, c] = cnv(512, 128); const parts = txt.split("|"); c.fillStyle = parts[1] || "#1b1b1b"; c.fillRect(0, 0, 512, 128); c.fillStyle = parts[2] || "#fff"; font(c, 54, 700); c.textAlign = "center"; fitText(c, parts[0], 256 - Math.min(480, c.measureText(parts[0]).width) / 2 * 0, 84, 480); c.textAlign = "left"; return cv;
+  }
+  if (kind === "mural") {
+    const [cv, c] = cnv(1024, 384); const g = c.createLinearGradient(0, 0, 1024, 0); g.addColorStop(0, "#1e8fe0"); g.addColorStop(1, "#45b6f5"); c.fillStyle = g; c.fillRect(0, 0, 1024, 384);
+    const rg = c.createRadialGradient(560, 210, 40, 560, 210, 230); rg.addColorStop(0, "#1a6fc0"); rg.addColorStop(1, "#0a3d80"); c.fillStyle = rg; c.beginPath(); c.arc(560, 210, 220, 0, 7); c.fill();
+    c.strokeStyle = "rgba(255,255,255,0.8)"; c.lineWidth = 6; c.beginPath(); c.arc(560, 210, 226, 0, 7); c.stroke();
+    c.fillStyle = "#e9f2f7"; const blob = (pts            ) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const p of pts) c.lineTo(p[0], p[1]); c.closePath(); c.fill(); };
+    blob([[380, 90], [470, 70], [500, 120], [470, 190], [440, 260], [400, 300], [380, 230], [350, 170]]); blob([[540, 40], [620, 30], [600, 90], [560, 100]]); blob([[640, 120], [720, 100], [760, 150], [740, 230], [690, 300], [660, 220], [630, 170]]);
+    c.strokeStyle = "rgba(255,255,255,0.75)"; c.lineWidth = 1.5; const ic = [565, 105]; const dests = [[380, 160], [400, 220], [420, 270], [450, 180], [470, 230], [390, 120], [660, 150], [700, 170], [690, 200], [720, 140], [670, 230], [740, 200], [710, 250], [430, 140]];
+    for (const d of dests) { c.beginPath(); c.moveTo(ic[0], ic[1]); c.quadraticCurveTo((ic[0] + d[0]) / 2, Math.min(ic[1], d[1]) - 40, d[0], d[1]); c.stroke(); c.fillStyle = "#fff"; c.fillRect(d[0] - 2, d[1] - 2, 4, 4); }
+    c.fillStyle = "#fff"; font(c, 36, 800); c.fillText("OVER 50 DESTINATIONS", 40, 120); c.fillText("IN EUROPE AND", 40, 165); c.fillText("NORTH AMERICA", 40, 210);
+    c.fillStyle = "#fff"; c.fillRect(780, 30, 220, 70); c.fillStyle = "#1b3f94"; font(c, 30, 800); c.fillText("ICELANDAIR", 792, 76); return cv;
+  }
+  if (kind === "aurora") { const [cv, c] = cnv(1024, 256); c.clearRect(0, 0, 1024, 256); c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,0.5)"; c.shadowBlur = 12; font(c, 84, 800); c.textAlign = "center"; c.fillText("Chase the", 512, 112); c.fillText("Northern Lights", 512, 206); return cv; }
+  if (kind === "lagoon") {
+    const [cv, c] = cnv(1024, 256); const g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, "#bfe6f2"); g.addColorStop(1, "#5fb6d4"); c.fillStyle = g; c.fillRect(0, 0, 1024, 256);
+    for (let i = 0; i < 40; i++) { c.fillStyle = "rgba(255,255,255," + (0.15 + (i % 5) * 0.05) + ")"; c.beginPath(); c.ellipse((i * 97) % 1024, 160 + (i * 37) % 90, 90, 14, 0, 0, 7); c.fill(); }
+    c.fillStyle = "#30495a"; c.beginPath(); c.moveTo(0, 150); for (let x = 0; x <= 1024; x += 32) c.lineTo(x, 130 - 25 * Math.sin(x / 90) - 12 * Math.sin(x / 31)); c.lineTo(1024, 160); c.lineTo(0, 160); c.fill();
+    c.fillStyle = "#0e4f73"; font(c, 54, 300); c.fillText("BLUE LAGOON", 640, 80); font(c, 22, 500); c.fillText("ICELAND", 790, 112); return cv;
+  }
+  if (kind === "kef") { const [cv, c] = cnv(1024, 128); c.clearRect(0, 0, 1024, 128); c.fillStyle = "#fff"; font(c, 58, 700); c.fillText("Keflavík Airport", 20, 70); font(c, 30, 500); c.fillText("Keflavíkurflugvöllur  ·  KEF / BIKF", 24, 112); return cv; }
+  if (kind === "stained") {
+    const [cv, c] = cnv(512, 512); const g = c.createLinearGradient(0, 0, 512, 512); g.addColorStop(0, "#f6d36b"); g.addColorStop(0.5, "#f3e2a6"); g.addColorStop(1, "#d9b85a"); c.fillStyle = g; c.fillRect(0, 0, 512, 512);
+    c.fillStyle = "#f3a41f"; c.beginPath(); c.arc(256, 70, 60, 0, 7); c.fill(); c.strokeStyle = "#7d5a1a"; c.lineWidth = 3;
+    const r = rnd(7); for (let i = 0; i < 40; i++) { c.fillStyle = ["#c9d8e6", "#e8c36a", "#a9c7d9", "#efe0b0", "#d98c3a", "#7fa6c4"][i % 6]; c.globalAlpha = 0.55; c.beginPath(); c.moveTo(r() * 512, r() * 512); c.lineTo(r() * 512, r() * 512); c.lineTo(r() * 512, r() * 512); c.fill(); c.globalAlpha = 1; c.stroke(); }
+    c.strokeStyle = "#2a3e66"; c.lineWidth = 6; c.beginPath(); c.arc(150, 300, 90, 3.6, 6.0); c.stroke(); c.beginPath(); c.arc(360, 300, 90, 3.4, 5.9); c.stroke();
+    c.strokeStyle = "#3a2a10"; c.lineWidth = 8; c.beginPath(); c.moveTo(0, 0); c.lineTo(512, 512); c.moveTo(512, 0); c.lineTo(0, 512); c.moveTo(256, 0); c.lineTo(256, 512); c.stroke(); return cv;
+  }
+  if (kind === "vdgs") {
+    const [cv, c] = cnv(256, 256); c.fillStyle = "#050505"; c.fillRect(0, 0, 256, 256); c.fillStyle = "#ffb020"; c.shadowColor = "#ffb020"; c.shadowBlur = 10; font(c, 34, 700); c.textAlign = "center"; c.fillText(txt || "A21N", 128, 46);
+    c.beginPath(); c.moveTo(128, 200); c.lineTo(100, 150); c.lineTo(156, 150); c.fill(); for (let i = 0; i < 4; i++) c.fillRect(110, 70 + i * 18, 36, 8); font(c, 30, 700); c.fillText("12m", 128, 240); return cv;
+  }
+  if (kind === "num") { const [cv, c] = cnv(256, 256); c.clearRect(0, 0, 256, 256); c.fillStyle = "#fff"; font(c, 200, 700); c.textAlign = "center"; c.fillText(txt, 128, 200); return cv; }
+  if (kind === "ynum") { const [cv, c] = cnv(256, 128); c.clearRect(0, 0, 256, 128); c.fillStyle = "#f5c518"; font(c, 100, 700); c.textAlign = "center"; c.fillText(txt, 128, 100); return cv; }
+  if (kind === "blob") { const [cv, c] = cnv(64, 64); const g = c.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, "rgba(0,0,0,0.55)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(0, 0, 64, 64); return cv; }
+  if (kind === "menu") {
+    const [cv, c] = cnv(512, 256); c.fillStyle = "#1c1a17"; c.fillRect(0, 0, 512, 256); c.fillStyle = "#f2e6cf"; font(c, 34, 700); c.fillText(txt, 20, 46);
+    font(c, 20, 500); const items = ["Smørrebrød · Rækjur  2.890", "Kaffi / Coffee  690", "Kanilsnúður  790", "Plokkfiskur  2.490", "Kleina  450", "Skyr  990"]; items.forEach((s, i) => c.fillText(s, 24, 90 + i * 28)); return cv;
+  }
+  if (kind === "belt") {
+    const [cv, c] = cnv(512, 256); c.fillStyle = "#0e1530"; c.fillRect(0, 0, 512, 256); c.fillStyle = "#f5c518"; c.fillRect(0, 0, 120, 256); c.fillStyle = "#111"; font(c, 110, 800); c.textAlign = "center"; c.fillText(txt, 60, 170); c.textAlign = "left";
+    c.fillStyle = "#fff"; font(c, 28, 700); c.fillText("KEF  Baggage", 140, 46); font(c, 22, 600); const L = txt === "3" ? ["FI631 Boston", "FI603 Toronto", "Bags arriving"] : ["FI613 New York JFK", "Bags arriving", ""]; L.forEach((s, i) => c.fillText(s, 140, 100 + i * 46)); return cv;
+  }
+  if (kind === "text") { const p = txt.split("|"); const [cv, c] = cnv(1024, 160); c.fillStyle = p[1] || "#141619"; c.fillRect(0, 0, 1024, 160); c.fillStyle = p[2] || "#fff"; font(c, 50, 700); fitText(c, p[0], 40, 76, 944); if (p[3]) { font(c, 40, 400); fitText(c, p[3], 40, 132, 944); } return cv; }
+  if (kind === "tailI") { const [cv, c] = cnv(256, 256); c.clearRect(0, 0, 256, 256); c.fillStyle = "#fff"; c.beginPath(); c.moveTo(70, 200); c.lineTo(170, 60); c.lineTo(200, 60); c.lineTo(110, 200); c.fill(); c.fillRect(115, 120, 80, 18); c.fillRect(100, 150, 70, 14); return cv; }
+  const [cv] = cnv(4, 4); return cv;
+}
+function drawLivery(airline        , starboard         )                    {
+  // u: 0 = nose ... 1 = tail on port side; on starboard image is mirrored in u by geometry, so we pre-flip text
+  const W = 2048, H = 128; const [cv, c] = cnv(W, H); c.clearRect(0, 0, W, H);
+  const a = AIRLINES[airline] || AIRLINES.Icelandair; const X = (u        ) => starboard ? W - u * W : u * W;
+  c.fillStyle = "#1a2230"; for (let i = 0; i < 46; i++) { const u = 0.17 + i * 0.0145; if (Math.abs(u - 0.42) < 0.012 || Math.abs(u - 0.47) < 0.012) continue; c.beginPath(); c.ellipse(X(u), 40, 6, 9, 0, 0, 7); c.fill(); }
+  c.strokeStyle = "rgba(60,70,90,0.6)"; c.lineWidth = 2; for (const u of [0.115, 0.445, 0.88]) { c.strokeRect(X(u) - 14, 22, 28, 70); }
+  c.fillStyle = "#24304a"; c.fillRect(X(0.045) - (starboard ? 50 : 0), 20, 50, 16);
+  const t = airline === "Icelandair" ? "ICELANDAIR" : airline === "easyJet" ? "easyJet" : airline === "Wizz Air" ? "WIZZ" : airline === "PLAY" ? "PLAY" : airline.toUpperCase();
+  c.fillStyle = airline === "Icelandair" ? "#1b3f94" : airline === "Finnair" ? "#0b1560" : a.tail; font(c, 66, 800); c.textAlign = "center"; c.fillText(t, X(0.36), 104); return cv;
+}
+
+
+// ---------- World ----------
+                                                                                                                     
+                                                                                         
+                                                                                                                               
+                                                                                                                                                                             
+                                                                      
+                                                                                                                                                          
+                                                                                           
+                                                                                                        
+
+const C = {
+  white: hex("#f2f2ef"), conc: hex("#b9b7b2"), dconc: hex("#6f6d69"), red: hex("#84292a"), black: hex("#151515"), dark: hex("#2a2c30"),
+  terr: hex("#3a3a3c"), lterr: hex("#cbc5bb"), beige: hex("#d8cdb8"), wood: hex("#b8875a"), oak: hex("#7b5a3c"), steel: hex("#9aa1a8"),
+  glass: hex("#5d7f8f"), bronze: hex("#8a6a48"), ceil: hex("#e7e5e0"), seat: hex("#cdb79a"), green: hex("#3e6b4a"), navy: hex("#14214a"),
+  orange: hex("#f05a22"), yellow: hex("#f5c518"), blue: hex("#1b3f94"), mag: hex("#e0218a"), asph: hex("#4a4b4d"), lava: hex("#2a2826"), grass: hex("#6d7d48"),
+};
+const L2 = 6, L1C = 5.5;
+
+class World {
+  mb = new MB(); glass = new MB(); tex = new Map                  ();
+  floors          = []; cols        = []; inter          = []; shops         = []; lights          = []; areas         = []; gates             = [];
+  seats                                                    = []; alarms       = []; boardSpots       = []; strobes       = [];
+  addTex(key        , make                         , alpha = false, dyn                                                 = null)           {
+    let e = this.tex.get(key); if (!e) { e = { key, mb: new MB(), cv: make(), alpha, mesh: null, dyn }; this.tex.set(key, e); } return e;
+  }
+  panel(key        , make                         , cx        , cy        , cz        , w        , h        , face        , alpha = false, tint     = [1, 1, 1], uv = [0, 0, 1, 1]) {
+    const e = this.addTex(key, make, alpha); const y0 = cy - h / 2, y1 = cy + h / 2; let a    , b    ;
+    if (face === "s") { a = [cx - w / 2, y0, cz]; b = [cx + w / 2, y0, cz]; } else if (face === "n") { a = [cx + w / 2, y0, cz]; b = [cx - w / 2, y0, cz]; }
+    else if (face === "e") { a = [cx, y0, cz + w / 2]; b = [cx, y0, cz - w / 2]; } else { a = [cx, y0, cz - w / 2]; b = [cx, y0, cz + w / 2]; }
+    e.mb.quad(a, b, [b[0], y1, b[2]], [a[0], y1, a[2]], tint, alpha ? 14 : 9, uv);
+  }
+  flat(x0        , z0        , x1        , z1        , y        , col    , mat        , name = "") { this.mb.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], col, mat); if (name !== "-") this.floors.push({ x0, z0, x1, z1, y0: y, y1: y, ax: 0, name }); }
+  ramp(x0        , z0        , x1        , z1        , y0        , y1        , ax        , col    , mat        , name        ) {
+    // ax 1: y0 at z1 -> y1 at z0 (rising toward north); ax 2: y0 at x0 -> y1 at x1; ax 3: y0 at z0 -> y1 at z1 ; ax 4: y0 at x1 -> y1 at x0
+    let a    , b    , c    , d    ;
+    if (ax === 1) { a = [x0, y0, z1]; b = [x1, y0, z1]; c = [x1, y1, z0]; d = [x0, y1, z0]; }
+    else if (ax === 3) { a = [x0, y1, z1]; b = [x1, y1, z1]; c = [x1, y0, z0]; d = [x0, y0, z0]; }
+    else if (ax === 2) { a = [x0, y0, z1]; b = [x1, y1, z1]; c = [x1, y1, z0]; d = [x0, y0, z0]; }
+    else { a = [x0, y1, z1]; b = [x1, y0, z1]; c = [x1, y0, z0]; d = [x0, y1, z0]; }
+    this.mb.quad(a, b, c, d, col, mat); this.floors.push({ x0, z0, x1, z1, y0, y1, ax, name });
+  }
+  col(x0        , z0        , x1        , z1        , y0        , y1        ) { this.cols.push({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), y0, y1 }); }
+  solid(x0        , y0        , z0        , x1        , y1        , z1        , col    , mat        , skip = "") { this.mb.box(x0, y0, z0, x1, y1, z1, col, mat, skip); this.col(x0, z0, x1, z1, y0, y1); }
+  glassWall(x0        , z0        , x1        , z1        , y0        , y1        , mull     = C.dark, step = 3, collide = true) {
+    const t = 0.08; const ix = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+    if (ix) this.glass.box(Math.min(x0, x1), y0, z0 - t, Math.max(x0, x1), y1, z0 + t, C.glass, IN + 7); else this.glass.box(x0 - t, y0, Math.min(z0, z1), x0 + t, y1, Math.max(z0, z1), C.glass, IN + 7);
+    const L = ix ? Math.abs(x1 - x0) : Math.abs(z1 - z0); const n = Math.max(1, Math.round(L / step));
+    for (let i = 0; i <= n; i++) { const f = i / n; const x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; this.mb.cb(x, (y0 + y1) / 2, z, 0.14, y1 - y0, 0.14, mull, 19); }
+    for (let y = y0; y <= y1 + 0.01; y += Math.max(1.5, (y1 - y0) / Math.ceil((y1 - y0) / 2.4))) { if (ix) this.mb.box(Math.min(x0, x1), y - 0.06, z0 - 0.1, Math.max(x0, x1), y + 0.06, z0 + 0.1, mull, 19); else this.mb.box(x0 - 0.1, y - 0.06, Math.min(z0, z1), x0 + 0.1, y + 0.06, Math.max(z0, z1), mull, 19); }
+    if (collide) this.col(x0 - (ix ? 0 : 0.2), z0 - (ix ? 0.2 : 0), x1 + (ix ? 0 : 0.2), z1 + (ix ? 0.2 : 0), y0, y1);
+  }
+  addInter(x        , y        , z        , r        , kind        , id        , label              , act            ) { this.inter.push({ x, y, z, r, kind, id, label, act }); }
+  light(p    , c    , s        , kind = 0) { this.lights.push({ p, c, s, kind, ph: Math.random() * 6.28 }); }
+}
+
+function buildPlane(mb    , w       , airline        , xf     ) {
+  // local: nose at -z, length ~44.5 (A321neo), fuselage center y 3.9
+  const a = AIRLINES[airline] || AIRLINES.Icelandair; const tail = hex(a.tail); const stripe = hex(a.stripe);
+  const eng = airline === "Icelandair" ? hex("#1d47b0") : airline === "easyJet" ? hex("#ff6a00") : airline === "Wizz Air" ? hex("#c6007e") : hex("#d9dde2");
+  const W = hex("#f4f5f7"), belly = hex("#dfe2e6"), grey = hex("#8c9198"), dk = hex("#24262b");
+  mb.withT(xf, () => {
+    const cy = 3.9, R = 1.98;
+    const prof             = [[-22.3, 0.0], [-22.1, 0.55], [-21.6, 1.05], [-20.8, 1.48], [-19.6, 1.8], [-18.0, 1.96], [-16, R], [12, R], [14.5, 1.85], [17, 1.55], [19.5, 1.1], [21.6, 0.55], [22.2, 0.25]];
+    mb.lathe(prof, 20, (t        ) => Math.sin(t) < -0.35 ? belly : W, 1, cy, 1.0);
+    // cockpit windows
+    for (const s of [-1, 1]) { mb.quad([s * 0.95, cy + 0.75, -20.75], [s * 1.25, cy + 0.6, -20.2], [s * 1.05, cy + 1.05, -20.0], [s * 0.6, cy + 1.2, -20.55], dk, 1); mb.quad([s * 0.05, cy + 1.02, -21.0], [s * 0.9, cy + 0.78, -20.8], [s * 0.6, cy + 1.22, -20.55], [s * 0.05, cy + 1.35, -20.75], dk, 1); }
+    // wings
+    for (const s of [-1, 1]) {
+      const root       = [[s * 1.6, cy - 1.1, -6.5], [s * 1.6, cy - 1.0, 1.8]]; const tip       = [[s * 17.6, cy - 0.1, 5.2], [s * 17.6, cy - 0.05, 7.0]];
+      mb.quad(root[0], tip[0], tip[1], root[1], W, 1); mb.quad([root[0][0], root[0][1] - 0.35, root[0][2]], [tip[0][0], tip[0][1] - 0.12, tip[0][2]], [tip[1][0], tip[1][1] - 0.12, tip[1][2]], [root[1][0], root[1][1] - 0.35, root[1][2]], grey, 1);
+      mb.quad(root[0], tip[0], [tip[0][0], tip[0][1] - 0.12, tip[0][2]], [root[0][0], root[0][1] - 0.35, root[0][2]], grey, 1);
+      // flap track fairings
+      for (const f of [0.3, 0.5, 0.7]) { const x = s * (1.6 + 16 * f), z = -6.5 + 11.7 * f + 6.5; mb.cb(x, cy - 1.15 + 0.9 * f, z + 1.2, 0.3, 0.35, 2.2, grey, 1); }
+      // sharklet
+      mb.quad([s * 17.6, cy - 0.1, 5.2], [s * 17.6, cy - 0.05, 7.0], [s * 18.0, cy + 2.3, 8.0], [s * 18.0, cy + 2.4, 7.0], tail, 1);
+      // engine (big neo nacelle)
+      mb.withT(mT(s * 5.9, cy - 2.05, -5.2), () => {
+        mb.lathe([[-2.4, 0.0], [-2.35, 0.95], [-2.0, 1.12], [0.5, 1.12], [1.6, 0.85], [2.3, 0.55], [2.9, 0.3], [3.2, 0.0]], 18, () => eng, 1, 0, 1);
+        mb.lathe([[-2.36, 0.92], [-2.3, 0.0]], 16, () => dk, 0, 0, 1); mb.lathe([[-2.25, 0.25], [-1.9, 0.0]], 10, () => hex("#c9ccd0"), 1, 0, 1);
+        mb.cb(0, 1.1, 0.6, 0.35, 1.2, 3.8, W, 1);
+      });
+      w.light([s * 17.7, cy + 0.1, 6.0], s < 0 ? [1, 0.1, 0.1] : [0.1, 1, 0.2], 40, 2); w.light([s * 17.8, cy, 7.2], [1, 1, 1], 30, 3);
+    }
+    // tail fin + stripe
+    const fin       = [[0, cy + 1.6, 14.8], [0, cy + 1.6, 21.6], [0, cy + 7.9, 22.4], [0, cy + 7.9, 19.6]];
+    for (const s of [-0.12, 0.12]) { mb.quad([s, fin[0][1], fin[0][2]], [s, fin[1][1], fin[1][2]], [s, fin[2][1], fin[2][2]], [s, fin[3][1], fin[3][2]], tail, 1); }
+    mb.quad([-0.12, cy + 7.9, 19.6], [0.12, cy + 7.9, 19.6], [0.12, cy + 7.9, 22.4], [-0.12, cy + 7.9, 22.4], tail, 1);
+    for (const s of [-0.14, 0.14]) mb.quad([s, cy + 1.6, 14.8], [s, cy + 1.6, 15.6], [s, cy + 7.9, 20.3], [s, cy + 7.9, 19.6], stripe, 1);
+    mb.quad([-0.12, cy + 1.6, 14.8], [0.12, cy + 1.6, 14.8], [0.12, cy + 7.9, 19.6], [-0.12, cy + 7.9, 19.6], stripe, 1);
+    if (airline === "Icelandair") for (const s of [-1, 1]) { const e = w.addTex("tailI", () => drawSign("tailI"), true); const x = s * 0.16; const z0 = 17.6, z1 = 21.2, y0 = cy + 3.0, y1 = cy + 6.4; if (s > 0) e.mb.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], [1, 1, 1], 14); else e.mb.quad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], [1, 1, 1], 14); }
+    // stabilizers
+    for (const s of [-1, 1]) { mb.quad([s * 0.8, cy + 0.6, 17.0], [s * 6.4, cy + 1.0, 20.8], [s * 6.4, cy + 1.0, 22.0], [s * 0.8, cy + 0.6, 21.4], W, 1); }
+    // gear
+    mb.cb(0, 1.2, -17.0, 0.25, 2.4, 0.25, grey, 19); mb.withT(mT(0, 0.42, -17.0), () => { mb.withT(mRZ(Math.PI / 2), () => mb.lathe([[-0.35, 0.42], [0.35, 0.42]], 12, () => dk, 0)); });
+    for (const s of [-1, 1]) { mb.cb(s * 3.8, 1.3, 1.2, 0.35, 2.4, 0.35, grey, 19); for (const zz of [0.6, 1.8]) mb.withT(mT(s * 3.8, 0.58, zz), () => mb.withT(mRY(Math.PI / 2), () => mb.lathe([[-0.45, 0.58], [0.45, 0.58]], 14, () => dk, 0))); }
+    mb.cb(0, cy + 2.0, 2, 0.4, 0.15, 0.6, hex("#c02020"), 8); w.light([0, cy + 2.1, 2], [1, 0.1, 0.05], 30, 4); w.light([0, cy - 2.1, -2], [1, 0.1, 0.05], 30, 4);
+    // livery decal strips (curved)
+    for (const sb of [false, true]) {
+      const e = w.addTex("liv_" + airline + (sb ? "_s" : "_p"), () => drawLivery(airline, sb), true); const sgn = sb ? 1 : -1;
+      const z0 = -19.5, z1 = 13.5; const segs = 24; const ang0 = -0.32, ang1 = 0.5; const r = R + 0.03; const nA = 4;
+      for (let i = 0; i < segs; i++) for (let j = 0; j < nA; j++) {
+        const za = z0 + (z1 - z0) * i / segs, zb = z0 + (z1 - z0) * (i + 1) / segs; const ta = ang0 + (ang1 - ang0) * j / nA, tb = ang0 + (ang1 - ang0) * (j + 1) / nA;
+        const P = (z        , t        )     => [sgn * Math.cos(t) * r, cy + Math.sin(t) * r, z];
+        const ua = sb ? 1 - i / segs : i / segs, ub = sb ? 1 - (i + 1) / segs : (i + 1) / segs; const va = j / nA, vb = (j + 1) / nA;
+        e.mb.tri(P(za, ta), P(zb, ta), P(zb, tb), [1, 1, 1], 14, [ua, va], [ub, va], [ub, vb]); e.mb.tri(P(za, ta), P(zb, tb), P(za, tb), [1, 1, 1], 14, [ua, va], [ub, vb], [ua, vb]);
+      }
+    }
+    const bl = w.addTex("blob", () => drawSign("blob"), true); bl.mb.quad([-18, 0.06, -20], [18, 0.06, -20], [18, 0.06, 22], [-18, 0.06, 22], [1, 1, 1], 14);
+  });
+}
+function buildVehicle(mb    , kind        , xf     ) {
+  const dk = hex("#222"); const wheel = (x        , z        , r = 0.4) => mb.withT(mT(x, r, z), () => mb.withT(mRY(Math.PI / 2), () => mb.lathe([[-0.18, r], [0.18, r]], 10, () => dk, 0)));
+  mb.withT(xf, () => {
+    if (kind === "tug") { mb.cb(0, 0.7, 0, 1.6, 0.9, 3, hex("#e6e2d6"), 1); mb.cb(0, 1.5, 0.6, 1.4, 0.8, 1.2, hex("#3a3d44"), 1); wheel(-0.8, -1, 0.35); wheel(0.8, -1, 0.35); wheel(-0.8, 1, 0.35); wheel(0.8, 1, 0.35); }
+    else if (kind === "cart") { mb.cb(0, 0.6, 0, 1.6, 0.25, 3, hex("#8a8f96"), 19); mb.cb(0, 1.3, 0, 1.5, 1.2, 2.8, hex("#5a6068"), 18); wheel(-0.7, -1, 0.25); wheel(0.7, -1, 0.25); wheel(-0.7, 1, 0.25); wheel(0.7, 1, 0.25); }
+    else if (kind === "belt") { mb.cb(0, 0.8, 0, 2, 1, 5, hex("#e6e2d6"), 1); mb.withT(mC(mT(0, 2.0, 0.5), mRX(0.32)), () => mb.cb(0, 0, 0, 0.9, 0.2, 8, dk, 0)); wheel(-0.9, -1.8); wheel(0.9, -1.8); wheel(-0.9, 1.8); wheel(0.9, 1.8); }
+    else if (kind === "fuel") { mb.cb(0, 1.6, -3.2, 2.4, 2.2, 2, hex("#f0f0f0"), 1); mb.lathe([[-2, 1.15], [3.5, 1.15]], 14, () => hex("#e8e8e8"), 19, 2.1, 1); mb.cb(0, 0.6, 0, 2.2, 0.4, 9, dk, 0); for (const z of [-3, 1.5, 3]) { wheel(-1.1, z, 0.5); wheel(1.1, z, 0.5); } mb.cb(0, 2.1, -3.1, 2.42, 0.3, 2.02, hex("#d62828"), 1); }
+    else if (kind === "cater") { mb.cb(0, 1.4, -2.6, 2.3, 1.8, 1.8, hex("#ececec"), 1); mb.cb(0, 3.6, 1, 2.4, 2.6, 5, hex("#f4f4f4"), 1); mb.cb(0, 0.9, 1, 2.2, 0.6, 5.2, hex("#666"), 19); wheel(-1.1, -2.4, 0.5); wheel(1.1, -2.4, 0.5); wheel(-1.1, 2.5, 0.5); wheel(1.1, 2.5, 0.5); }
+    else if (kind === "bus") { mb.cb(0, 1.7, 0, 2.9, 2.6, 12, hex("#f2f4f6"), 1); mb.cb(0, 2.1, 0, 2.95, 1.1, 11, hex("#26323f"), 1); mb.cb(0, 0.65, 0, 2.95, 0.5, 12.05, hex("#1b3f94"), 1); for (const z of [-4, 4]) { wheel(-1.4, z, 0.5); wheel(1.4, z, 0.5); } }
+    else if (kind === "deice") { mb.cb(0, 1.5, -3, 2.5, 2, 2, hex("#f08a00"), 1); mb.cb(0, 1.6, 1, 2.5, 2, 5, hex("#f08a00"), 1); mb.cb(0, 0.6, 0, 2.4, 0.4, 8, dk, 0); mb.withT(mC(mT(0, 2.6, 1), mRX(-0.7)), () => mb.cb(0, 0, -3, 0.4, 0.4, 6, hex("#ddd"), 19)); mb.cb(0, 6.6, -3.6, 1.4, 1.1, 1.4, hex("#f0f0f0"), 1); for (const z of [-3, 2.5]) { wheel(-1.2, z, 0.55); wheel(1.2, z, 0.55); } }
+    else if (kind === "plow") { mb.cb(0, 2, 0, 2.6, 2.6, 4, hex("#f07b00"), 1); mb.cb(0, 1.4, 4, 2.6, 1.8, 4, hex("#f07b00"), 1); mb.withT(mC(mT(0, 0.9, -3), mRY(0.3)), () => mb.cb(0, 0, 0, 6, 1.4, 0.3, hex("#f5c518"), 1)); mb.cb(0, 3.45, 0, 1.2, 0.2, 0.6, hex("#ff9a00"), 8); for (const z of [-1, 4.8]) { wheel(-1.3, z, 0.7); wheel(1.3, z, 0.7); } }
+    else if (kind === "follow") { mb.cb(0, 0.8, 0, 1.9, 0.8, 4.6, hex("#c9e31a"), 1); mb.cb(0, 1.5, 0.3, 1.7, 0.7, 2.6, hex("#20262e"), 1); mb.cb(0, 1.95, 0.3, 1.2, 0.15, 0.3, hex("#ff9a00"), 8); wheel(-0.85, -1.5, 0.35); wheel(0.85, -1.5, 0.35); wheel(-0.85, 1.5, 0.35); wheel(0.85, 1.5, 0.35); }
+    else if (kind === "car") { const r = Math.random(); const col = r < 0.3 ? hex("#e8e8e8") : r < 0.5 ? hex("#20232a") : r < 0.65 ? hex("#9aa0a8") : r < 0.75 ? hex("#2b4c8c") : r < 0.85 ? hex("#8a1f1f") : hex("#5a6b4a"); const gl2 = hex("#1a232c");
+      const sec = [[-2.2, 0.32, 0.62, 0.8], [-2.05, 0.3, 0.86, 0.86], [-1.0, 0.3, 0.92, 0.9], [1.6, 0.3, 0.95, 0.9], [2.15, 0.32, 0.8, 0.86], [2.25, 0.36, 0.62, 0.8]];
+      for (let i = 0; i < sec.length - 1; i++) { const [za, ya0, ya1, wa] = sec[i], [zb, yb0, yb1, wb] = sec[i + 1]; mb.quad([-wa, ya1, za], [wa, ya1, za], [wb, yb1, zb], [-wb, yb1, zb], col, 1); for (const sd of [-1, 1]) mb.quad([sd * wa, ya0, za], [sd * wb, yb0, zb], [sd * wb, yb1, zb], [sd * wa, ya1, za], col, 1); }
+      mb.quad([-0.8, 0.32, -2.2], [0.8, 0.32, -2.2], [0.8, 0.62, -2.2], [-0.8, 0.62, -2.2], col, 1); mb.quad([-0.8, 0.36, 2.25], [0.8, 0.36, 2.25], [0.8, 0.62, 2.25], [-0.8, 0.62, 2.25], col, 1);
+      const cb0 = 0.92, cTop = 1.42; const ca = -1.0, cb = 1.5, ta = -0.25, tb = 1.05, wb2 = 0.86, wt = 0.68;
+      mb.quad([-wb2, cb0, ca], [wb2, cb0, ca], [wt, cTop, ta], [-wt, cTop, ta], gl2, 1); mb.quad([-wt, cTop, tb], [wt, cTop, tb], [wb2, cb0, cb], [-wb2, cb0, cb], gl2, 1); mb.quad([-wt, cTop, ta], [wt, cTop, ta], [wt, cTop, tb], [-wt, cTop, tb], col, 1);
+      for (const sd of [-1, 1]) { mb.quad([sd * wb2, cb0, ca], [sd * wb2, cb0, cb], [sd * wt, cTop, tb], [sd * wt, cTop, ta], gl2, 1); mb.quad([sd * (wb2 + 0.005), cb0, 0.25], [sd * (wb2 + 0.005), cb0, 0.32], [sd * (wt + 0.005), cTop, 0.32], [sd * (wt + 0.005), cTop, 0.25], col, 1); }
+      for (const sd of [-1, 1]) { mb.cb(sd * 0.58, 0.68, -2.21, 0.32, 0.1, 0.03, [1.8, 1.8, 1.7], 8); mb.cb(sd * 0.6, 0.7, 2.26, 0.3, 0.1, 0.03, [1.6, 0.15, 0.1], 8); }
+      mb.cb(0, 0.45, -2.22, 0.9, 0.12, 0.03, hex("#111"), 1);
+      wheel(-0.86, -1.35, 0.33); wheel(0.86, -1.35, 0.33); wheel(-0.86, 1.4, 0.33); wheel(0.86, 1.4, 0.33); }
+    else if (kind === "cone") { mb.withT(mT(0, 0, 0), () => mb.cb(0, 0.02, 0, 0.4, 0.04, 0.4, hex("#f05a22"), 0)); mb.tube([0, 0, 0], [0, 0.7, 0], 0.15, 6, hex("#f05a22"), 0); }
+  });
+}
+function buildShip(mb    , kind        ) {
+  const hull = (L        , B        , D        , col    , deck    ) => {
+    const out             = [[-L / 2, -B / 2], [L * 0.25, -B / 2], [L / 2, 0], [L * 0.25, B / 2], [-L / 2, B / 2]];
+    const P = (i        , y        , s        )     => [out[i][1] * s, y, out[i][0] * (s < 1 ? 0.97 : 1)];
+    for (let i = 0; i < out.length; i++) { const j = (i + 1) % out.length; mb.quad(P(i, 0, 0.6), P(j, 0, 0.6), P(j, D, 1), P(i, D, 1), col, 1); }
+    mb.tri(P(0, D, 1), P(1, D, 1), P(2, D, 1), deck, 0); mb.tri(P(0, D, 1), P(2, D, 1), P(3, D, 1), deck, 0); mb.tri(P(0, D, 1), P(3, D, 1), P(4, D, 1), deck, 0);
+    for (let i = 0; i < out.length; i++) { const j = (i + 1) % out.length; mb.quad(P(i, 0.8, 0.86), P(j, 0.8, 0.86), P(j, 1.2, 0.9), P(i, 1.2, 0.9), hex("#7a1c1c"), 0); }
+  };
+  if (kind === "cargo") {
+    hull(140, 22, 9, hex("#1d2d44"), hex("#7a3b2a")); const r = rnd(4); const cols = ["#b03a2e", "#1f6fb2", "#e2a12b", "#3a7d44", "#d8d8d8", "#7a3fa0", "#c45a1a"];
+    for (let z = -30; z < 50; z += 6.5) for (let x = -9; x < 9; x += 2.5) { const h = 1 + Math.floor(r() * 4); for (let k = 0; k < h; k++) mb.cb(x, 9 + 1.3 + k * 2.6, z, 2.4, 2.55, 6.1, hex(cols[Math.floor(r() * cols.length)]), 0); }
+    mb.cb(0, 17, -58, 20, 16, 10, hex("#f2f2f2"), 1); mb.cb(0, 25.5, -58, 22, 1.2, 6, hex("#f2f2f2"), 1); mb.cb(0, 22, -64, 4, 8, 4, hex("#202020"), 0); mb.cb(0, 21, -54, 19, 1.4, 0.4, hex("#1a2430"), 1);
+  } else if (kind === "trawler") {
+    hull(60, 13, 6, hex("#1f4f9a"), hex("#c9c9c9")); mb.cb(0, 10, 12, 10, 8, 14, hex("#f4f4f4"), 1); mb.cb(0, 14.5, 14, 10.5, 1.2, 8, hex("#1a2430"), 1); mb.cb(0, 13, -24, 12, 7, 1, hex("#e8a01a"), 1);
+    mb.tube([0, 6, 22], [0, 24, 22], 0.3, 6, hex("#ddd"), 19); mb.tube([0, 6, -10], [0, 18, -10], 0.3, 6, hex("#ddd"), 19); mb.cb(0, 18, 14, 4, 0.3, 0.6, hex("#333"), 0);
+  } else if (kind === "coast") {
+    hull(90, 16, 8, hex("#9aa2a8"), hex("#6d747a")); mb.cb(0, 13, 8, 12, 10, 30, hex("#e9ecee"), 1); mb.cb(0, 17, 18, 12.4, 1.4, 8, hex("#1a2430"), 1); mb.cb(0, 21, 6, 3, 6, 3, hex("#d8dadc"), 1);
+    for (const s of [-1, 1]) { mb.quad([s * 8.05, 1, 22], [s * 8.05, 1, 28], [s * 8.05, 8, 18], [s * 8.05, 8, 12], hex("#c8102e"), 8); mb.quad([s * 8.06, 1, 28], [s * 8.06, 1, 30], [s * 8.06, 8, 20], [s * 8.06, 8, 18], hex("#ffffff"), 8); mb.quad([s * 8.07, 1, 30], [s * 8.07, 1, 33], [s * 8.07, 8, 23], [s * 8.07, 8, 20], hex("#003897"), 8); }
+    mb.cb(0, 9, -32, 14, 1, 20, hex("#5c6368"), 0); mb.cb(0, 9.2, -32, 2, 0.1, 2, hex("#f5c518"), 8);
+  } else {
+    hull(30, 7, 3.5, hex("#f4f4f4"), hex("#9b7a55")); mb.cb(0, 5.5, 3, 6, 4, 12, hex("#f4f4f4"), 1); mb.cb(0, 6.5, 3, 6.1, 1.6, 11, hex("#1a2430"), 1); mb.cb(0, 7.8, 3, 6.5, 0.3, 13, hex("#1b6fb8"), 1);
+  }
+}
+
+
+function seatRow(w       , x        , y        , z        , n        , ry        , col     = C.seat) {
+  w.mb.withT(mC(mT(x, y, z), mRY(ry)), () => {
+    w.mb.box(-n * 0.3 - 0.1, 0, -0.35, n * 0.3 + 0.1, 0.05, 0.35, C.steel, 19);
+    for (let i = 0; i < n; i++) { const sx = -n * 0.3 + 0.3 + i * 0.6; w.mb.box(sx - 0.27, 0.42, -0.25, sx + 0.27, 0.5, 0.25, col, 1); w.mb.withT(mC(mT(sx, 0.75, 0.27), mRX(-0.15)), () => w.mb.box(-0.27, -0.3, -0.04, 0.27, 0.32, 0.04, col, 1)); w.mb.box(sx - 0.02, 0.05, -0.02, sx + 0.02, 0.42, 0.02, C.steel, 19); }
+  });
+  for (let i = 0; i < n; i++) { const sx = -n * 0.3 + 0.3 + i * 0.6; const cs = Math.cos(ry), sn = Math.sin(ry); w.seats.push({ x: x + cs * sx, y, z: z - sn * sx, ry }); }
+  const cs = Math.abs(Math.cos(ry)); const hx = cs > 0.5 ? n * 0.3 : 0.4, hz = cs > 0.5 ? 0.4 : n * 0.3; w.col(x - hx, z - hz, x + hx, z + hz, y, y + 0.9);
+}
+function stanchions(w       , pts            , y        ) {
+  for (let i = 0; i < pts.length; i++) { const [x, z] = pts[i]; w.mb.cylY(x, z, y, y + 0.95, 0.04, 6, C.steel, 19); w.mb.disc(x, y + 0.01, z, 0.18, 8, C.steel, 19); if (i > 0) { const [px, pz] = pts[i - 1]; w.mb.quad([px, y + 0.82, pz], [x, y + 0.82, z], [x, y + 0.9, z], [px, y + 0.9, pz], hex("#c8102e"), 0); } }
+}
+function boardUnit(w       , kind        , x        , y        , z        , face        , s = 1) {
+  const tall = kind === "boardT"; const bw = (tall ? 1.5 : 3.4) * s, bh = (tall ? 2.75 : 2.1) * s;
+  const d = 0.12; const fx = face === "e" || face === "w";
+  const off = face === "s" ? d / 2 + 0.01 : face === "n" ? -d / 2 - 0.01 : face === "e" ? d / 2 + 0.01 : -d / 2 - 0.01;
+  if (fx) w.mb.cb(x, y, z, d, bh + 0.12, bw + 0.12, C.black, 1); else w.mb.cb(x, y, z, bw + 0.12, bh + 0.12, d, C.black, 1);
+  w.panel(kind, () => cnv(tall ? 512 : 1024, tall ? 1024 : 640)[0], fx ? x + off : x, y, fx ? z : z + off, bw, bh, face);
+  const back = face === "s" ? "n" : face === "n" ? "s" : face === "e" ? "w" : "e"; w.panel(kind, () => cnv(tall ? 512 : 1024, tall ? 1024 : 640)[0], fx ? x - off : x, y, fx ? z : z - off, bw, bh, back);
+  w.mb.cb(x - (fx ? 0 : bw * 0.35), y + bh / 2 + 1.5, z - (fx ? bw * 0.35 : 0), 0.05, 3, 0.05, C.steel, 19); w.mb.cb(x + (fx ? 0 : bw * 0.35), y + bh / 2 + 1.5, z + (fx ? bw * 0.35 : 0), 0.05, 3, 0.05, C.steel, 19);
+  w.boardSpots.push([x, y, z]);
+}
+function alarmPoint(w       , x        , y        , z        , face        ) {
+  const o = 0.06; const px = face === "e" ? x + o : face === "w" ? x - o : x, pz = face === "s" ? z + o : face === "n" ? z - o : z;
+  w.mb.cb(px, y + 1.4, pz, face === "e" || face === "w" ? 0.1 : 0.16, 0.16, face === "e" || face === "w" ? 0.16 : 0.1, hex("#d01818"), 1);
+  w.mb.cb(px + (face === "e" ? 0.05 : face === "w" ? -0.05 : 0), y + 1.4, pz + (face === "s" ? 0.05 : face === "n" ? -0.05 : 0), face === "e" || face === "w" ? 0.02 : 0.09, 0.09, face === "e" || face === "w" ? 0.09 : 0.02, hex("#f4f4f4"), 0);
+  w.mb.cb(px, y + 2.4, pz, 0.18, 0.18, 0.18, hex("#c01010"), 1); w.strobes.push([px, y + 2.4, pz]); w.alarms.push([px, y + 1.4, pz]);
+}
+function ceilLights(w       , x0        , z0        , x1        , z1        , y        , stepX = 6) {
+  for (let x = x0 + stepX / 2; x < x1; x += stepX) w.mb.box(x - 0.12, y - 0.05, z0 + 1, x + 0.12, y, z1 - 1, hex("#fffbea"), 8);
+}
+function interiorBox(w       , x0        , z0        , x1        , z1        , y        , h        , floorCol    , floorMat        , name        , ceil = true) {
+  w.flat(x0, z0, x1, z1, y + 0.02, floorCol, IN + floorMat, name); if (ceil) { w.mb.quad([x0, y + h, z0], [x1, y + h, z0], [x1, y + h, z1], [x0, y + h, z1], C.ceil, IN); ceilLights(w, x0, z0, x1, z1, y + h - 0.01); }
+  w.areas.push({ name, x0, z0, x1, z1, y });
+}
+
+function buildShop(w       , name        , sty        , x0        , z0        , x1        , z1        , face        , y        , sign        , skipW = "") {
+  const h = 4.2; const H = 5.6; const r = rnd(name.length * 31 + Math.floor(x0));
+  const ix = face === "n" || face === "s";
+  const fz = face === "n" ? z0 : face === "s" ? z1 : 0, fx = face === "w" ? x0 : face === "e" ? x1 : 0;
+  const wallC = sty === "lagoon" ? hex("#3b3d40") : sty === "elda" ? hex("#4a4642") : sty === "trattoria" ? hex("#7a2420") : hex("#ececea");
+  const floorC = sty === "elko" ? hex("#c4c3bf") : sty === "elda" ? hex("#b48a5e") : sty === "trattoria" ? hex("#8a6a4a") : sty === "hurra" ? hex("#2f5fb3") : sty === "lagoon" ? hex("#4a4b4e") : sty === "rammo" || sty === "norður" ? hex("#8a6a4a") : hex("#d9d6d0");
+  w.flat(x0, z0, x1, z1, y + 0.05, floorC, IN + (sty === "rammo" || sty === "norður" || sty === "elda" || sty === "trattoria" ? 3 : sty === "hurra" ? 0 : 2), "-");
+  // walls except front
+  if (face !== "n") w.solid(x0, y, z0 - 0.2, x1, y + H, z0, wallC, IN); if (face !== "s" && skipW.indexOf("s") < 0) w.solid(x0, y, z1, x1, y + H, z1 + 0.2, wallC, IN);
+  if (face !== "w") w.solid(x0 - 0.2, y, z0, x0, y + H, z1, wallC, IN); if (face !== "e") w.solid(x1, y, z0, x1 + 0.2, y + H, z1, wallC, IN);
+  // ceiling
+  const ceilC = sty === "rammo" ? hex("#a77b50") : sty === "elda" ? hex("#5a5550") : sty === "lagoon" || sty === "elko" || sty === "point" ? hex("#202226") : C.ceil;
+  w.mb.quad([x0, y + H, z0], [x1, y + H, z0], [x1, y + H, z1], [x0, y + H, z1], ceilC, IN);
+  if (sty === "rammo") for (let i = 0; i < 30; i++) { const t = i / 30; if (ix) w.mb.box(x0 + t * (x1 - x0), y + H - 0.6, z0, x0 + t * (x1 - x0) + 0.08, y + H, z1, hex("#b98a58"), IN); else w.mb.box(x0, y + H - 0.6, z0 + t * (z1 - z0), x1, y + H, z0 + t * (z1 - z0) + 0.08, hex("#b98a58"), IN); }
+  ceilLights(w, x0, z0, x1, z1, y + H - 0.02, 3);
+  // fascia
+  const fasC = sty === "bakad" ? hex("#3a2a1e") : sty === "point" ? hex("#0f5a63") : hex("#1d1f22");
+  if (ix) w.mb.box(x0, y + h, fz - 0.3, x1, y + H, fz + 0.3, fasC, IN); else w.mb.box(fx - 0.3, y + h, z0, fx + 0.3, y + H, z1, fasC, IN);
+  const sl = Math.min(8, (ix ? x1 - x0 : z1 - z0) * 0.7);
+  const so = face === "n" ? -0.32 : face === "s" ? 0.32 : face === "w" ? -0.32 : 0.32;
+  void sl; const fw = (ix ? x1 - x0 : z1 - z0) - 0.5, fh = H - h - 0.12; w.panel("shop_" + name, () => drawShopSign(sign + "|" + sty, fw / fh), ix ? (x0 + x1) / 2 : fx + so, y + (h + H) / 2, ix ? fz + so : (z0 + z1) / 2, fw, fh, face);
+  // contents
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, wx = x1 - x0, wz = z1 - z0;
+  const stockWall = (ax        , az        , bx        , bz        , nx        , nz        , cols          , hh        , unitC    ) => {
+    const alongX = Math.abs(bx - ax) > Math.abs(bz - az); const L0 = alongX ? Math.min(ax, bx) : Math.min(az, bz); const L1 = alongX ? Math.max(ax, bx) : Math.max(az, bz); const wpos = alongX ? az : ax; const dn = alongX ? nz : nx;
+    const bx3 = (l0        , l1        , d0        , d1        , y0        , y1        , c    , m        ) => { const p0 = wpos + dn * d0, p1 = wpos + dn * d1; const q0 = Math.min(p0, p1), q1 = Math.max(p0, p1); if (alongX) w.mb.box(l0, y0, q0, l1, y1, q1, c, m); else w.mb.box(q0, y0, l0, q1, y1, l1, c, m); };
+    bx3(L0, L1, 0, 0.06, y, y + hh, unitC, IN);
+    bx3(L0, L1, 0, 0.5, y, y + 0.25, unitC, IN);
+    const ns = Math.max(3, Math.floor((hh - 0.4) / 0.42));
+    for (let s = 0; s < ns; s++) { const sy = y + 0.25 + s * ((hh - 0.35) / ns); bx3(L0, L1, 0.06, 0.46, sy - 0.03, sy, hex("#f4f2ee"), IN + 1);
+      let l = L0 + 0.05; while (l < L1 - 0.2) { const pw = 0.12 + r() * 0.28; const ph = 0.14 + r() * 0.24; const c = hex(cols[Math.floor(r() * cols.length)]); const sh = 0.85 + r() * 0.3; if (r() > 0.1) bx3(l, Math.min(L1 - 0.05, l + pw), 0.1, 0.38 + r() * 0.06, sy, sy + ph, [c[0] * sh, c[1] * sh, c[2] * sh], IN + 1); l += pw + 0.03; } }
+    for (let l = L0; l <= L1 + 0.01; l += 1.2) bx3(l - 0.03, l + 0.03, 0, 0.48, y, y + hh, unitC, IN + 19);
+    bx3(L0, L1, 0.0, 0.12, y + hh, y + hh + 0.06, [1, 0.92, 0.78], 8);
+  };
+  const shelfAlong = (n        , cols          , hh = 2.2) => {
+    void n; const unitC     = sty === "rammo" || sty === "norður" || sty === "hurra" ? hex("#9a7550") : sty === "elko" || sty === "eyes" ? hex("#2a2c30") : hex("#e9e6e0");
+    const fr = 1.6;
+    if (face === "s") { stockWall(x0 + 0.3, z0 + 0.05, x1 - 0.3, z0 + 0.05, 0, 1, cols, hh, unitC); stockWall(x0 + 0.05, z0 + 0.6, x0 + 0.05, z1 - fr, 1, 0, cols, hh, unitC); stockWall(x1 - 0.05, z0 + 0.6, x1 - 0.05, z1 - fr, -1, 0, cols, hh, unitC); }
+    else if (face === "n") { stockWall(x0 + 0.3, z1 - 0.05, x1 - 0.3, z1 - 0.05, 0, -1, cols, hh, unitC); stockWall(x0 + 0.05, z0 + fr, x0 + 0.05, z1 - 0.6, 1, 0, cols, hh, unitC); stockWall(x1 - 0.05, z0 + fr, x1 - 0.05, z1 - 0.6, -1, 0, cols, hh, unitC); }
+    else if (face === "e") { stockWall(x0 + 0.05, z0 + 0.3, x0 + 0.05, z1 - 0.3, 1, 0, cols, hh, unitC); stockWall(x0 + 0.6, z0 + 0.05, x1 - fr, z0 + 0.05, 0, 1, cols, hh, unitC); stockWall(x0 + 0.6, z1 - 0.05, x1 - fr, z1 - 0.05, 0, -1, cols, hh, unitC); }
+    else { stockWall(x1 - 0.05, z0 + 0.3, x1 - 0.05, z1 - 0.3, -1, 0, cols, hh, unitC); stockWall(x0 + fr, z0 + 0.05, x1 - 0.6, z0 + 0.05, 0, 1, cols, hh, unitC); stockWall(x0 + fr, z1 - 0.05, x1 - 0.6, z1 - 0.05, 0, -1, cols, hh, unitC); }
+    // free-standing gondola (double-sided) deeper in the shop
+    if (ix) { const gz = face === "s" ? z0 + (z1 - z0) * 0.35 : z1 - (z1 - z0) * 0.35; const gx0 = x0 + 2.2, gx1 = x1 - 2.2; if (gx1 - gx0 > 2) { stockWall(gx0, gz, gx1, gz, 0, 1, cols, 1.5, unitC); stockWall(gx0, gz, gx1, gz, 0, -1, cols, 1.5, unitC); w.col(gx0, gz - 0.5, gx1, gz + 0.5, y, y + 1.6); } }
+  };
+  if (sty === "duty") {
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const gx = x0 + 4 + i * (wx - 8) / 5, gz = z0 + 5 + j * (wz - 10) / 3; w.solid(gx - 1.6, y, gz - 0.5, gx + 1.6, y + 1.7, gz + 0.5, hex("#c8102e"), IN + 1); for (let s = 0; s < 3; s++) for (let k = 0; k < 8; k++) { const c = ["#2b5a2e", "#7a3b12", "#d8c27a", "#f2f2f2", "#5a1a2a", "#1d3a6e"][Math.floor(r() * 6)]; w.mb.box(gx - 1.5 + k * 0.38, y + 0.25 + s * 0.5, gz - 0.56, gx - 1.24 + k * 0.38, y + 0.6 + s * 0.5, gz + 0.56, hex(c), IN + 1); } }
+    for (let i = 0; i < 4; i++) w.panel("dutysign", () => drawSign("text", "ÍSLAND Duty Free|#c8102e|#ffffff|Brottfararverslun"), x0 + 8 + i * (wx - 16) / 3, y + 4.6, cz, 4, 0.7, "e");
+  } else if (sty === "lagoon") {
+    w.solid(cx - 1.6, y, cz - 0.8, cx + 1.6, y + 0.9, cz + 0.8, hex("#5a5c60"), IN + 12); for (let k = 0; k < 8; k++) w.mb.box(cx - 1.4 + k * 0.38, y + 0.9, cz - 0.15, cx - 1.18 + k * 0.38, y + 1.15, cz + 0.15, hex("#e8f4f8"), IN + 1);
+    w.mb.box(ix ? x0 + 0.3 : x0, y + 2.4, ix ? (face === "n" ? z1 - 0.3 : z0) : z0 + 0.3, ix ? x1 - 0.3 : x0 + 0.3, y + 2.5, ix ? (face === "n" ? z1 : z0 + 0.3) : z1 - 0.3, hex("#5fd0ff"), 8);
+  } else if (sty === "hurra") {
+    for (let i = 0; i < 3; i++) { const rx = x0 + 2 + i * (wx - 4) / 2; w.mb.box(rx - 1, y + 1.7, cz - 0.02, rx + 1, y + 1.74, cz + 0.02, C.steel, 19); for (let k = 0; k < 9; k++) w.mb.box(rx - 0.95 + k * 0.21, y + 0.8, cz - 0.25, rx - 0.8 + k * 0.21, y + 1.68, cz + 0.25, hex(["#1b2a6b", "#111", "#f2f2f2", "#2f6fd6"][k % 4]), IN); }
+    w.solid(cx - 1.5, y, cz + 1.2, cx + 1.5, y + 0.45, cz + 2, hex("#c9a77c"), IN + 1);
+  } else if (sty === "rammo" || sty === "norður") {
+    const cols = sty === "rammo" ? ["#e9e2d0", "#7a6a55", "#3a3a3a", "#c9b79a", "#8a2a2a"] : ["#1b1b1b", "#c8102e", "#1f4f9a", "#f2f2f2", "#3e6b4a", "#f5c518"];
+    shelfAlong(9, cols); for (let i = 0; i < 2; i++) { const tx = x0 + wx * (0.3 + i * 0.4); w.solid(tx - 1.3, y, cz - 0.7, tx + 1.3, y + 0.9, cz + 0.7, hex("#b88a5a"), IN + 1); for (let k = 0; k < 6; k++) w.mb.box(tx - 1.2 + k * 0.4, y + 0.9, cz - 0.5, tx - 0.9 + k * 0.4, y + 1.05, cz + 0.5, hex(cols[k % cols.length]), IN); }
+  } else if (sty === "eyes") {
+    shelfAlong(12, ["#111", "#7a4a2a", "#c0c0c0", "#2a2a2a"]); w.solid(cx - 1, y, cz - 0.5, cx + 1, y + 1.0, cz + 0.5, hex("#f4f4f4"), IN + 1);
+    for (let i = 0; i < 5; i++) w.mb.box(x0 + 1 + i * (wx - 2) / 4, y + 4.0, cz - 0.02, x0 + 1.6 + i * (wx - 2) / 4, y + 4.05, cz + 0.02, hex("#ffffff"), 8);
+  } else if (sty === "elko") {
+    shelfAlong(10, ["#111", "#222", "#3a3a3a", "#e8e8e8", "#2a6bd1"]); if (false) for (let i = 0; i < 2; i++) { const tx = x0 + wx * (0.3 + i * 0.4); w.solid(tx - 0.6, y, cz - 1.2, tx + 0.6, y + 1.5, cz + 1.2, hex("#2a2c30"), IN + 1); for (let k = 0; k < 4; k++) w.mb.box(tx - 0.62, y + 0.4 + k * 0.28, cz - 1.1, tx + 0.62, y + 0.55 + k * 0.28, cz + 1.1, hex(["#e8e8e8", "#111", "#2a6bd1", "#c0c0c0"][k]), IN + 1); }
+  } else if (sty === "penninn") {
+    shelfAlong(14, ["#c8102e", "#1f4f9a", "#f5c518", "#3e6b4a", "#f2f2f2", "#111111", "#e07a1f"]); for (let i = 0; i < 2; i++) { const tx = x0 + wx * (0.3 + i * 0.4); w.solid(tx - 1.2, y, cz - 0.6, tx + 1.2, y + 0.9, cz + 0.6, hex("#7b5a3c"), IN + 1); for (let k = 0; k < 10; k++) w.mb.box(tx - 1.1 + k * 0.22, y + 0.9, cz - 0.4, tx - 0.92 + k * 0.22, y + 0.95, cz + 0.4, hex(["#c8102e", "#1f4f9a", "#f5c518", "#f2f2f2"][k % 4]), IN); }
+  } else if (sty === "point" || sty === "elda" || sty === "trattoria" || sty === "jomf") {
+    // counter + fridges + tables
+    if (ix) { const bz = face === "s" ? z0 + 0.3 : z1 - 1.0; for (let k = 0; k < Math.floor(wx / 1.4); k++) { w.mb.box(x0 + 0.4 + k * 1.4, y, bz, x0 + 1.7 + k * 1.4, y + 2.1, bz + 0.7, hex("#dfe6ea"), IN + 1); w.mb.box(x0 + 0.5 + k * 1.4, y + 0.2, face === "s" ? bz + 0.71 : bz - 0.01, x0 + 1.6 + k * 1.4, y + 2.0, face === "s" ? bz + 0.72 : bz, sty === "elda" ? [1.5, 1.42, 1.25] : hex("#9fd8ff"), 8); if (sty === "elda") for (let s = 0; s < 4; s++) for (let q = 0; q < 5; q++) w.mb.box(x0 + 0.55 + k * 1.4 + q * 0.21, y + 0.35 + s * 0.45, face === "s" ? bz + 0.72 : bz - 0.03, x0 + 0.71 + k * 1.4 + q * 0.21, y + 0.52 + s * 0.45, face === "s" ? bz + 0.74 : bz - 0.01, hex(["#e8502a", "#6aa83a", "#f2c14e", "#f4ead2", "#b5332a"][(s + q + k) % 5]), 8); } const cz2 = (z0 + z1) / 2 + (face === "s" ? -0.5 : 0.5); w.solid(x0 + 1, y, cz2 - 0.5, x1 - 1, y + 1.05, cz2 + 0.5, sty === "trattoria" ? hex("#7a2420") : hex("#3a3632"), IN + 1); w.mb.box(x0 + 1, y + 1.05, cz2 - 0.55, x1 - 1, y + 1.1, cz2 + 0.55, hex("#d8d2c8"), IN + 1); }
+    else { const bx = face === "e" ? x0 + 0.3 : x1 - 1.0; for (let k = 0; k < Math.floor(wz / 1.4); k++) { w.mb.box(bx, y, z0 + 0.4 + k * 1.4, bx + 0.7, y + 2.1, z0 + 1.7 + k * 1.4, hex("#dfe6ea"), IN + 1); w.mb.box(face === "e" ? bx + 0.71 : bx - 0.01, y + 0.2, z0 + 0.5 + k * 1.4, face === "e" ? bx + 0.72 : bx, y + 2.0, z0 + 1.6 + k * 1.4, hex("#9fd8ff"), 8); } const cx2 = (x0 + x1) / 2 + (face === "e" ? -0.5 : 0.5); w.solid(cx2 - 0.5, y, z0 + 1, cx2 + 0.5, y + 1.05, z1 - 1, sty === "trattoria" ? hex("#7a2420") : hex("#3a3632"), IN + 1); }
+    if (sty !== "point") w.panel("menu_" + name, () => drawSign("menu", name), ix ? cx : (face === "e" ? x0 + 0.25 : x1 - 0.25), y + 3.0, ix ? (face === "s" ? z0 + 0.25 : z1 - 0.25) : cz, 3, 1.5, face);
+  }
+  // ---- style decor (round 5) ----
+  {
+    const bw3 = (l0        , l1        , d0        , d1        , y0        , y1        , col    , mat        ) => { if (face === "s") w.mb.box(l0, y0, z0 + d0, l1, y1, z0 + d1, col, mat); else if (face === "n") w.mb.box(l0, y0, z1 - d1, l1, y1, z1 - d0, col, mat); else if (face === "e") w.mb.box(x0 + d0, y0, l0, x0 + d1, y1, l1, col, mat); else w.mb.box(x1 - d1, y0, l0, x1 - d0, y1, l1, col, mat); };
+    const L0 = ix ? x0 : z0, L1 = ix ? x1 : z1, LW = L1 - L0, D = ix ? z1 - z0 : x1 - x0;
+    const at = (l        , d        )                   => face === "s" ? [l, z0 + d] : face === "n" ? [l, z1 - d] : face === "e" ? [x0 + d, l] : [x1 - d, l];
+    const glow = (col        , k        )     => { const c0 = hex(col); return [c0[0] * k, c0[1] * k, c0[2] * k]; };
+    if (sty === "elko") {
+      const scr = ["#2f7bff", "#29c3ff", "#ff7a2a", "#6fd12a", "#e8f0ff", "#b04bff"];
+      for (let k = 0; k < Math.floor((LW - 1.4) / 1.25); k++) { const l = L0 + 0.8 + k * 1.25; bw3(l, l + 1.1, 0.5, 0.56, y + 2.35, y + 3.0, glow(scr[k % scr.length], 1.3), 8); bw3(l - 0.03, l + 1.13, 0.47, 0.5, y + 2.32, y + 3.03, hex("#0b0b0b"), 1); }
+      for (let k = 0; k < 16; k++) { const l = L0 + 0.4 + k * (LW - 0.8) / 16; bw3(l, l + 0.06, D - 2.2, D - 0.3, y + H - 0.25, y + H - 0.02, hex("#9a7550"), IN); }
+      if (false) for (let i = 0; i < 3; i++) { const [px, pz] = at(L0 + LW * (0.25 + i * 0.25), D * 0.62); w.solid(px - 0.7, y, pz - 0.45, px + 0.7, y + 0.95, pz + 0.45, hex("#16181b"), IN + 1); for (let k = 0; k < 3; k++) w.mb.box(px - 0.6 + k * 0.42, y + 0.95, pz - 0.15, px - 0.26 + k * 0.42, y + 1.18, pz + 0.12, glow(scr[(i + k) % scr.length], 1.1), 8); }
+    } else if (sty === "eyes") {
+      for (let i = 0; i < 2; i++) { const [px, pz] = at(L0 + LW * (0.33 + i * 0.34), D * 0.6); w.solid(px - 0.9, y, pz - 0.55, px + 0.9, y + 0.85, pz + 0.55, hex("#f6f6f4"), IN + 1); for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++) { const gx = px - 0.7 + a * 0.35, gz = pz - 0.35 + b * 0.32; w.mb.box(gx, y + 0.86, gz, gx + 0.08, y + 0.9, gz + 0.05, hex("#111111"), 1); w.mb.box(gx + 0.11, y + 0.86, gz, gx + 0.19, y + 0.9, gz + 0.05, hex("#111111"), 1); } }
+      for (let ring = 0; ring < 3; ring++) { const m = 0.8 + ring * 0.9; const [ax, az] = at(L0 + m, m * 0.7 + 0.6); const [bx, bz] = at(L1 - m, D - m * 0.7 - 0.6); const yy = y + H - 0.45 - ring * 0.08; const xa = Math.min(ax, bx), xb = Math.max(ax, bx), za = Math.min(az, bz), zb = Math.max(az, bz); w.mb.box(xa, yy, za, xb, yy + 0.03, za + 0.04, [1.6, 1.6, 1.6], 8); w.mb.box(xa, yy, zb - 0.04, xb, yy + 0.03, zb, [1.6, 1.6, 1.6], 8); w.mb.box(xa, yy, za, xa + 0.04, yy + 0.03, zb, [1.6, 1.6, 1.6], 8); w.mb.box(xb - 0.04, yy, za, xb, yy + 0.03, zb, [1.6, 1.6, 1.6], 8); }
+    } else if (sty === "lagoon") {
+      bw3(L0 + 0.5, L1 - 0.5, 0.062, 0.07, y + 0.25, y + 2.15, glow("#bfe9ff", 1.15), 8);
+      bw3(L0 + LW * 0.38, L0 + LW * 0.62, 0.0, 0.75, y, y + H - 0.3, hex("#6b625a"), IN + 12);
+      for (let i = 0; i < 2; i++) { const [px, pz] = at(L0 + LW * (0.28 + i * 0.44), D * 0.6); w.solid(px - 1.1, y, pz - 0.6, px + 1.1, y + 0.8, pz + 0.6, hex("#2b2c2e"), IN + 12); w.mb.box(px - 1.0, y + 0.8, pz - 0.5, px + 1.0, y + 0.83, pz + 0.5, glow("#cfefff", 1.2), 8); for (let k = 0; k < 6; k++) w.mb.box(px - 0.9 + k * 0.32, y + 0.83, pz - 0.12, px - 0.72 + k * 0.32, y + 1.02, pz + 0.12, hex("#f2f7fa"), IN + 1); }
+    } else if (sty === "hurra") {
+      bw3(L0 + 0.5, L1 - 0.5, 0.062, 0.07, y + 0.25, y + 2.15, glow("#fff6e8", 1.1), 8);
+      for (let i = 0; i < 3; i++) { const [px, pz] = at(L0 + LW * (0.25 + i * 0.25), D * 0.72); w.solid(px - 0.45, y, pz - 0.45, px + 0.45, y + 0.5 + i * 0.25, pz + 0.45, hex("#f4f4f2"), IN + 1); w.mb.box(px - 0.18, y + 0.5 + i * 0.25, pz - 0.1, px + 0.18, y + 0.62 + i * 0.25, pz + 0.1, hex(["#1b2a6b", "#f2f2f2", "#c8102e"][i]), IN + 1); }
+    } else if (sty === "rammo" || sty === "norður") {
+      for (let i = 0; i < 4; i++) { const [px, pz] = at(L0 + LW * (0.2 + i * 0.2), D * 0.55); w.mb.box(px - 0.02, y + 3.2, pz - 0.02, px + 0.02, y + H, pz + 0.02, hex("#222"), 19); w.mb.box(px - 0.18, y + 3.0, pz - 0.18, px + 0.18, y + 3.25, pz + 0.18, glow("#ffcf8a", 1.4), 8); }
+    } else if (sty === "elda") {
+      const [px, pz] = at(face === "s" || face === "w" ? L0 + 0.9 : L1 - 0.9, D + 0.12); w.panel("elda_food_" + name, () => drawFoodBox(), px, y + 1.75, pz + (face === "s" ? 0.1 : 0), 1.3, 2.6, face);
+      w.mb.box(px - (ix ? 0.75 : 0.08), y + 0.25, pz - (ix ? 0.08 : 0.75), px + (ix ? 0.75 : 0.08), y + 2.95, pz + (ix ? 0.08 : 0.75), hex("#0c0c0c"), 1);
+    } else if (sty === "trattoria" || sty === "jomf") {
+      for (let k = 0; k < 3; k++) { const l = L0 + LW * (0.2 + k * 0.3); const [px, pz] = at(l, 0.25); w.panel("menuB_" + name + k, () => drawMenuBright(name), px, y + 3.6, pz, 2.4, 1.2, face); }
+      bw3(L0 + 0.3, L1 - 0.3, 0.2, 0.24, y + 2.2, y + H - 0.3, sty === "trattoria" ? hex("#8e2a22") : hex("#1d2a3a"), IN + 12);
+      for (let i = 0; i < 6; i++) { const [px, pz] = at(L0 + 1 + i * (LW - 2) / 5, D * 0.5 + (ix ? 1.4 : 1.4)); w.mb.cylY(px, pz, y, y + 0.72, 0.03, 6, C.steel, 19); w.mb.cylY(px, pz, y + 0.72, y + 0.78, 0.2, 10, hex("#9a7550"), IN + 1); }
+    } else if (sty === "point") {
+      for (let i = 0; i < 2; i++) { const [px, pz] = at(L0 + LW * (0.3 + i * 0.4), D * 0.55); if (ix) { stockWall(px - 1.4, pz, px + 1.4, pz, 0, 1, ["#c8102e", "#f5c518", "#1f4f9a", "#3e6b4a", "#f2f2f2", "#e07a1f"], 1.4, hex("#e9e6e0")); stockWall(px - 1.4, pz, px + 1.4, pz, 0, -1, ["#c8102e", "#f5c518", "#1f4f9a", "#3e6b4a", "#f2f2f2"], 1.4, hex("#e9e6e0")); w.col(px - 1.4, pz - 0.5, px + 1.4, pz + 0.5, y, y + 1.5); } }
+    }
+  }
+  // ---- round 7 decor: denser stock per photo ----
+  {
+    const L0 = ix ? x0 : z0, L1 = ix ? x1 : z1, LW = L1 - L0, D = ix ? z1 - z0 : x1 - x0;
+    const lb = (l0        , l1        , d0        , d1        , y0        , y1        , col    , mat        ) => { if (face === "s") w.mb.box(l0, y0, z0 + d0, l1, y1, z0 + d1, col, mat); else if (face === "n") w.mb.box(l0, y0, z1 - d1, l1, y1, z1 - d0, col, mat); else if (face === "e") w.mb.box(x0 + d0, y0, l0, x0 + d1, y1, l1, col, mat); else w.mb.box(x1 - d1, y0, l0, x1 - d0, y1, l1, col, mat); };
+    const ls = (l0        , l1        , d0        , d1        , y0        , y1        , col    , mat        ) => { lb(l0, l1, d0, d1, y0, y1, col, mat); const p = at2(l0, d0), q = at2(l1, d1); w.col(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1]), y0, y1); };
+    function at2(l        , d        )                   { return face === "s" ? [l, z0 + d] : face === "n" ? [l, z1 - d] : face === "e" ? [x0 + d, l] : [x1 - d, l]; }
+    const G = (col        , k        )     => { const c0 = hex(col); return [c0[0] * k, c0[1] * k, c0[2] * k]; };
+    const lamp = (l        , d        , yy        , col    , sz        ) => { const p = at2(l, d); w.light([p[0], yy, p[1]], col, sz, 7); };
+    const rr2 = rnd(name.length * 77 + 5);
+    // products along a shelf strip (l from a to b at depth d0..d1)
+    const prods = (a        , b        , d0        , d1        , yy        , cols          , hmin        , hmax        , wmin = 0.08, wmax = 0.22) => { let l = a; while (l < b - wmin) { const pw = wmin + rr2() * (wmax - wmin); const ph = hmin + rr2() * (hmax - hmin); lb(l, Math.min(b, l + pw), d0, d1, yy, yy + ph, hex(cols[Math.floor(rr2() * cols.length)]), IN + 1); l += pw + 0.025; } };
+    // side-wall strip helper: along depth on left (sd=0) or right (sd=1) wall
+    const sideBox = (sd        , e0        , e1        , d0        , d1        , y0        , y1        , col    , mat        ) => { const la = sd === 0 ? L0 + e0 : L1 - e1, lb2 = sd === 0 ? L0 + e1 : L1 - e0; lb(la, lb2, d0, d1, y0, y1, col, mat); };
+    if (sty === "elko") {
+      // gondola display units with boxed products, like the photo
+      for (let row = 0; row < 2; row++) for (let i = 0; i < 3; i++) {
+        const lc = L0 + LW * (0.22 + i * 0.28), dc = D * (0.49 + row * 0.19); const hw = 0.75, hd = 0.35;
+        ls(lc - hw, lc + hw, dc - hd, dc + hd, y, y + 1.55, hex("#2a2c30"), IN + 1);
+        for (let s = 0; s < 3; s++) { const yy = y + 0.25 + s * 0.45; for (const side of [-1, 1]) prods(lc - hw + 0.05, lc + hw - 0.05, side < 0 ? dc - hd - 0.12 : dc + hd, side < 0 ? dc - hd : dc + hd + 0.12, yy, ["#111111", "#f2f2f2", "#b9bec4", "#1d1d1f", "#2a6bd1", "#e8e8e8"], 0.2, 0.36, 0.14, 0.3); }
+        lb(lc - hw, lc + hw, dc - hd - 0.02, dc + hd + 0.02, y + 1.55, y + 1.6, G("#ffffff", 1.2), 8);
+        for (let k = 0; k < 3; k++) lb(lc - 0.6 + k * 0.42, lc - 0.3 + k * 0.42, dc - 0.12, dc + 0.12, y + 1.6, y + 1.82, k === 1 ? G("#2f7bff", 1.3) : hex("#18191c"), k === 1 ? 8 : 1);
+      }
+      // big TV wall row above
+      for (let k = 0; k < Math.floor((LW - 1.2) / 1.7); k++) { const l = L0 + 0.7 + k * 1.7; lb(l - 0.03, l + 1.53, 0.45, 0.5, y + 3.08, y + 4.0, hex("#0b0b0b"), 1); lb(l, l + 1.5, 0.5, 0.53, y + 3.11, y + 3.97, G(["#1f8bff", "#ff8a3d", "#23c8a0", "#8a5cff", "#ffd23f"][k % 5], 1.25), 8); }
+      // hanging category lightboxes
+      ["GAMING", "AUDIO", "SÍMAR", "TÖLVUR"].forEach((t, k) => { const p = at2(L0 + LW * (0.17 + k * 0.22), D * 0.52); w.panel("elkocat" + k, () => drawSign("text", t + "|#111111|#ffffff"), p[0], y + 3.6, p[1] + (face === "s" ? 0.03 : -0.03), 1.6, 0.25, face); w.panel("elkocat" + k, () => drawSign("text", t + "|#111111|#ffffff"), p[0], y + 3.6, p[1] + (face === "s" ? -0.03 : 0.03), 1.6, 0.25, face === "s" ? "n" : "s"); });
+      // wooden demo tables + side counter
+      for (let i = 0; i < 2; i++) { const lc = L0 + LW * (0.3 + i * 0.4), dc = D * 0.85; ls(lc - 0.6, lc + 0.6, dc - 0.35, dc + 0.35, y, y + 0.9, hex("#b58c62"), IN + 1); for (let k = 0; k < 3; k++) lb(lc - 0.5 + k * 0.36, lc - 0.25 + k * 0.36, dc - 0.12, dc + 0.12, y + 0.9, y + 0.96, hex("#202124"), 1); }
+      sideBox(1, 0.6, 1.3, D * 0.62, D * 0.8, y, y + 1.0, hex("#e9e4dc"), IN + 1); sideBox(1, 0.7, 1.2, D * 0.66, D * 0.76, y + 1.0, y + 1.4, G("#29c3ff", 1.2), 8);
+      for (let k = 0; k < 6; k++) lamp(L0 + LW * (0.1 + k * 0.16), D * 0.5, y + H - 0.3, [1, 0.95, 0.85], 14);
+    } else if (sty === "lagoon") {
+      // glowing glass shelving on both side walls with dark / white jars
+      for (const sd of [0, 1]) { sideBox(sd, 0.04, 0.1, 1.2, D - 1.4, y + 0.3, y + 2.5, G("#a8e2ff", 1.25), 8);
+        for (let s = 0; s < 5; s++) { const yy = y + 0.45 + s * 0.42; sideBox(sd, 0.1, 0.5, 1.2, D - 1.4, yy - 0.02, yy, [0.85, 0.95, 1.05], 8);
+          let d = 1.3; while (d < D - 1.5) { const pw = 0.08 + rr2() * 0.1; const ph = 0.1 + rr2() * 0.2; const c = rr2() < 0.55 ? hex("#16181b") : hex("#f4f8fa"); sideBox(sd, 0.18, 0.36, d, d + pw, yy, yy + ph, c, IN + 1); d += pw + 0.05; } } }
+      // warm stone back wall with spotlights
+      lb(L0 + LW * 0.2, L1 - LW * 0.2, 0.0, 0.3, y, y + H - 0.2, hex("#9a7454"), IN + 12);
+      for (let k = 0; k < 4; k++) lamp(L0 + LW * (0.28 + k * 0.15), 0.6, y + H - 0.4, [1, 0.8, 0.55], 18);
+      // a third island + pedestal
+      for (const [a, b] of [[L0 + 0.6, L0 + LW * 0.2 - 0.1], [L1 - LW * 0.2 + 0.1, L1 - 0.6]]) { lb(a, b, 0.04, 0.1, y + 0.3, y + 2.5, G("#a8e2ff", 1.25), 8); for (let s = 0; s < 5; s++) { const yy = y + 0.45 + s * 0.42; lb(a, b, 0.1, 0.5, yy - 0.02, yy, [0.85, 0.95, 1.05], 8); prods(a + 0.05, b - 0.05, 0.18, 0.36, yy, ["#16181b", "#16181b", "#f4f8fa"], 0.1, 0.3, 0.08, 0.16); } }
+      for (let k = 0; k < 8; k++) lamp(L0 + LW * (0.1 + (k % 4) * 0.27), D * (0.3 + Math.floor(k / 4) * 0.35), y + H - 0.3, [0.85, 0.95, 1.0], 12);
+    } else if (sty === "hurra") {
+      // shoe wall: white backlit shelves with sneakers
+      sideBox(1, 0.04, 0.1, 1.0, D - 2.0, y + 0.3, y + 3.2, G("#fffaf0", 1.15), 8);
+      for (let s = 0; s < 7; s++) { const yy = y + 0.45 + s * 0.4; sideBox(1, 0.1, 0.45, 1.0, D - 2.0, yy - 0.025, yy, hex("#f4f4f2"), IN + 1); let d = 1.1; while (d < D - 2.2) { const c = ["#f7f7f7", "#d9d9d9", "#2b2b2b", "#c9b79a", "#9aa4b1"][Math.floor(rr2() * 5)]; sideBox(1, 0.12, 0.42, d, d + 0.28, yy, yy + 0.11, hex(c), IN + 1); d += 0.4; } }
+      // light-blue counter blocks (front left)
+      { const lc = L0 + 1.6, dc = D - 2.0; ls(lc - 1.2, lc + 1.2, dc - 0.45, dc + 0.45, y, y + 0.95, hex("#9fd3dc"), IN + 1); ls(lc - 0.5, lc + 0.5, dc - 1.4, dc - 0.45, y, y + 0.7, hex("#b8e2e8"), IN + 1); }
+      // free-standing rail with long coats
+      { lb(L0 + 0.5, L1 - 2.5, 0.0, 0.06, y, y + 2.6, hex("#f4f4f2"), IN); for (let s = 0; s < 5; s++) { const yy = y + 0.3 + s * 0.48; lb(L0 + 0.5, L1 - 2.5, 0.06, 0.45, yy - 0.03, yy, hex("#f4f4f2"), IN + 1); prods(L0 + 0.6, L1 - 2.6, 0.1, 0.4, yy, ["#1b2a6b", "#111111", "#f2f2f2", "#c8102e", "#8a8f96", "#2f6fd6"], 0.1, 0.2, 0.25, 0.4); } lb(L0 + 0.5, L1 - 2.5, 0.0, 0.1, y + 2.6, y + 2.66, [1.6, 1.55, 1.45], 8); }
+      { sideBox(0, 0.35, 0.39, 1.0, D - 2.4, y + 1.75, y + 1.79, C.steel, 19); let dd = 1.1; let k = 0; while (dd < D - 2.6) { const c = ["#1d3fb8", "#111111", "#2a2a2a", "#e9e9e6", "#3a3a3a", "#6b7a8f", "#111111"][k++ % 7]; sideBox(0, 0.12, 0.62, dd, dd + 0.13, y + 0.7, y + 1.72, hex(c), IN); dd += 0.17; } }
+      if (false) { const lc = L0 + LW * 0.45, dc = D * 0.55; lb(lc - 1.1, lc + 1.1, dc - 0.02, dc + 0.02, y + 1.75, y + 1.79, C.steel, 19); for (const e of [-1.1, 1.1]) lb(lc + e - 0.02, lc + e + 0.02, dc - 0.3, dc + 0.3, y, y + 1.79, C.steel, 19); for (let k = 0; k < 8; k++) { const c = ["#1d3fb8", "#111111", "#111111", "#2a2a2a", "#e9e9e6", "#1d3fb8", "#3a3a3a", "#111111"][k]; lb(lc - 1.0 + k * 0.26, lc - 0.8 + k * 0.26, dc - 0.28, dc + 0.28, y + 0.55, y + 1.7, hex(c), IN); } }
+      // cardboard cubes
+      for (let i = 0; i < 2; i++) { const lc = L0 + LW * (0.55 + i * 0.15), dc = D * 0.3 + i * 0.4; ls(lc - 0.45, lc + 0.45, dc - 0.45, dc + 0.45, y, y + 0.45 + i * 0.1, hex("#c9a77c"), IN + 1); }
+      // linear LED ceiling strips
+      for (let k = 0; k < 5; k++) { const l = L0 + 0.8 + k * (LW - 1.6) / 4; lb(l - 0.03, l + 0.03, 0.4, D - 0.6, y + H - 0.08, y + H - 0.03, [1.8, 1.8, 1.75], 8); }
+    } else if (sty === "trattoria") {
+      // red tile grid on the upper wall
+      for (let k = 0; k <= Math.floor(LW / 0.3); k++) lb(L0 + 0.3 + k * 0.3, L0 + 0.32 + k * 0.3, 0.24, 0.25, y + 2.2, y + H - 0.3, hex("#5e1a16"), IN);
+      for (let k = 0; k < 8; k++) lb(L0 + 0.3, L1 - 0.3, 0.24, 0.25, y + 2.3 + k * 0.15, y + 2.31 + k * 0.15, hex("#5e1a16"), IN);
+      // back shelves with bottles
+      for (let s = 0; s < 2; s++) { const yy = y + 1.25 + s * 0.45; lb(L0 + 0.5, L0 + LW * 0.55, 0.2, 0.5, yy - 0.04, yy, hex("#9a7550"), IN + 1); prods(L0 + 0.55, L0 + LW * 0.55, 0.28, 0.4, yy, ["#2b5a2e", "#5a1a2a", "#d8c27a", "#7a3b12", "#f2f2f2"], 0.22, 0.32, 0.06, 0.09); }
+      // pizza oven dome (red tiles) at the back right
+      { const p = at2(L1 - 2.2, 1.6); for (let i = 0; i < 7; i++) { const a0 = i / 7 * Math.PI / 2, a1 = (i + 1) / 7 * Math.PI / 2; w.mb.cylY(p[0], p[1], y + 1.0 + Math.sin(a0) * 1.1, y + 1.0 + Math.sin(a1) * 1.1, Math.cos(a1) * 1.2 + 0.05, 16, hex(i % 2 ? "#b8322a" : "#a82a24"), IN + 1); } w.mb.cylY(p[0], p[1], y, y + 1.0, 1.25, 16, hex("#2a2a2a"), IN + 1); w.col(p[0] - 1.25, p[1] - 1.25, p[0] + 1.25, p[1] + 1.25, y, y + 2.1); const q = at2(L1 - 2.2, 2.85); w.mb.cb(q[0], y + 1.35, q[1], 0.6, 0.45, 0.6, G("#ff8a2a", 1.4), 8); w.light([q[0], y + 1.4, q[1]], [1, 0.6, 0.25], 30, 7); }
+      // black tile counter front with wooden panel
+      { const dc = D * 0.5; lb(L0 + 1, L1 - 1, dc, dc + 0.04, y, y + 1.05, hex("#161616"), IN + 1); for (let k = 0; k <= Math.floor((LW - 2) / 0.25); k++) lb(L0 + 1 + k * 0.25, L0 + 1.015 + k * 0.25, dc + 0.04, dc + 0.05, y, y + 1.05, hex("#6a6a6a"), IN); for (let k = 0; k < 5; k++) lb(L0 + 1, L1 - 1, dc + 0.04, dc + 0.05, y + 0.2 + k * 0.2, y + 0.215 + k * 0.2, hex("#6a6a6a"), IN); lb(L0 + LW * 0.45, L0 + LW * 0.6, dc + 0.05, dc + 0.07, y, y + 1.05, hex("#b58c62"), IN + 1);
+        lb(L1 - 3.6, L1 - 2.4, dc - 0.8, dc, y + 1.1, y + 1.45, G("#cfefff", 1.1), 8); }
+      // stools around tables
+      for (let i = 0; i < 6; i++) { const lc = L0 + 1 + i * (LW - 2) / 5, dc = D * 0.5 + 1.4; for (const o of [-0.45, 0.45]) { const p = at2(lc + o, dc + 0.35); w.mb.cylY(p[0], p[1], y, y + 0.62, 0.025, 6, hex("#111"), 19); w.mb.cylY(p[0], p[1], y + 0.62, y + 0.67, 0.17, 10, hex("#1a1a1a"), IN + 1); } }
+      for (let k = 0; k < 5; k++) lamp(L0 + LW * (0.12 + k * 0.19), D * 0.45, y + H - 0.5, [1, 0.82, 0.55], 16);
+    } else if (sty === "elda") {
+      // bright lit fridges, wooden counters, moss wall, white chairs, warm pendants
+      sideBox(0, 0.04, 0.12, 1.0, D - 1.0, y + 0.2, y + H - 0.4, hex("#55782f"), IN + 13);
+      for (let i = 0; i < 3; i++) { const lc = L0 + LW * (0.25 + i * 0.25), dc = D - 1.4; ls(lc - 0.4, lc + 0.4, dc - 0.4, dc + 0.4, y + 0.72, y + 0.76, hex("#e9e4dc"), IN + 1); const p = at2(lc, dc); w.mb.cylY(p[0], p[1], y, y + 0.72, 0.04, 6, hex("#222"), 19); for (const o of [-0.6, 0.6]) lb(lc + o - 0.2, lc + o + 0.2, dc - 0.2, dc + 0.2, y + 0.45, y + 0.5, hex("#f2f0ec"), IN + 1); }
+      for (let k = 0; k < 6; k++) { const l = L0 + LW * (0.12 + k * 0.15), d = D * 0.45; const p = at2(l, d); w.mb.cb(p[0], y + H - 1.1, p[1], 0.22, 0.18, 0.22, G("#ffcf8a", 1.5), 8); w.mb.cb(p[0], y + H - 0.5, p[1], 0.01, 1.0, 0.01, hex("#111"), 1); w.light([p[0], y + H - 1.15, p[1]], [1, 0.8, 0.5], 22, 7); }
+    }
+  }
+  const shutterMb = new MB();
+  if (ix) shutterMb.box(x0, y, fz - 0.05, x1, y + h, fz + 0.05, hex("#a8adb3"), IN + 18); else shutterMb.box(fx - 0.05, y, z0, fx + 0.05, y + h, z1, hex("#a8adb3"), IN + 18);
+  const shop       = { name, x0, z0, x1, z1, face, y, open: 1, target: 1, mesh: null, mb: shutterMb, h };
+  w.shops.push(shop);
+  const ixp = ix ? cx : fx + (face === "e" ? 1.2 : -1.2), izp = ix ? fz + (face === "s" ? 1.2 : -1.2) : cz;
+  w.addInter(ixp, y, izp, 3.2, "shop", name, () => (shop.target > 0.5 ? "Close shutter · " : "Open shutter · ") + name, () => { shop.target = shop.target > 0.5 ? 0 : 1; });
+  // shutter collider (dynamic)
+  const c      = ix ? { x0, z0: fz - 0.15, x1, z1: fz + 0.15, y0: y, y1: y + h } : { x0: fx - 0.15, z0, x1: fx + 0.15, z1, y0: y, y1: y + h };
+  (c                         ).shop = shop; w.cols.push(c);
+}
+
+function jetBridge(w       , dir        , gx        , gz        , floorY        , doorY        , gate        ) {
+  // dir: "n" bridge goes north from wall at z=gz (door faces east at gx+2.1); "w" goes west from wall x=gx (door faces north); "e" goes east (door faces south)
+  const gl = hex("#7fa39a"), fr = hex("#5d6266"), roof = hex("#c9cbcc");
+  const side = (ax0        , az0        , ax1        , az1        , y0        , y1        ) => { w.glassWall(ax0, az0, ax1, az1, y0, y1, fr, 1.2, true); };
+  let door    ;
+  if (dir === "n") {
+    const x0 = gx + 5, x1 = gx + 8, zA = gz - 12, zB = gz;
+    w.ramp(x0, zA, x1, zB, doorY, floorY, 3, hex("#555a5f"), IN, "Jet bridge " + gate);
+    w.flat(gx + 2.0, zA - 5, x1, zA, doorY, hex("#555a5f"), IN, "Jet bridge " + gate);
+    side(x0, zA, x0, zB, doorY, floorY + 2.6); side(x1, zA - 5, x1, zB, doorY, floorY + 2.6); w.glassWall(gx + 2.0, zA - 5, x1, zA - 5, doorY, doorY + 2.4, fr, 1.2, true);
+    w.mb.quad([x0, floorY + 2.7, zB], [x1, floorY + 2.7, zB], [x1, doorY + 2.6, zA], [x0, doorY + 2.6, zA], roof, IN); w.mb.box(gx + 2, doorY + 2.5, zA - 5, x1, doorY + 2.7, zA, roof, 0);
+    w.mb.box(x0 - 0.1, floorY + 2.7, zA, x1 + 0.1, floorY + 3.0, zB, roof, 0, "b");
+    w.mb.cb(gx + 6.5, doorY / 2, zA - 2, 0.6, doorY, 0.6, fr, 19); w.mb.cb(gx + 6.5, 0.4, zA - 2, 3, 0.8, 1, hex("#333"), 0);
+    door = [gx + 2.3, doorY, zA - 2.5];
+  } else if (dir === "w") {
+    const xA = gx - 13, xB = gx, z0 = gz - 8, z1 = gz - 5;
+    w.ramp(xA, z0, xB, z1, floorY, doorY, 4, hex("#555a5f"), IN, "Jet bridge " + gate);
+    w.flat(xA - 4.3, z0, xA, gz - 2.1, doorY, hex("#555a5f"), IN, "Jet bridge " + gate);
+    side(xA, z0, xB, z0, doorY, floorY + 2.6); side(xA, z1, xB, z1, doorY, floorY + 2.6); w.glassWall(xA - 4.3, z0, xA - 4.3, gz - 2.1, doorY, doorY + 2.4, fr, 1.2, true);
+    w.mb.quad([xB, floorY + 2.7, z0], [xB, floorY + 2.7, z1], [xA, doorY + 2.6, z1], [xA, doorY + 2.6, z0], roof, IN); w.mb.box(xA - 4.3, doorY + 2.5, z0, xA, doorY + 2.7, gz - 2.1, roof, 0);
+    w.mb.cb(xA - 2, doorY / 2, z0 + 1.5, 0.6, doorY, 0.6, fr, 19); w.mb.cb(xA - 2, 0.4, z0 + 1.5, 1, 0.8, 3, hex("#333"), 0);
+    door = [xA - 2.0, doorY, gz - 2.4];
+  } else {
+    const xA = gx, xB = gx + 13, z0 = gz + 5, z1 = gz + 8;
+    w.ramp(xA, z0, xB, z1, floorY, doorY, 2, hex("#555a5f"), IN, "Jet bridge " + gate);
+    w.flat(xB, gz + 2.1, xB + 4.3, z1, doorY, hex("#555a5f"), IN, "Jet bridge " + gate);
+    side(xA, z0, xB, z0, doorY, floorY + 2.6); side(xA, z1, xB, z1, doorY, floorY + 2.6); w.glassWall(xB + 4.3, gz + 2.1, xB + 4.3, z1, doorY, doorY + 2.4, fr, 1.2, true);
+    w.mb.quad([xA, floorY + 2.7, z0], [xA, floorY + 2.7, z1], [xB, doorY + 2.6, z1], [xB, doorY + 2.6, z0], roof, IN); w.mb.box(xB, doorY + 2.5, gz + 2.1, xB + 4.3, doorY + 2.7, z1, roof, 0);
+    w.mb.cb(xB + 2, doorY / 2, z1 - 1.5, 0.6, doorY, 0.6, fr, 19); w.mb.cb(xB + 2, 0.4, z1 - 1.5, 1, 0.8, 3, hex("#333"), 0);
+    door = [xB + 2.0, doorY, gz + 2.4];
+  }
+  return door;
+}
+
+function gateLounge(w       , gate        , x        , y        , z        , face        , planeAt    , door    , kind        , airline        , ry        ) {
+  // gate desk + screen + e-gates + seats; face: direction toward the window/bridge
+  const fx = face === "e" ? 1 : face === "w" ? -1 : 0, fz = face === "s" ? 1 : face === "n" ? -1 : 0;
+  const dx = x + fx * -3, dz = z + fz * -3;
+  w.solid(dx - (fz ? 1.6 : 0.5), y, dz - (fx ? 1.6 : 0.5), dx + (fz ? 1.6 : 0.5), y + 1.05, dz + (fx ? 1.6 : 0.5), hex("#2c2f33"), IN + 1);
+  const sf = face === "n" ? "s" : face === "s" ? "n" : face === "e" ? "w" : "e";
+  const k = "gate_" + gate; w.panel(k, () => cnv(768, 432)[0], dx + fx * 0.55, y + 2.2, dz + fz * 0.55, 1.6, 0.9, sf);
+  w.mb.cb(dx + fx * 0.6, y + 2.2, dz + fz * 0.6, fz ? 1.7 : 0.08, 1.0, fx ? 1.7 : 0.08, C.black, 1);
+  // e-gates
+  for (const o of [-1.4, 1.4]) { const ex = x + fx * -1 + (fz ? o : 0), ez = z + fz * -1 + (fx ? o : 0); w.mb.cb(ex, y + 0.55, ez, fz ? 0.3 : 1.0, 1.1, fx ? 0.3 : 1.0, hex("#d9dde2"), IN + 19); w.mb.cb(ex, y + 1.12, ez, fz ? 0.32 : 0.5, 0.04, fx ? 0.32 : 0.5, hex("#1b3f94"), 8); }
+  // overhead gate sign
+  w.panel("gsign_" + gate, () => drawSign("banner", gate.charAt(0) + gate), x + fx * -1, y + 4.75, z + fz * -1, 2.8, 0.36, sf);
+  // seats rows
+  const comp = Math.abs(x + 40) < 8 && y > 3;
+  for (let i = 0; i < (comp ? 2 : 4); i++) { const off = comp ? 3.4 + i * 2.2 : 7 + i * 2.4; for (const lat of [-6, 6]) { const sx = x - fx * off + (fz ? lat : 0), sz = z - fz * off + (fx ? lat : 0); seatRow(w, sx, y, sz, 8, fz !== 0 ? (i % 2 ? 0 : Math.PI) : (i % 2 ? Math.PI / 2 : -Math.PI / 2)); } }
+
+  // r8: KEF overhead gate unit with big screen + light (as in photos)
+  { const ox = dx + fx * 0.62, oz = dz + fz * 0.62, oy = y + 3.75; w.mb.cb(ox, oy, oz, fz ? 5.8 : 0.3, 1.25, fx ? 5.8 : 0.3, hex("#121315"), 1); w.mb.cb(ox, oy + 1.0, oz, 0.08, 0.8, 0.08, hex("#222"), 19);
+    const px = dx + fx * 0.455, pz = dz + fz * 0.455; const at = (l        )                   => fz ? [px + l, pz] : [px, pz + l];
+    let q = at(0.35); w.panel(k, () => cnv(768, 432)[0], q[0], oy, q[1], 1.95, 1.1, sf);
+    q = at(-1.95); w.panel("r8kef", () => r8Kef(), q[0], oy, q[1], 1.5, 0.75, sf);
+    q = at(2.3); w.panel("r8dot", () => r8Dot(), q[0], oy, q[1], 0.8, 0.8, sf, true); }
+  // r8: podium + queue lane to the e-gates
+  { const lat = (l        , o        )                   => fz ? [x + l, z - fz * o] : [x - fx * o, z + l];
+    let q = lat(2.6, 2.4); w.solid(q[0] - 0.3, y, q[1] - 0.3, q[0] + 0.3, y + 1.1, q[1] + 0.3, hex("#2c2f33"), IN + 1); w.mb.cb(q[0], y + 1.12, q[1], 0.5, 0.05, 0.4, hex("#3a6fd8"), 8);
+    const a = lat(2.0, 1.6), b = lat(2.0, 7.0), c2 = lat(3.4, 7.0), d2 = lat(3.4, 1.6); if (!(y > 3 && Math.abs(x + 40) < 8)) { stanchions(w, [a, b], y); stanchions(w, [d2, c2], y); R8.dq.push([lat(2.7, 1.9)[0], lat(2.7, 1.9)[1], lat(2.7, 6.8)[0], lat(2.7, 6.8)[1], y]); } }
+  w.gates.push({ id: gate, x, y, z, door, planeAt, kind });
+  boardUnit(w, "boardT", x - fx * 5 + (fz ? 10 : 0), y + 3.6, z - fz * 5 + (fx ? 10 : 0), sf, 0.8);
+}
+
+
+// ---- round 8: shared data + canvases ----
+const R8                                                                                              = { trol: [], greet: [], belt: [], wait: [], dq: [] };
+function r8Trolley(w       , x        , z        , ry        , bags        , y = 0) {
+  const mb = w.mb; const st = hex("#9aa0a6"), dk = hex("#2a2c30");
+  mb.withT(mC(mT(x, y, z), mRY(ry)), () => {
+    mb.box(-0.3, 0.14, -0.55, 0.3, 0.19, 0.38, st, 19); mb.box(-0.3, 0.19, -0.58, 0.3, 0.42, -0.55, st, 19);
+    for (const sx of [-0.26, 0.26]) { mb.box(sx - 0.02, 0.19, 0.36, sx + 0.02, 1.02, 0.4, st, 19); mb.box(sx - 0.02, 0.0, -0.5, sx + 0.02, 0.14, -0.44, dk, 0); mb.box(sx - 0.02, 0.0, 0.3, sx + 0.02, 0.14, 0.36, dk, 0); }
+    mb.box(-0.32, 0.98, 0.4, 0.32, 1.04, 0.46, hex("#c8102e"), 1); mb.box(-0.28, 0.55, 0.37, 0.28, 0.9, 0.39, st, 19);
+    const cols = ["#1b1b1b", "#c8102e", "#1f4f9a", "#d8c27a", "#4a4a4a", "#7fb2d6", "#2f6b3a", "#e0218a"];
+    let yy = 0.19; for (let i = 0; i < bags; i++) { const h = i === 0 ? 0.3 : 0.22, wd = i === 0 ? 0.27 : 0.2, dp = i === 0 ? 0.45 : 0.32; mb.box(-wd, yy, -0.5 + i * 0.05, wd, yy + h, -0.5 + i * 0.05 + dp * 2 * 0.8, hex(cols[(Math.abs(Math.floor(x * 7 + z * 3)) + i) % cols.length]), 1); yy += h; }
+  });
+}
+function r8Hash(s        )         { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+function r8Synth(id        , now        )         {
+  const h = r8Hash(id); const nonS = id.charAt(0) === "D";
+  const pool                             = nonS ? [["Icelandair", "FI454", "London Heathrow"], ["Icelandair", "FI430", "Manchester"], ["Icelandair", "FI616", "New York JFK"], ["Icelandair", "FI631", "Boston"], ["Icelandair", "FI603", "Toronto"], ["Icelandair", "FI655", "Washington Dulles"], ["Icelandair", "FI418", "Dublin"], ["easyJet", "EZY3320", "Edinburgh"], ["Icelandair", "FI670", "Minneapolis"], ["Icelandair", "FI689", "Denver"], ["Icelandair", "FI623", "Newark"], ["PLAY", "OG810", "Liverpool"]]
+    : [["Icelandair", "FI212", "Copenhagen"], ["Icelandair", "FI322", "Oslo"], ["Icelandair", "FI308", "Stockholm Arlanda"], ["PLAY", "OG402", "Paris CDG"], ["Icelandair", "FI502", "Amsterdam"], ["Icelandair", "FI522", "Frankfurt"], ["Icelandair", "FI534", "Munich"], ["Wizz Air", "W61774", "Gdansk"], ["Finnair", "AY998", "Helsinki"], ["PLAY", "OG702", "Berlin Brandenburg"], ["Icelandair", "FI598", "Barcelona"], ["Icelandair", "FI568", "Zurich"], ["Wizz Air", "W61604", "Warsaw Chopin"], ["Icelandair", "FI590", "Milan Malpensa"]];
+  const per = 70, off = h % per; let k = Math.ceil((now + 17 - off) / per); const t = off + k * per; const r = pool[(h + k) % pool.length];
+  return { airline: r[0], code: r[1], dest: r[2], time: t, gate: id, est: null, status: "Auto", share: "" };
+}
+function r8Wx(c                          , kind        , x        , y        ) {
+  if (kind === 0) { c.fillStyle = "#ffd23a"; c.beginPath(); c.arc(x, y, 13, 0, 7); c.fill(); c.strokeStyle = "#ffd23a"; c.lineWidth = 3; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; c.beginPath(); c.moveTo(x + Math.cos(a) * 17, y + Math.sin(a) * 17); c.lineTo(x + Math.cos(a) * 23, y + Math.sin(a) * 23); c.stroke(); } return; }
+  c.fillStyle = "#fff"; c.beginPath(); c.arc(x - 9, y + 2, 10, 0, 7); c.arc(x + 4, y - 4, 13, 0, 7); c.arc(x + 15, y + 3, 9, 0, 7); c.fill(); c.fillRect(x - 9, y + 2, 24, 10);
+  if (kind === 2) { c.strokeStyle = "#8fd0ff"; c.lineWidth = 3; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(x - 8 + i * 9, y + 17); c.lineTo(x - 11 + i * 9, y + 25); c.stroke(); } }
+  if (kind === 3) { c.fillStyle = "#e8f6ff"; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(x - 8 + i * 9, y + 21, 2.6, 0, 7); c.fill(); } }
+}
+function drawGateR8(c                          , gate        , f        , now        ) {
+  const CW = c.canvas.width, CH = c.canvas.height; c.save(); c.scale(CW / 768, CH / 432);
+  const g = c.createLinearGradient(0, 0, 768, 432); g.addColorStop(0, "#2140c4"); g.addColorStop(1, "#2b50dc"); c.fillStyle = g; c.fillRect(0, 0, 768, 432);
+  const st = fStatus(f, now); const al = AIRLINES[f.airline] || AIRLINES.Icelandair;
+  tailMark(c, f.airline, 30, 22, 78); c.fillStyle = "#fff"; font(c, 50, 800); fitText(c, al.name === "Play" ? "PLAY" : al.name, 136, 82, 400);
+  c.fillStyle = "rgba(8,18,70,0.55)"; rr(c, 596, 26, 146, 84, 16); c.fill(); c.fillStyle = "#fff"; font(c, 56, 800); c.textAlign = "center"; c.fillText(gate, 669, 88); c.textAlign = "left";
+  c.fillStyle = "rgba(255,255,255,0.22)"; c.fillRect(30, 124, 708, 2); c.fillRect(30, 236, 708, 2); 
+  c.fillStyle = "#d6e0ff"; font(c, 19, 600); c.fillText("Flug / Flight", 34, 156); c.fillText("Áætlað / Scheduled", 290, 156); c.fillText("Staða / Status", 520, 156);
+  c.fillStyle = "#fff"; font(c, 40, 800); c.fillText(f.code, 34, 208); c.fillText(hm(f.time), 290, 208); if (f.est !== null) { c.fillStyle = "#ffd23a"; font(c, 24, 700); c.fillText("→ " + hm(f.est), 400, 208); }
+  const key = st.key; const col = key === "Boarding" || key === "Final call" ? "#1fbf6a" : key === "Gate Closed" || key === "Cancelled" || key === "Departed" ? "#e2334a" : key === "Closing" ? "#f2a524" : key === "Go to Gate" ? "#3fa7ff" : "rgba(255,255,255,0.18)";
+  c.fillStyle = col; rr(c, 516, 172, 222, 48, 12); c.fill(); c.fillStyle = "#fff"; font(c, 26, 800); fitText(c, key === "wait" ? "On time" : st.text, 530, 205, 196);
+  c.fillStyle = "#d6e0ff"; font(c, 19, 600); c.fillText("Áfangastaður / Destination", 34, 268); c.fillText("3-day weather forecast", 440, 268);
+  c.fillStyle = "#fff"; font(c, 46, 800); fitText(c, f.dest, 34, 322, 380);
+  const h = r8Hash(f.dest); for (let i = 0; i < 3; i++) { const k = (h >>> (i * 3)) % 4; const tmp = 2 + ((h >>> (i * 4)) % 15); r8Wx(c, k, 470 + i * 96, 308); c.fillStyle = "#fff"; font(c, 22, 700); c.fillText(tmp + "°C", 452 + i * 96, 348); }
+  c.fillStyle = "#e8eeff"; font(c, 20, 600); const bt = fTime(f) - 30;
+  fitText(c, key === "Boarding" || key === "Final call" ? "Boarding now · Groups 1–2 first · Saga & priority welcome" : key === "Closing" ? "Gate closing – please go to the gate now" : key === "Gate Closed" || key === "Departed" ? "Gate closed · Hliði lokað" : "Boarding starts at " + hm(bt) + " · Byrðing hefst " + hm(bt), 34, 368, 700);
+  c.fillStyle = "rgba(6,14,60,0.55)"; c.fillRect(0, 384, 768, 48); c.fillStyle = "#fff"; font(c, 22, 700); c.fillText("Please have passport and boarding pass ready!", 30, 416); font(c, 24, 800); c.fillText(hm(now), 682, 417);
+  c.restore();
+}
+function r8ArrBoard()                    {
+  const [cv, c] = cnv(1024, 576); const g = c.createLinearGradient(0, 0, 0, 576); g.addColorStop(0, "#1d3cc0"); g.addColorStop(1, "#2346d0"); c.fillStyle = g; c.fillRect(0, 0, 1024, 576);
+  c.fillStyle = "#13204a"; c.fillRect(0, 0, 1024, 70); c.fillStyle = "#fff"; font(c, 38, 800); c.fillText("✈  Komur  ·  Arrivals", 28, 48); font(c, 26, 600); c.fillText("05:40", 920, 46);
+  c.fillStyle = "#cfe0ff"; font(c, 20, 700); const cx = [28, 150, 300, 640, 900]; ["Time", "Flight", "From", "Status", "Belt"].forEach((s, i) => c.fillText(s, cx[i], 100));
+  const R             = [["05:10", "FI613", "New York JFK", "Landed 05:02", "4", "Icelandair"], ["05:20", "FI630", "Boston", "Landed 05:14", "3", "Icelandair"], ["05:30", "FI602", "Toronto", "Landed 05:27", "3", "Icelandair"], ["05:45", "FI654", "Washington Dulles", "Expected 05:41", "", "Icelandair"], ["05:55", "FI688", "Denver", "Expected 05:52", "", "Icelandair"], ["06:05", "FI643", "Chicago", "On time", "", "Icelandair"], ["06:15", "FI622", "Newark", "On time", "", "Icelandair"], ["06:25", "FI671", "Minneapolis", "On time", "", "Icelandair"], ["06:40", "OG112", "Washington Dulles", "Delayed 07:05", "", "PLAY"]];
+  R.forEach((r, i) => { const y = 140 + i * 47; if (i % 2) { c.fillStyle = "rgba(255,255,255,0.07)"; c.fillRect(0, y - 32, 1024, 47); } c.fillStyle = "#fff"; font(c, 26, 700); c.fillText(r[0], cx[0], y); tailMark(c, r[5], cx[1] - 4, y - 26, 28); c.fillText(r[1], cx[1] + 32, y); fitText(c, r[2], cx[2], y, 320); c.fillStyle = r[3].indexOf("Landed") === 0 ? "#7dffb0" : r[3].indexOf("Delayed") === 0 ? "#ffd23a" : "#fff"; c.fillText(r[3], cx[3], y); if (r[4]) { c.fillStyle = "#ffd23a"; rr(c, cx[4] - 6, y - 28, 44, 36, 8); c.fill(); c.fillStyle = "#13204a"; c.textAlign = "center"; c.fillText(r[4], cx[4] + 16, y); c.textAlign = "left"; } });
+  c.fillStyle = "#13204a"; c.fillRect(0, 548, 1024, 28); c.fillStyle = "#cfe0ff"; font(c, 18, 600); c.fillText("Velkomin til Íslands · Welcome to Iceland · Page 1/1", 28, 568); return cv;
+}
+function r8Ad(kind        )                    {
+  const [cv, c] = cnv(1024, 440); const g = c.createLinearGradient(0, 0, 1024, 440);
+  if (kind === "volc") { g.addColorStop(0, "#2a0a04"); g.addColorStop(0.5, "#a3260a"); g.addColorStop(1, "#ff8a1f"); } else { g.addColorStop(0, "#03131f"); g.addColorStop(0.5, "#0c4d4a"); g.addColorStop(1, "#2bd68a"); }
+  c.fillStyle = g; c.fillRect(0, 0, 1024, 440);
+  if (kind === "volc") { c.fillStyle = "#1a0a06"; c.beginPath(); c.moveTo(0, 440); c.lineTo(380, 170); c.lineTo(460, 190); c.lineTo(840, 440); c.fill(); c.fillStyle = "#ffcf5a"; c.beginPath(); c.moveTo(400, 180); c.lineTo(430, 120); c.lineTo(450, 185); c.fill(); }
+  else { c.strokeStyle = "rgba(120,255,180,0.55)"; c.lineWidth = 26; c.beginPath(); c.moveTo(0, 160); c.bezierCurveTo(300, 40, 600, 260, 1024, 90); c.stroke(); c.fillStyle = "#06121a"; c.fillRect(0, 380, 1024, 60); }
+  c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,0.5)"; c.shadowBlur = 10; font(c, 82, 800); c.textAlign = "center";
+  if (kind === "volc") { c.fillText("Powerful", 512, 150); c.fillText("Volcano Exhibits", 512, 250); } else { c.fillText("Chase the", 512, 170); c.fillText("Northern Lights", 512, 270); }
+  c.textAlign = "left"; return cv;
+}
+function r8Exit()                    {
+  const [cv, c] = cnv(512, 1024); c.fillStyle = "#1c2a6e"; c.fillRect(0, 0, 512, 1024); c.fillStyle = "#fff"; font(c, 92, 600); c.fillText("Exit to", 50, 150); c.fillText("Iceland", 50, 260);
+  c.lineWidth = 22; c.strokeStyle = "#fff"; c.beginPath(); c.moveTo(380, 390); c.lineTo(100, 390); c.stroke(); c.beginPath(); c.moveTo(190, 300); c.lineTo(90, 390); c.lineTo(190, 480); c.stroke();
+  font(c, 46, 500); c.fillText("Útgangur", 50, 600); font(c, 34, 500); c.fillText("Arrivals · Komur", 50, 660); c.strokeStyle = "#fff"; c.lineWidth = 5; c.beginPath(); c.ellipse(256, 830, 150, 95, 0, 0, 7); c.stroke(); font(c, 30, 600); c.textAlign = "center"; c.fillText("ÍSLAND", 256, 842); return cv;
+}
+function r8Kef()                    { const [cv, c] = cnv(512, 256); c.fillStyle = "#121315"; c.fillRect(0, 0, 512, 256); c.fillStyle = "#fff"; font(c, 170, 500); c.textAlign = "center"; c.fillText("KEF", 256, 190); return cv; }
+function r8Dot()                    { const [cv, c] = cnv(128, 128); c.clearRect(0, 0, 128, 128); const g = c.createRadialGradient(64, 64, 10, 64, 64, 62); g.addColorStop(0, "#ffffff"); g.addColorStop(0.85, "#fff4fb"); g.addColorStop(1, "rgba(255,200,240,0)"); c.fillStyle = g; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); return cv; }
+
+function buildWorld(w       , rng              ) {
+  const mb = w.mb; const T0 = -50, T1 = 40, X0 = -80, X1 = 80;
+  // ---------------- MAIN TERMINAL LEVEL 1 ----------------
+  interiorBox(w, X0, T0, -2, T1, 0, L1C, C.terr, 2, "Departures Check-in · Level 1", true);
+  interiorBox(w, -2, T0, 22, T1, 0, L1C, C.terr, 2, "Central Hall · Level 1", true);
+  interiorBox(w, 22, -12, X1, T1, 0, L1C, hex("#a9abac"), 2, "Arrivals Hall · Level 1", true);
+  interiorBox(w, 22, T0, X1, -12, 0, L1C, hex("#9c9fa1"), 2, "Baggage Reclaim · Level 1", true);
+  // slab between levels
+  const hole = [-30, 5, -20, 25];
+  mb.box(X0, L1C, T0, X1, L2, hole[1], C.conc, 0, "tb"); mb.box(X0, L1C, hole[3], X1, L2, T1, C.conc, 0, "tb"); mb.box(X0, L1C, hole[1], hole[0], L2, hole[3], C.conc, 0, "tb"); mb.box(hole[2], L1C, hole[1], X1, L2, hole[3], C.conc, 0, "tb");
+  // exterior walls L1 (south glass with doors C, exit; west door B; east door E)
+  const sGaps = [[-58, -52], [46, 52]];
+  let px = X0; for (const g of sGaps) { w.glassWall(px, T1, g[0], T1, 0, 12, C.dark, 3); px = g[1]; } w.glassWall(px, T1, X1, T1, 0, 12, C.dark, 3);
+  for (const g of sGaps) { mb.box(g[0], 3.2, T1 - 0.3, g[1], 3.7, T1 + 0.3, C.dark, 0); w.glass.box(g[0], 3.7, T1 - 0.04, g[1], 12, T1 + 0.04, C.glass, IN + 7); for (let gx = g[0]; gx <= g[1] + 0.01; gx += (g[1] - g[0]) / 3) mb.box(gx - 0.06, 3.7, T1 - 0.1, gx + 0.06, 12, T1 + 0.1, C.bronze, 19); for (const gy of [6.5, 9.3]) mb.box(g[0], gy - 0.05, T1 - 0.1, g[1], gy + 0.05, T1 + 0.1, C.bronze, 19); w.panel("doorC" + g[0], () => drawSign("text", (g[0] < 0 ? "C  Departures · Brottfarir" : "Exit · Taxi · Flybus") + "|#141619|#ffffff"), (g[0] + g[1]) / 2, 3.6, T1 + 0.35, 6, 0.9, "s"); }
+  w.glassWall(X0, T0, X0, -6, 0, L1C, C.dark, 3); w.glassWall(X0, 6, X0, T1, 0, L1C, C.dark, 3); mb.box(X0 - 0.3, 3.2, -6, X0 + 0.3, L1C, 6, C.dark, 0);
+  w.solid(X0 - 0.4, L1C, T0, X0, 12, T1, C.conc, 12);
+  w.solid(X1, 0, T0, X1 + 0.4, L1C, 4, C.conc, IN + 12); w.solid(X1, 0, 14, X1 + 0.4, L1C, T1, C.conc, IN + 12); w.solid(X1, L1C, T0, X1 + 0.4, 12, T1, C.conc, 12); mb.box(X1, 3.2, 4, X1 + 0.4, L1C, 14, C.dark, 0);
+  w.solid(X0, 0, T0 - 0.4, X1, L1C, T0, C.conc, IN + 12);
+  // check-in desks rows
+  const deskRow = (zRow        , first        , n        ) => {
+    w.solid(X0 + 2, 0, zRow - 3.2, -34, 2.4, zRow - 2.8, hex("#2a2c30"), IN + 1);
+    for (let i = 0; i < n; i++) {
+      const num = first + i; const x = -76 + i * 3.6; const ice = num >= 21 && num <= 24;
+      w.solid(x - 1.3, 0, zRow - 0.45, x + 1.3, 1.05, zRow + 0.45, hex("#e9e7e2"), IN + 1); mb.box(x - 1.35, 1.05, zRow - 0.5, x + 1.35, 1.1, zRow + 0.5, hex("#6d6f73"), IN + 19);
+      mb.box(x + 1.3, 0, zRow - 0.3, x + 2.2, 0.55, zRow + 1.0, hex("#3a3c40"), IN + 18); mb.box(x - 1.0, 1.1, zRow - 0.2, x - 0.4, 1.45, zRow - 0.15, C.black, IN);
+      mb.box(x + 1.3, 0, zRow - 2.8, x + 2.2, 0.6, zRow - 0.3, hex("#444"), IN + 18);
+      mb.cb(x, 1.6, zRow - 0.1, 0.1, 3.2, 0.1, C.steel, IN + 19); mb.cb(x, 3.1, zRow - 0.05, 1.7, 0.95, 0.12, C.black, 1);
+      const al = ice ? "Icelandair" : num <= 4 ? "PLAY" : num <= 6 ? "easyJet" : num <= 8 ? "Wizz Air" : num <= 10 ? "Finnair" : num <= 12 ? "SAS" : num <= 14 ? "Neos" : num <= 16 ? "Delta" : "Icelandair";
+      const open = ice || num % 3 !== 0;
+      w.addTex("ci_" + num, () => cnv(512, 256)[0], false, (c                          ) => drawCheckin(c, num, al, ice ? "All Icelandair flights" : open ? "Flights today" : "", open));
+      w.panel("ci_" + num, () => cnv(512, 256)[0], x, 3.1, zRow + 0.02, 1.6, 0.8, "s");
+      if (ice) w.addInter(x, 0, zRow + 1.6, 2.2, "checkin", "desk" + num, () => "Check in at desk " + num + " (Icelandair)", () => { /* set later */ });
+    }
+  };
+  deskRow(-20, 1, 12); deskRow(-40, 13, 12);
+  stanchions(w, [[-48.8, -37], [-36, -37], [-36, -35], [-48.8, -35], [-48.8, -33], [-36, -33], [-36, -31], [-48.8, -31]], 0);
+  stanchions(w, [[-76, -17], [-58, -17], [-58, -15], [-76, -15]], 0);
+  w.panel("ci_sign", () => drawSign("text", "Innritun · Check-in 13–24|#13204a|#ffffff|Icelandair 21–24"), -56, 4.6, -36.5, 8, 1.25, "s");
+  w.panel("ci_sign2", () => drawSign("text", "Innritun · Check-in 1–12|#13204a|#ffffff|Play · easyJet · Wizz · Finnair · SAS · Neos"), -56, 4.6, -16.5, 8, 1.25, "s");
+  // self-service kiosks near entrance C
+  for (let i = 0; i < 8; i++) { const x = -70 + i * 2.2; w.solid(x - 0.35, 0, 28, x + 0.35, 1.5, 28.6, hex("#f05a22"), IN + 1); mb.box(x - 0.3, 1.1, 27.98, x + 0.3, 1.45, 28.0, hex("#9fd8ff"), 8); }
+  w.panel("selfci", () => drawSign("text", "Self Check-in · Sjálfvirk innritun|#13204a|#ffffff"), -62, 3.6, 29.5, 8, 1.25, "n");
+  for (let i = 0; i < 6; i++) { const x = -74 + i * 3; w.solid(x - 0.8, 0, 8, x + 0.8, 1.0, 9.4, hex("#dfe3e6"), IN + 19); mb.box(x - 0.7, 0.4, 9.4, x + 0.7, 0.45, 10.4, hex("#333"), IN + 18); }
+  w.panel("bagdrop", () => drawSign("text", "Self Service Bag Drop|#13204a|#ffffff|Sjálfsafgreiðsla farangurs"), -66, 3.6, 7.6, 8, 1.25, "s");
+  // Icelandair mural on west wall
+  w.panel("mural", () => drawSign("mural"), X0 + 0.45, 3.0, -2 - 20, 12, 4.5, "e");
+  // departures boards L1
+  boardUnit(w, "boardW", -40, 3.6, 2, "s"); boardUnit(w, "boardW", -46.8, 3.6, 2, "s"); boardUnit(w, "boardT", -52, 3.5, 2, "s");
+  // stone columns L1
+  for (let x = -70; x <= 70; x += 20) for (let z = -30; z <= 30; z += 20) { if (x > -32 && x < -18 && z > 3 && z < 27) continue; if (x > 20 && z < -12) continue; if (x === 50 && z === -10) continue; mb.cylY(x, z, 0, L1C, 0.55, 12, hex("#5a5550"), IN + 12); w.col(x - 0.55, z - 0.55, x + 0.55, z + 0.55, 0, L1C); }
+  // escalators up to gates
+  w.ramp(hole[0] + 1, hole[1], hole[2] - 1, hole[3], 0.02, L2 + 0.02, 3, hex("#5a5e63"), IN + 18, "Escalator · To Gates");
+  for (const x of [hole[0] + 0.5, (hole[0] + hole[2]) / 2, hole[2] - 0.5]) { mb.quad([x - 0.1, 0.9, hole[1]], [x + 0.1, 0.9, hole[1]], [x + 0.1, L2 + 1.0, hole[3]], [x - 0.1, L2 + 1.0, hole[3]], hex("#1a1a1a"), 1); w.glass.quad([x, 0, hole[1]], [x, 0, hole[3]], [x, L2 + 1.0, hole[3]], [x, 0.9, hole[1]], C.glass, 7); }
+  w.col(hole[0] - 0.2, hole[1] + 0.5, hole[0] + 0.6, hole[3], 0, L2 + 1.2); w.col(hole[2] - 0.6, hole[1] + 0.5, hole[2] + 0.2, hole[3], 0, L2 + 1.2); w.col(hole[0], hole[3], hole[2], hole[3] + 0.3, 0, L1C);
+  w.panel("togates", () => drawSign("text", "↑  To Gates · Að hliðum|#141619|#ffffff|Security · Öryggisleit"), (hole[0] + hole[2]) / 2, 4.6, hole[1] - 0.5, 7, 1.1, "n");
+  // lifts
+  mb.box(-17, 0, 6, -13, L2 + 5.5, 10, hex("#c0c4c8"), 19); w.col(-17, 6, -13, 10, 0, 12);
+  // L1 central: lost & found, toilets block
+  w.solid(-2, 0, -50, 8, 3.2, -40, hex("#d0ccc4"), IN); w.panel("lost", () => drawSign("text", "Lost & Found · Toilets|#141619|#ffffff|Óskilamunir · Snyrtingar"), 3, 2.6, -39.95, 6, 0.95, "s");
+  // Arrivals: baggage belts 3 and 4
+  for (const [bx, num] of [[36, "3"], [60, "4"]]                      ) {
+    w.solid(bx - 2.2, 0, -44, bx + 2.2, 0.5, -22, hex("#55585c"), IN + 19); mb.box(bx - 2.5, 0.5, -44.3, bx + 2.5, 0.62, -21.7, hex("#2a2b2d"), IN + 18); mb.box(bx - 0.6, 0.62, -43, bx + 0.6, 1.3, -23, hex("#8d9196"), IN + 19);
+    for (let i = 0; i < 9; i++) { const cz = -42 + i * 2.3; mb.cb(bx + (i % 2 ? 1.6 : -1.6), 0.85, cz, 0.8, 0.45, 0.55, hex(["#1b1b1b", "#c8102e", "#1f4f9a", "#555", "#d8c27a"][i % 5]), IN + 1); }
+    mb.cb(bx, 2.2, -21, 0.12, 4.4, 0.12, C.steel, IN + 19); w.panel("belt" + num, () => drawSign("belt", num), bx, 3.6, -20.9, 1.8, 0.9, "s"); mb.cb(bx, 3.6, -20.97, 1.9, 1.0, 0.1, C.black, 1);
+  }
+  for (const x of [28, 48, 70]) for (const z of [-44, -32, -20]) { if (x === 48 && z === -20) continue; mb.box(x - 0.6, 0, z - 0.6, x + 0.6, L1C, z + 0.6, hex("#a77b50"), IN + 10); w.col(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0, L1C); }
+  w.solid(22, 0, -12.3, 44, 3.4, -11.9, hex("#d8d6d2"), IN); w.solid(52, 0, -12.3, X1, 3.4, -11.9, hex("#d8d6d2"), IN);
+  w.panel("customs", () => drawSign("text", "Nothing to declare · Ekkert að tollskylda|#1c7a3a|#ffffff|Customs · Tollur"), 48, 3.0, -11.8, 7.5, 1.1, "s"); w.panel("customs2", () => drawSign("text", "Goods to declare|#b3121f|#ffffff|Tollskyldur varningur"), 33, 3.0, -11.8, 5, 0.8, "s");
+  w.panel("customs3", () => drawSign("text", "Exit to Iceland · Útgangur|#141619|#ffffff|Arrivals · Komur"), 48, 3.0, -12.4, 7.5, 1.1, "n");
+  w.panel("aurora_txt", () => drawSign("aurora"), X1 - 0.5, 3.1, 14 + 10, 18, 4.5, "w", true);
+  { const e = w.addTex("aurora_bg", () => cnv(4, 4)[0], false); void e; mb.quad([X1 - 0.42, 0.9, 33], [X1 - 0.42, 0.9, 15], [X1 - 0.42, 5.3, 15], [X1 - 0.42, 5.3, 33], [1, 1, 1], 15, [0, 0, 1, 1]); mb.box(X1 - 0.4, 0.75, 14.8, X1 - 0.3, 5.45, 33.2, C.black, 1); }
+  // arrivals food & services
+  const kiosk = (x        , z        , wdt        , dep        , name        , bg        , fg        , face        ) => { w.solid(x - wdt / 2, 0, z - dep / 2, x + wdt / 2, 1.1, z + dep / 2, hex(bg), IN + 1); mb.box(x - wdt / 2, 2.6, z - dep / 2, x + wdt / 2, 3.3, z + dep / 2, hex(bg), IN); for (const sx of [-1, 1]) for (const sz of [-1, 1]) mb.cb(x + sx * (wdt / 2 - 0.1), 1.85, z + sz * (dep / 2 - 0.1), 0.1, 1.5, 0.1, C.steel, 19); w.panel("k_" + name, () => drawSign("shop", name + "|" + bg + "|" + fg), x, 2.95, face === "n" ? z - dep / 2 - 0.02 : z + dep / 2 + 0.02, wdt * 0.9, 0.6, face); };
+  kiosk(30, 4, 6, 3, "JOE & THE JUICE", "#1a1a1a", "#ff8fb1", "n"); kiosk(70, 34, 9, 4, "10-11", "#e2001a", "#ffffff", "n"); kiosk(56, 34, 6, 3, "GINGER", "#2f7a3a", "#ffffff", "n"); kiosk(42, 34, 6, 3, "DUNKIN'", "#f5821f", "#c2185b", "n");
+  for (let i = 0; i < 5; i++) { const z = -6 + i * 4; w.solid(X1 - 3, 0, z, X1 - 0.5, 1.1, z + 3, hex(["#00953b", "#ffd200", "#e21a22", "#1f4f9a", "#111"][i]), IN + 1); }
+  w.panel("carrent", () => drawSign("text", "Car rentals · Bílaleigur|#141619|#ffffff|Currency · Tax refund · Bus tickets"), X1 - 0.5, 3.4, 2, 9, 1.4, "w");
+  w.panel("exitE", () => drawSign("text", "E  Exit · Útgangur|#141619|#ffffff"), X1 - 0.5, 4.3, 9, 5, 0.8, "w");
+  for (let i = 0; i < 6; i++) { const tx = 34 + (i % 3) * 8, tz = 14 + Math.floor(i / 3) * 6; seatRow(w, tx, 0, tz, 6, 0); }
+
+  // ---- r8: arrivals & baggage reclaim fill (per photos) ----
+  { const ra = rnd(4242); const bc = ["#1b1b1b", "#c8102e", "#1f4f9a", "#555", "#d8c27a", "#7fb2d6", "#2f6b3a", "#e0218a", "#3a3a3a", "#8a5a3a"];
+    for (const [bx, num] of [[36, "3"], [60, "4"]]                      ) {
+      for (const s of [-1, 1]) for (let zz = -43.2; zz < -22.8; zz += 0.75 + ra() * 0.9) { if (ra() < 0.25) continue; const wd = 0.32 + ra() * 0.3, dp = 0.42 + ra() * 0.25, ht = 0.22 + ra() * 0.12; const cx = bx + s * (1.5 + ra() * 0.5); mb.box(cx - wd, 0.62, zz - dp / 2, cx + wd, 0.62 + ht, zz + dp / 2, hex(bc[Math.floor(ra() * bc.length)]), IN + 1); mb.box(cx - 0.06, 0.62 + ht, zz - 0.01, cx + 0.06, 0.66 + ht, zz + 0.01, hex("#222"), 0); }
+      mb.cb(bx, 2.45, -46.8, 6.0, 2.8, 0.25, hex("#111"), 1); w.panel("r8advolc", () => r8Ad("volc"), bx, 2.45, -46.66, 5.6, 2.4, "s");
+      mb.cb(bx + 2.1, 4.45, -46.8, 1.6, 0.85, 0.25, hex("#121315"), 1); w.panel("r8kef", () => r8Kef(), bx + 2.1, 4.45, -46.66, 1.5, 0.75, "s");
+      mb.cb(bx - 2.3, 4.45, -46.8, 0.9, 0.9, 0.25, hex("#121315"), 1); w.panel("r8num" + num, () => drawSign("num", num), bx - 2.3, 4.45, -46.66, 0.8, 0.8, "s", true);
+      for (let k = 0; k < 7; k++) for (const s of [-1, 1]) { if (ra() < 0.3) continue; R8.belt.push([bx + s * (3.0 + ra() * 0.6), -42.5 + k * 3 + ra(), s > 0 ? Math.PI / 2 : -Math.PI / 2, ra() < 0.45 ? 1 : 0]); }
+    }
+    for (let i = 0; i < 9; i++) r8Trolley(w, 24.2, -48.2 + i * 0.32, 0, 0);
+    mb.cb(30, 3.0, -12.2, 4.3, 2.5, 0.2, hex("#111"), 1); w.panel("r8arr", () => r8ArrBoard(), 30, 3.0, -12.32, 4.0, 2.25, "n");
+    mb.cb(64, 3.0, -11.95, 4.3, 2.5, 0.2, hex("#111"), 1); w.panel("r8arr", () => r8ArrBoard(), 64, 3.0, -11.83, 4.0, 2.25, "s");
+    w.solid(41.9, 0, -14.4, 43.1, 4.4, -13.2, hex("#1c2a6e"), IN + 1); w.panel("r8exit", () => r8Exit(), 42.5, 2.3, -14.42, 1.15, 2.3, "n");
+    w.panel("r8welcome", () => drawSign("text", "Velkomin til Íslands · Welcome to Iceland|#13204a|#ffffff|Arrivals · Komur"), 48, 4.45, -11.78, 8, 1.25, "s");
+    // meeting point: rails from the customs exit + greeters with name boards
+    w.glassWall(43, -11.8, 43, -3, 0, 1.0, C.steel, 2); w.glassWall(53, -11.8, 53, -3, 0, 1.0, C.steel, 2);
+    w.panel("r8meet", () => drawSign("text", "Meeting point · Fundarstaður|#13204a|#ffffff|Taxi · Buses · Car rental →"), 48, 4.1, 0.5, 6, 0.95, "s");
+    for (let i = 0; i < 9; i++) { const z = -10.8 + i * 0.95; for (const s of [-1, 1]) { const x = s < 0 ? 42.3 - (i % 2) * 0.6 : 53.7 + (i % 2) * 0.6; const ry = s < 0 ? -Math.PI / 2 : Math.PI / 2; R8.greet.push([x, z, ry]); if ((i + (s > 0 ? 1 : 0)) % 3 === 0) mb.withT(mC(mT(x, 0, z), mRY(ry)), () => { mb.box(-0.24, 1.05, -0.43, 0.24, 1.36, -0.41, hex("#f4f4f2"), IN); mb.box(-0.16, 1.17, -0.436, 0.16, 1.23, -0.43, hex("#1b2a6e"), IN); }); } }
+    for (let i = 0; i < 8; i++) { const x = 44 + i * 1.15; R8.greet.push([x, -2.2 + (i % 2) * 0.5, 0]); }
+    kiosk(64, 4, 5, 2.4, "Information", "#13204a", "#ffffff", "n");
+    for (const [x, z] of [[24, -2], [24, 30], [78, -10], [60, 26]]) { mb.cylY(x, z, 0, 0.6, 0.4, 10, hex("#2f3236"), IN + 1); for (let k = 0; k < 5; k++) mb.cb(x + (ra() - 0.5) * 0.5, 0.85 + ra() * 0.6, z + (ra() - 0.5) * 0.5, 0.45, 0.5, 0.45, hex(k % 2 ? "#2f6b2f" : "#3e7f3a"), IN); w.col(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0, 1.4); }
+    for (const [x, z, ry] of [[47, -6, Math.PI], [50, 6, Math.PI], [36, 10, 2.4], [62, 16, -2.3], [30, 26, 2.8], [58, -30, Math.PI], [40, -18, 0.6]]) { const fx = -Math.sin(ry), fz = -Math.cos(ry); r8Trolley(w, x + fx * 0.9, z + fz * 0.9, ry, 2 + Math.floor(ra() * 2)); R8.trol.push([x, z, ry]); }
+  
+  // ---- r8b: busier arrivals ----
+  { const rb = rnd(9191);
+    const cars                             = [["Europcar", "#00953b", "#ffffff"], ["Hertz", "#ffd200", "#111111"], ["Avis", "#e21a22", "#ffffff"], ["Budget", "#1f4f9a", "#ffffff"], ["Sixt", "#111111", "#ff6a00"]];
+    cars.forEach((cr, i) => { const z = -6 + i * 4; w.panel("r8car" + i, () => drawSign("text", cr[0] + "|" + cr[1] + "|" + cr[2] + "|Car rental · Bílaleiga"), X1 - 0.45, 2.35, z + 1.5, 2.9, 0.55, "w"); mb.cb(X1 - 0.5, 2.35, z + 1.5, 0.05, 0.6, 3.0, hex("#111"), 1);
+      for (let k = 0; k < 3; k++) { if (rb() < 0.25) continue; R8.trol.push([X1 - 4.4 - k * 1.9, z + 1.5 + (rb() - 0.5) * 0.6, -Math.PI / 2]); } });
+    kiosk(26.5, -8, 4, 2, "Flybus", "#0b3d91", "#ffffff", "s"); kiosk(32.5, -8, 4, 2, "Airport Direct", "#e4002b", "#ffffff", "s");
+    for (const bx of [26.5, 32.5]) for (let k = 0; k < 4; k++) { const p0 = [bx + (rb() - 0.5) * 0.6, -5.6 + k * 0.85, Math.PI]; if (k % 2) R8.greet.push(p0); else R8.trol.push([p0[0], p0[1] + 0.4, Math.PI]); }
+    mb.cb(40, 3.7, 7.9, 4.3, 2.5, 0.2, hex("#111"), 1); w.panel("r8arr", () => r8ArrBoard(), 40, 3.7, 8.02, 4.0, 2.25, "s"); mb.cb(40, 4.95, 7.9, 0.1, 1.2, 0.1, hex("#222"), 19);
+    for (const [sx, sz, ry] of [[62, 19, 0], [62, 20.6, Math.PI], [70, 19, 0], [70, 20.6, Math.PI], [62, 25, 0], [70, 25, 0]]              ) seatRow(w, sx, 0, sz, 6, ry);
+    for (let i = 0; i < 9; i++) { const z = -10.6 + i * 0.95; for (const s of [-1, 1]) { const x = s < 0 ? 41.1 - (i % 2) * 0.5 : 54.9 + (i % 2) * 0.5; R8.greet.push([x, z, s < 0 ? -Math.PI / 2 : Math.PI / 2]); } }
+    for (let i = 0; i < 8; i++) R8.greet.push([44.5 + i * 1.1, -1.0 + (i % 2) * 0.4, 0]);
+    for (let i = 0; i < 16; i++) { const x = 35 + rb() * 26, z = 0.5 + rb() * 10; if (x > 26 && x < 34 && z < 6) continue; if (Math.abs(x - 50) < 1.2 && Math.abs(z - 10) < 1.2) continue; const ry = Math.PI + (rb() - 0.5) * 1.6; const fx = -Math.sin(ry), fz = -Math.cos(ry); if (i % 2 === 0) { r8Trolley(w, x + fx * 0.9, z + fz * 0.9, ry, 2 + Math.floor(rb() * 2)); R8.trol.push([x, z, ry]); } else R8.greet.push([x, z, ry]); }
+    for (const bx of [36, 60]) for (const s of [-1, 1]) for (let zz = -43; zz < -23; zz += 0.7 + rb() * 0.5) { const wd = 0.3 + rb() * 0.25, dp = 0.4 + rb() * 0.2, ht = 0.24 + rb() * 0.12; const cx = bx + s * (0.95 + rb() * 0.25); mb.box(cx - wd, 0.62, zz - dp / 2, cx + wd, 0.62 + ht, zz + dp / 2, hex(["#c8102e", "#1f4f9a", "#1b1b1b", "#7fb2d6", "#d8c27a", "#e0218a", "#555"][Math.floor(rb() * 7)]), IN + 1); }
+    for (const bx of [36, 60]) for (let k = 0; k < 8; k++) for (const s of [-1, 1]) { if (rb() < 0.35) continue; const x = bx + s * (4.2 + rb() * 0.6), z = -42.5 + k * 2.6 + rb(); const ry = s > 0 ? Math.PI / 2 : -Math.PI / 2; if (rb() < 0.5) { r8Trolley(w, x - s * 0.9, z, ry, 1 + Math.floor(rb() * 2)); R8.trol.push([x, z, ry]); } else R8.greet.push([x, z, ry]); }
+  }
+
+  }
+
+  // ---------------- MAIN TERMINAL LEVEL 2 ----------------
+  const fl2 = (x0        , z0        , x1        , z1        , col    , mat        , name        ) => { w.flat(x0, z0, x1, z1, L2 + 0.02, col, IN + mat, name); w.areas.push({ name, x0, z0, x1, z1, y: L2 }); };
+  fl2(X0, 8, -34, T1, hex("#cfd2d4"), 2, "Security · Öryggisleit");
+  fl2(-34, 25, -20, T1, hex("#cfd2d4"), 2, "Security queue · Level 2");
+  fl2(X0, -32, -34, 8, hex("#f0efec"), 2, "Ísland Duty Free");
+  fl2(-34, T0, X1, hole[1], C.lterr, 2, "Departure Lounge · Level 2"); fl2(-34, hole[1], hole[0], 25, C.lterr, 2, "Departure Lounge · Level 2"); fl2(hole[2], hole[1], X1, T1, C.lterr, 2, "Departure Lounge · Level 2"); fl2(X0, T0, -48, -32, hex("#4a3b2e"), 3, "Icelandair Saga Lounge"); fl2(-48, T0, -34, -32, C.lterr, 2, "Departure Lounge · Level 2");
+  // railings around escalator hole
+  w.glassWall(hole[0], hole[1], hole[0], hole[3], L2, L2 + 1.1, C.steel, 2); w.glassWall(hole[2], hole[1], hole[2], hole[3], L2, L2 + 1.1, C.steel, 2); w.glassWall(hole[0], hole[1], hole[2], hole[1], L2, L2 + 1.1, C.steel, 2);
+  // landside / airside partitions
+  w.glassWall(-34, 8, -34, 26, L2, 12, C.dark, 3); w.glassWall(-14, 25, -14, T1, L2, 12, C.dark, 3); w.glassWall(-20, 25, -14, 25, L2, 12, C.dark, 3); w.glassWall(-34, 25, -30, 25, L2, 12, C.dark, 3);
+  w.glassWall(X0, 8, -78, 8, L2, 12, C.dark, 3); w.glassWall(-36, 8, -34, 8, L2, 12, C.dark, 3);
+  stanchions(w, [[-32, 38], [-16, 38], [-16, 36], [-32, 36], [-32, 34], [-16, 34], [-16, 32], [-32, 32], [-32, 30], [-16, 30], [-16, 28], [-32, 28]], L2);
+  // security lanes
+  w.panel("secsign", () => drawSign("text", "Öryggisleit · Security|#d9531e|#ffffff|Almenn öryggisleit  ·  Hraðleið / Fast track"), -56, L2 + 5.1, 38.5, 12, 1.9, "n");
+  for (let i = 0; i < 4; i++) {
+    const lx = -74 + i * 10; const egz = 31;
+    w.mb.cb(lx - 1.6, L2 + 0.55, egz, 0.35, 1.1, 1.6, hex("#d9dde2"), IN + 19); w.mb.cb(lx + 1.6, L2 + 0.55, egz, 0.35, 1.1, 1.6, hex("#d9dde2"), IN + 19); w.col(lx - 1.8, egz - 0.8, lx - 1.4, egz + 0.8, L2, L2 + 1.2); w.col(lx + 1.4, egz - 0.8, lx + 1.8, egz + 0.8, L2, L2 + 1.2);
+    const gateC                              = { x0: lx - 1.4, z0: egz - 0.1, x1: lx + 1.4, z1: egz + 0.1, y0: L2, y1: L2 + 1.2 }; gateC.secGate = true; w.cols.push(gateC);
+    mb.box(lx - 1.4, L2 + 0.5, egz - 0.03, lx + 1.4, L2 + 1.0, egz + 0.03, hex("#b8d8e8"), IN + 7);
+    w.solid(lx + 2.2, L2, 12, lx + 3.2, L2 + 0.85, 30, hex("#c9ccd0"), IN + 18);
+    w.solid(lx + 2.0, L2, 19, lx + 4.4, L2 + 1.9, 23, hex("#e9ebed"), IN + 1); mb.box(lx + 2.1, L2 + 0.85, 18.9, lx + 4.3, L2 + 1.5, 19.0, hex("#111"), IN);
+    for (const sx of [-1.1, 1.1]) w.solid(lx + sx - 0.15, L2, 20.4, lx + sx + 0.15, L2 + 2.3, 21.6, hex("#dfe3e6"), IN + 19); mb.box(lx - 1.25, L2 + 2.3, 20.4, lx + 1.25, L2 + 2.55, 21.6, hex("#dfe3e6"), IN + 19); mb.cb(lx, L2 + 2.45, 21.0, 0.5, 0.05, 0.3, hex("#30ff70"), 8);
+    for (let k = 0; k < 5; k++) mb.box(lx + 2.3, L2 + 0.86, 24 + k * 1.2, lx + 3.1, L2 + 0.95, 24.9 + k * 1.2, hex("#6d7278"), IN);
+    w.addInter(lx, L2, 21, 1.6, "security", "lane" + i, () => "Walk through the scanner", () => { });
+    if (i < 3) w.solid(lx + 4.6, L2, 10, lx + 5.4, L2 + 1.1, 33, hex("#b9bdc1"), IN + 19);
+  }
+  // Duty free walk-through
+  buildShop(w, "Ísland Duty Free", "duty", X0 + 0.3, -32, -36, 7.6, "e", L2, "ÍSLAND Duty Free|#c8102e|#ffffff", "s");
+  // North row shops (front faces south)
+  buildShop(w, "Elda", "elda", -34, T0 + 0.2, -22, -38, "s", L2, "ELDA|#111111|#ffffff");
+  buildShop(w, "Eyesland", "eyes", -22, T0 + 0.2, -12, -38, "s", L2, "eyesland|#1a1c1f|#ffffff");
+  buildShop(w, "Elko", "elko", -12, T0 + 0.2, 2, -38, "s", L2, "ELKO|#0b0b0b|#ffffff");
+  buildShop(w, "Penninn Eymundsson", "penninn", 2, T0 + 0.2, 16, -38, "s", L2, "Penninn Eymundsson|#ffffff|#c8102e");
+  w.solid(16, L2, T0 + 0.2, 26, L2 + 5.6, -38, hex("#d0ccc4"), IN); w.panel("wc2", () => drawSign("text", "Snyrtingar · Toilets|#141619|#ffffff"), 21, L2 + 4.4, -37.95, 6, 0.9, "s");
+  // South row shops (front faces north)
+  buildShop(w, "Blue Lagoon", "lagoon", -14 + 0.2, 26, -2, T1 - 0.3, "n", L2, "BLUE LAGOON ICELAND|#2b2d30|#e9f2f7");
+  buildShop(w, "Húrra Reykjavík", "hurra", -2, 26, 10, T1 - 0.3, "n", L2, "HÚRRA REYKJAVÍK|#111111|#ffffff");
+  buildShop(w, "66°Norður", "norður", 10, 26, 22, T1 - 0.3, "n", L2, "66°NORÐUR|#111111|#ffffff");
+  buildShop(w, "Rammagerðin", "rammo", 22, 26, 36, T1 - 0.3, "n", L2, "RAMMAGERÐIN|#2a2420|#e9dcc4");
+  buildShop(w, "Point", "point", 36, 26, 46, T1 - 0.3, "n", L2, "POINT|#0d4f57|#ffffff");
+  w.solid(46, L2, 26, 56, L2 + 5.6, T1 - 0.3, hex("#d0ccc4"), IN);
+  // Food hall east (La Trattoria / Aðalstræti)
+  buildShop(w, "La Trattoria", "trattoria", 64, -22, X1 - 0.4, -4, "w", L2, "LA TRATTORIA|#7a2420|#f2e6cf");
+  buildShop(w, "Jómfrúin", "jomf", 64, -4, X1 - 0.4, 12, "w", L2, "JÓMFRÚIN · Smørrebrød|#1d2a3a|#f2e6cf");
+  w.panel("adal", () => drawSign("text", "AÐALSTRÆTI|#111111|#ffffff|Mathöll · Food hall"), 63.6, L2 + 7.0, -5, 14, 2.2, "w"); mb.box(63.4, L2 + 5.6, -12.5, 63.6, L2 + 8.3, 2.5, C.black, 0);
+  for (let i = 0; i < 12; i++) { const tx = 46 + (i % 3) * 5, tz = -18 + Math.floor(i / 3) * 7; mb.cylY(tx, tz, L2, L2 + 0.75, 0.06, 6, C.steel, 19); mb.cylY(tx, tz, L2 + 0.72, L2 + 0.76, 0.6, 12, hex("#c8b28f"), IN + 1); w.col(tx - 0.6, tz - 0.6, tx + 0.6, tz + 0.6, L2, L2 + 0.8); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; w.seats.push({ x: tx + Math.cos(a) * 0.95, y: L2 - 0.02, z: tz + Math.sin(a) * 0.95, ry: -a - Math.PI / 2 }); mb.cb(tx + Math.cos(a) * 0.95, L2 + 0.22, tz + Math.sin(a) * 0.95, 0.45, 0.45, 0.45, hex("#2a2a2a"), IN + 1); } }
+  // Bakað kiosk (red neon) & Jómfrúin-style island cafe tables
+  { const bx = 14, bz = 8; w.solid(bx - 3, L2, bz - 2, bx + 3, L2 + 1.1, bz + 2, hex("#b88a5a"), IN + 1); mb.box(bx - 3.2, L2 + 3.2, bz - 2.2, bx + 3.2, L2 + 4.2, bz + 2.2, hex("#3a2a1e"), IN); for (const sx of [-1, 1]) for (const sz of [-1, 1]) mb.cb(bx + sx * 2.9, L2 + 2.15, bz + sz * 1.9, 0.12, 2.1, 0.12, hex("#7b5a3c"), IN); w.panel("bakad", () => drawShopSign("BAKAÐ|#2a1a10|#ff5a2a|bakad", 6.4 / 1.0), bx, L2 + 3.7, bz - 2.25, 6.4, 1.0, "n"); for (let k = 0; k < 8; k++) mb.cb(bx - 2.3 + k * 0.65, L2 + 1.22, bz - 1.4, 0.4, 0.16, 0.3, hex(["#c98a3e", "#a8662a", "#e0b36a", "#7a4a22"][k % 4]), IN + 1); w.glass.box(bx - 2.8, L2 + 1.1, bz - 1.9, bx + 2.8, L2 + 1.6, bz - 1.85, C.glass, IN + 7); w.panel("bakad2", () => drawSign("shop", "BAKAÐ|#3a2a1e|#ff3b2f"), bx, L2 + 3.7, bz + 2.25, 5, 0.9, "s"); for (let k = 0; k < 6; k++) mb.cb(bx - 2.2 + k * 0.9, L2 + 1.25, bz - 1.6, 0.7, 0.3, 0.4, hex(["#d9a05b", "#c47a3a", "#f0d8a8"][k % 3]), IN); w.addInter(bx, L2, bz - 3, 2.5, "buy", "bakad", () => "Buy a kanilsnúður at Bakað (+50)", () => { }); }
+  for (let i = 0; i < 8; i++) { const tx = -4 + (i % 4) * 4.5, tz = -24 + Math.floor(i / 4) * 5; mb.cylY(tx, tz, L2, L2 + 0.75, 0.06, 6, C.steel, 19); mb.cylY(tx, tz, L2 + 0.72, L2 + 0.76, 0.55, 12, hex("#f2f0ea"), IN + 1); w.col(tx - 0.55, tz - 0.55, tx + 0.55, tz + 0.55, L2, L2 + 0.8); for (let k = 0; k < 2; k++) { const a = k * Math.PI; w.seats.push({ x: tx + Math.cos(a) * 0.9, y: L2 - 0.02, z: tz + Math.sin(a) * 0.9, ry: -a - Math.PI / 2 }); mb.cb(tx + Math.cos(a) * 0.9, L2 + 0.22, tz, 0.45, 0.45, 0.45, hex("#3e6b4a"), IN + 1); } }
+  // Elda inter
+  w.addInter(-28, L2, -36, 2.6, "buy", "elda", () => "Grab a burger at Elda (+50)", () => { });
+  // Glass roof hall: lantern, trusses, stained glass artwork, gate sign + boards
+  const GX0 = -14, GX1 = 40, GZ0 = -34, GZ1 = 25, GY0 = 12, GY1 = 18;
+  w.glass.quad([GX0, GY1, GZ1], [GX1, GY1, GZ1], [GX1, GY1, GZ0], [GX0, GY1, GZ0], C.glass, 7);
+  for (const [a, b] of [[[GX0, GZ0], [GX1, GZ0]], [[GX0, GZ1], [GX1, GZ1]], [[GX0, GZ0], [GX0, GZ1]], [[GX1, GZ0], [GX1, GZ1]]]                ) w.glassWall(a[0], a[1], b[0], b[1], GY0, GY1, C.white, 3, false);
+  for (let x = GX0; x <= GX1; x += 3) { mb.box(x - 0.08, GY1 - 0.25, GZ0, x + 0.08, GY1 - 0.05, GZ1, C.white, 19); mb.box(x - 0.06, GY0 + 2.8, GZ0, x + 0.06, GY0 + 3.0, GZ1, C.white, 19); }
+  for (let z = GZ0; z <= GZ1; z += 3) { mb.box(GX0, GY1 - 0.25, z - 0.08, GX1, GY1 - 0.05, z + 0.08, C.white, 19); }
+  for (let x = GX0; x < GX1; x += 3) for (let z = GZ0; z < GZ1; z += 6) { mb.tube([x, GY0 + 2.9, z], [x + 3, GY1 - 0.15, z + 3], 0.05, 4, C.white, 19); mb.tube([x + 3, GY0 + 2.9, z], [x, GY1 - 0.15, z + 3], 0.05, 4, C.white, 19); }
+  // roof ceiling (rest of L2)
+  const ceil2 = (x0        , z0        , x1        , z1        ) => { mb.quad([x0, 12, z0], [x1, 12, z0], [x1, 12, z1], [x0, 12, z1], C.ceil, IN); ceilLights(w, x0, z0, x1, z1, 11.98, 6); };
+  ceil2(X0, T0, GX0, T1); ceil2(GX1, T0, X1, T1); ceil2(GX0, T0, GX1, GZ0); ceil2(GX0, GZ1, GX1, T1);
+  { const e = w.addTex("stained", () => drawSign("stained"), false); const cy = 15.5, cx = 13, cz = -6; const R = 8; const P = (a        )     => [cx + Math.cos(a) * R * 1.4, cy, cz + Math.sin(a) * R]; for (let i = 0; i < 6; i++) { const a0 = i * Math.PI / 3, a1 = (i + 1) * Math.PI / 3; const p0 = P(a0), p1 = P(a1); e.mb.tri([cx, cy, cz], p0, p1, [1, 1, 1], 9, [0.5, 0.5], [0.5 + Math.cos(a0) * 0.5, 0.5 + Math.sin(a0) * 0.5], [0.5 + Math.cos(a1) * 0.5, 0.5 + Math.sin(a1) * 0.5]); } for (let i = 0; i < 6; i++) { const p0 = P(i * Math.PI / 3), p1 = P((i + 1) * Math.PI / 3); mb.tube(p0, p1, 0.1, 4, hex("#3a2a10"), 19); mb.tube([p0[0], cy, p0[2]], [p0[0], GY1, p0[2]], 0.03, 4, C.steel, 19); } }
+  { const sx = 13, sz = -6, sy = 10.4; mb.box(sx - 9, sy - 1.6, sz - 0.3, sx + 9, sy + 1.0, sz + 0.3, hex("#c9c3b8"), 0); w.panel("gates_s1", () => drawSign("gates"), sx, sy + 0.55, sz + 0.32, 5, 0.9, "s"); w.panel("gates_s2", () => drawSign("gates"), sx, sy + 0.55, sz - 0.32, 5, 0.9, "n");
+    for (let i = 0; i < 3; i++) { w.panel("boardT", () => cnv(512, 1024)[0], sx - 1.4 + i * 1.4, sy - 0.75, sz + 0.33, 1.2, 1.5, "s", false, [1, 1, 1], [0, 0.25, 1, 1]); } w.boardSpots.push([sx, L2 + 1.0, sz + 2]);
+    for (const o of [-6.5, 6.5]) { w.panel("redscreen", () => { const [cv, c] = cnv(512, 256); const g = c.createRadialGradient(256, 128, 10, 256, 128, 300); g.addColorStop(0, "#ffb347"); g.addColorStop(0.4, "#e3351f"); g.addColorStop(1, "#2a0505"); c.fillStyle = g; c.fillRect(0, 0, 512, 256); c.fillStyle = "#fff"; font(c, 40, 800); c.fillText("KEF", 30, 70); font(c, 30, 600); c.fillText("Velkomin · Welcome", 30, 220); return cv; }, sx + o, sy - 0.5, sz + 0.33, 3.2, 1.6, "s"); }
+    mb.tube([sx - 8, sy + 1, sz], [sx - 8, GY1, sz], 0.05, 4, C.steel, 19); mb.tube([sx + 8, sy + 1, sz], [sx + 8, GY1, sz], 0.05, 4, C.steel, 19); }
+  boardUnit(w, "boardW", 30, L2 + 3.6, -30, "s"); boardUnit(w, "boardW", -24, L2 + 3.4, 2, "e"); boardUnit(w, "boardT", -28, L2 + 3.4, -26, "e");
+  // round columns L2
+  for (const [x, z] of [[-14, -34], [40, -34], [-14, 25], [40, 25], [-34, -20], [-34, 0], [60, -30], [60, 20]]              ) { mb.cylY(x, z, L2, 12, 0.5, 14, hex("#e8e4dc"), IN + 1); w.col(x - 0.5, z - 0.5, x + 0.5, z + 0.5, L2, 12); }
+  // walls L2 exterior
+  w.glassWall(X0, T0, -46, T0, L2, 12, C.bronze, 3); w.glassWall(-34, T0, X1, T0, L2, 12, C.bronze, 3);
+  w.glassWall(X1, -25, X1, T1, L2, 12, C.bronze, 3);
+  // Saga lounge
+  w.glassWall(-48, T0, -48, -34, L2, 12, C.dark, 3); w.glassWall(X0, -32, -50, -32, L2, 12, C.dark, 3); w.glassWall(-48, -32, -48, -34, L2, 12, C.dark, 3);
+  for (let i = 0; i < 6; i++) { const sx = -76 + i * 4.5; w.solid(sx - 1.2, L2, -47, sx + 1.2, L2 + 0.45, -45.8, hex("#2f5a3e"), IN + 1); mb.box(sx - 1.2, L2 + 0.45, -47, sx + 1.2, L2 + 0.95, -46.7, hex("#2f5a3e"), IN + 1); w.seats.push({ x: sx, y: L2 + 0.02, z: -46.3, ry: 0 }); }
+  w.panel("saga", () => drawSign("text", "Icelandair Saga Lounge|#1b3f94|#ffffff"), -64, L2 + 4.2, -31.9, 8, 1.25, "s");
+  // fire alarms L1/L2
+  for (const [x, z, f] of [[X0 + 0.25, -30, "e"], [X0 + 0.25, 20, "e"], [X1 - 0.25, -30, "w"], [-2, -39.9, "s"], [21, -37.9, "s"], [X1 - 0.25, 30, "w"]]                              ) alarmPoint(w, x, 0, z, f);
+  for (const [x, z, f] of [[-33.8, 15, "e"], [-13.8, 30, "e"], [16, -37.8, "s"], [46.2, 30, "e"], [63.4, 15, "w"]]                              ) alarmPoint(w, x, L2, z, f);
+  // ---------------- EAST WING (A1-A4, A6) ----------------
+  const WX0 = X1, WX1 = 250, WZ0 = -50, WZ1 = -25;
+  w.solid(WX0, 0, WZ0, WX1, L2, WZ1, hex("#8d8f92"), 12, "");
+  w.flat(WX0, WZ0, WX1, WZ1, L2 + 0.02, C.lterr, IN + 2, "East Wing · Gates A1–A6"); w.areas.push({ name: "East Wing · Gates A1–A6", x0: WX0, z0: WZ0, x1: WX1, z1: WZ1, y: L2 });
+  mb.quad([WX0, 12, WZ0], [WX1, 12, WZ0], [WX1, 12, WZ1], [WX0, 12, WZ1], C.ceil, IN); ceilLights(w, WX0, WZ0, WX1, WZ1, 11.98, 5);
+  w.glassWall(WX0, WZ1, WX1, WZ1, L2, 12, C.bronze, 3); w.glassWall(WX1, WZ0, WX1, WZ1, L2, 12, C.bronze, 3);
+  const aGates                     = [["A1", 100], ["A2", 140], ["A3", 180], ["A4", 220]];
+  let gx0 = WX0; for (const [g, x] of aGates) { w.glassWall(gx0, WZ0, x + 4, WZ0, L2, 12, C.bronze, 3); gx0 = x + 9; } w.glassWall(gx0, WZ0, WX1, WZ0, L2, 12, C.bronze, 3);
+  for (const [g, x] of aGates) { const door = jetBridge(w, "n", x, WZ0, L2 + 0.02, 3.4, g); gateLounge(w, g, x + 6.5, L2 + 0.02, WZ0 + 4, "n", [x, 0, -82.3], door, "bridge", "Icelandair", 0); }
+  for (let x = 90; x < WX1; x += 20) { mb.cylY(x, -30, L2, 12, 0.45, 14, hex("#e8e4dc"), IN + 1); w.col(x - 0.45, -30.45, x + 0.45, -29.55, L2, 12); }
+  { const x = 244, z = -38; gateLounge(w, "A6", x, L2 + 0.02, z, "e", [270, 0, -38], [249, L2, -38], "bus", "Icelandair", 0); w.panel("pointsj", () => drawSign("shop", "POINT ▷ Sjálfsalar|#0f5a63|#ffffff"), 232, L2 + 3.2, -25.4, 4, 0.8, "n"); w.solid(229, L2, -27, 235, L2 + 2.0, -25.3, hex("#0f5a63"), IN + 1); }
+  alarmPoint(w, 160, L2, -25.3, "n"); boardUnit(w, "boardW", 120, L2 + 3.6, -26, "n"); boardUnit(w, "boardW", 200, L2 + 3.6, -26, "n");
+  // roof of wing
+  mb.box(WX0, 12, WZ0, WX1, 12.6, WZ1, hex("#6f7174"), 16);
+  // ---------------- PIER CORRIDOR (A11-A16) ----------------
+  const PX0 = -46, PX1 = -34, PZ0 = -168, PZ1 = T0;
+  w.solid(PX0, 0, PZ0, PX1, L2, PZ1, hex("#8d8f92"), 12);
+  w.flat(PX0, PZ0, PX1, PZ1, L2 + 0.02, C.beige, IN + 2, "Pier · Gates A11–A16"); w.areas.push({ name: "Pier · Gates A11–A16", x0: PX0, z0: PZ0, x1: PX1, z1: PZ1, y: L2 });
+  mb.quad([PX0, 11, PZ0], [PX1, 11, PZ0], [PX1, 11, PZ1], [PX0, 11, PZ1], hex("#b46a3a"), IN); for (let z = PZ0 + 2; z < PZ1; z += 3) mb.box(PX0 + 1, 10.9, z, PX1 - 1, 11, z + 0.3, hex("#fff2d0"), 8);
+  mb.box(PX0, 11, PZ0, PX1, 12.4, PZ1, hex("#6f7174"), 16, "b");
+  const pg                             = [["A11", -75, "w"], ["A13", -115, "w"], ["A15", -155, "w"], ["A12", -75, "e"], ["A14", -115, "e"], ["A16", -155, "e"]];
+  for (const side of ["w", "e"]) { const x = side === "w" ? PX0 : PX1; const gs = pg.filter(g => g[2] === side).map(g => g[1]).sort((a, b) => b - a); let zc = PZ1; for (const gz of gs) { const a = side === "w" ? gz - 4.5 : gz + 8.5, b = side === "w" ? gz - 8.5 : gz + 4.5; w.glassWall(x, zc, x, Math.max(a, b), L2, 11, C.bronze, 3); zc = Math.min(a, b); } w.glassWall(x, zc, x, PZ0, L2, 11, C.bronze, 3); }
+  for (const [g, gz, side] of pg) { const door = jetBridge(w, side, side === "w" ? PX0 : PX1, gz, L2 + 0.02, 3.4, g); gateLounge(w, g, side === "w" ? PX0 + 2 : PX1 - 2, L2 + 0.02, gz + (side === "w" ? -6.5 : 6.5), side, side === "w" ? [-78.3, 0, gz] : [-1.7, 0, gz], door, "bridge", "Icelandair", 0); }
+  for (let i = 0; i < 4; i++) w.panel("lagoon", () => drawSign("lagoon"), PX1 - 0.15, L2 + 3, -60 - i * 40 - 20, 14, 3.5, "w");
+  for (const z of []            ) { mb.box(PX0 + 4.5, L2, z - 12, PX0 + 6.5, L2 + 0.3, z + 12, hex("#3a3d42"), IN + 18); mb.box(PX0 + 4.4, L2 + 0.3, z - 12, PX0 + 4.5, L2 + 1.1, z + 12, C.glass, 0); mb.box(PX0 + 6.5, L2 + 0.3, z - 12, PX0 + 6.6, L2 + 1.1, z + 12, C.glass, 0); w.col(PX0 + 4.4, z - 12, PX0 + 6.6, z + 12, L2, L2 + 1.1); }
+  w.panel("gates_p", () => drawSign("gates"), (PX0 + PX1) / 2, L2 + 4.2, PZ1 - 1, 9, 2.25, "s"); w.panel("exit_p", () => drawSign("exit"), (PX0 + PX1) / 2, L2 + 3.6, -100, 8, 1.25, "s");
+  alarmPoint(w, PX1 - 0.25, L2, -95, "w"); alarmPoint(w, PX0 + 0.25, L2, -135, "e"); boardUnit(w, "boardW", (PX0 + PX1) / 2 + 2, L2 + 3.6, -61, "s");
+  // ---------------- SOUTH BUILDING (C gates L2, D gates L1) ----------------
+  const SX0 = -230, SX1 = 110, SZ0 = -200, SZ1 = -182, HX0 = -66, HX1 = -14, HZ1 = -168;
+  for (const lv of [0, L2]) {
+    const nm = lv === 0 ? "D Gates · Level 1 (non-Schengen)" : "C Gates · Level 2 (Schengen)";
+    const fc = lv === 0 ? hex("#b39b78") : C.lterr, fm = lv === 0 ? 3 : 2;
+    w.flat(SX0, SZ0, SX1, SZ1, lv + 0.02, fc, IN + fm, nm); w.flat(HX0, SZ1, HX1, HZ1, lv + 0.02, fc, IN + fm, nm);
+    w.areas.push({ name: nm, x0: SX0, z0: SZ0, x1: SX1, z1: SZ1, y: lv }); w.areas.push({ name: nm, x0: HX0, z0: SZ1, x1: HX1, z1: HZ1, y: lv });
+    const ch = lv === 0 ? L1C : 11.5; mb.quad([SX0, ch, SZ0], [SX1, ch, SZ0], [SX1, ch, SZ1], [SX0, ch, SZ1], C.ceil, IN); mb.quad([HX0, ch, SZ1], [HX1, ch, SZ1], [HX1, ch, HZ1], [HX0, ch, HZ1], C.ceil, IN); ceilLights(w, SX0, SZ0, SX1, SZ1, ch - 0.02, 5);
+    const top = lv === 0 ? L1C : 12;
+    w.glassWall(SX0, SZ1, HX0, SZ1, lv, top, C.bronze, 3); w.glassWall(HX1, SZ1, SX1, SZ1, lv, top, C.bronze, 3); w.glassWall(SX0, SZ0, SX0, SZ1, lv, top, C.bronze, 3); w.glassWall(SX1, SZ0, SX1, SZ1, lv, top, C.bronze, 3);
+    w.glassWall(HX0, SZ1, HX0, HZ1, lv, top, C.bronze, 3); w.glassWall(HX1, SZ1, HX1, HZ1, lv, top, C.bronze, 3);
+    if (lv === 0) { w.glassWall(HX0, HZ1, HX1, HZ1, 0, L1C, C.bronze, 3); } else { w.glassWall(HX0, HZ1, PX0, HZ1, L2, 12, C.bronze, 3); w.glassWall(PX1, HZ1, HX1, HZ1, L2, 12, C.bronze, 3); w.flat(PX0, HZ1, PX1, PZ0, L2 + 0.02, C.beige, IN + 2, "Pier · Gates A11–A16"); }
+    if (lv === 0) for (let x = SX0 + 10; x < SX1; x += 24) { mb.box(x, 0, SZ1 - 0.6, x + 4, L1C, SZ1 - 0.2, hex("#a77b50"), IN + 10); }
+  }
+  mb.box(SX0, L1C, SZ0, SX1, L2, SZ1, C.conc, 0, "tb"); mb.box(HX0, L1C, SZ1, HX1, L2, HZ1, C.conc, 0, "tb"); mb.box(SX0, 12, SZ0, SX1, 12.6, SZ1, hex("#6f7174"), 16); mb.box(HX0, 12, SZ1, HX1, 12.6, HZ1, hex("#6f7174"), 16);
+  // escalator down from C (L2) to D (L1) with passport control on L2
+  const eh = [-28, -199, -20, -184];
+  w.ramp(eh[0] + 0.5, eh[1], eh[2] - 0.5, eh[3], 0.02, L2 + 0.02, 3, hex("#5a5e63"), IN + 18, "Escalator · D Gates");
+  // hole for escalator: re-cover L2 flat excluded? (draw railing) -- the L2 floor above is the same flat; mark hole via collider railings and a separate floor gap
+  w.floors = w.floors.filter(f => !(f.y0 === L2 + 0.02 && f.name.indexOf("C Gates") === 0 && f.x0 === SX0));
+  w.floors.push({ x0: SX0, z0: SZ0, x1: eh[0], z1: SZ1, y0: L2 + 0.02, y1: L2 + 0.02, ax: 0, name: "C Gates · Level 2 (Schengen)" }, { x0: eh[2], z0: SZ0, x1: SX1, z1: SZ1, y0: L2 + 0.02, y1: L2 + 0.02, ax: 0, name: "C Gates · Level 2 (Schengen)" }, { x0: eh[0], z0: eh[3], x1: eh[2], z1: SZ1, y0: L2 + 0.02, y1: L2 + 0.02, ax: 0, name: "C Gates · Level 2 (Schengen)" });
+  mb.box(eh[0], L2 + 0.025, eh[1], eh[2], L2 + 0.03, eh[3], hex("#111"), 0);
+  w.glassWall(eh[0], eh[1], eh[0], eh[3], L2, L2 + 1.1, C.steel, 2); w.glassWall(eh[2], eh[1], eh[2], eh[3], L2, L2 + 1.1, C.steel, 2); w.col(eh[0], eh[3], eh[2], eh[3] + 0.3, 0, L1C); w.col(eh[0], eh[1] - 0.3, eh[2], eh[1], L2, L2 + 1.2); w.col(eh[0] - 0.2, eh[1], eh[0] + 0.3, eh[3], 0, L2 + 1.2); w.col(eh[2] - 0.3, eh[1], eh[2] + 0.2, eh[3], 0, L2 + 1.2);
+  w.panel("dgates", () => drawSign("dgates"), -24, L2 + 4.0, -183.4, 6, 1.9, "s");
+  for (let i = 0; i < 4; i++) { const bx = -40 + i * 6; if (Math.abs(bx + 24) < 5) continue; w.solid(bx - 1.2, L2, -181, bx + 1.2, L2 + 1.2, -179.6, hex("#1d1f22"), IN + 1); mb.box(bx - 1.2, L2 + 1.2, -181, bx + 1.2, L2 + 2.4, -180.9, hex("#b8d8e8"), IN + 7); w.panel("pc" + i, () => drawSign("text", "Departures only · Brottfarir|#13204a|#ffffff"), bx, L2 + 2.9, -179.5, 2.4, 0.38, "s"); }
+  w.panel("passport", () => drawSign("text", "Passport control · Vegabréfaskoðun|#13204a|#ffffff|D Gates · Departures only"), -30, L2 + 4.4, -176.5, 10, 1.6, "s");
+  stanchions(w, [[-44, -172], [-18, -172], [-18, -174], [-44, -174], [-44, -176], [-18, -176]], L2);
+  { const pcC                               = { x0: -30, z0: -183, x1: -16, z1: -182.6, y0: L2, y1: L2 + 1.2 }; pcC.passGate = true; w.cols.push(pcC); mb.box(-30, L2, -183, -16, L2 + 1.0, -182.8, hex("#b8d8e8"), IN + 7); }
+  w.addInter(-24, L2, -180, 2.6, "passport", "pc", () => "Show passport at passport control", () => { });
+  // C + D gates on arms
+  const arms                     = [[-85, 22], [-125, 24], [-165, 26], [-205, 28], [5, 31], [45, 33], [85, 35]];
+  for (const [x, n] of arms) {
+    const cg = "C" + n, dg = "D" + n;
+    const door = jetBridge(w, "n", x, SZ0, L2 + 0.02, 3.4, cg);
+    gateLounge(w, cg, x + 6.5, L2 + 0.02, SZ0 + 4, "n", [x, 0, -232.3], door, "bridge", "Icelandair", 0);
+    gateLounge(w, dg, x - 10, 0.02, SZ0 + 4, "n", [x, 0, -232.3], [x - 10, 0.02, SZ0 - 0.5], "bus", "Icelandair", 0);
+  }
+  gateLounge(w, "D15", -60, 0.02, -176, "w", [-90, 0, -176], [HX0 - 0.5, 0.02, -176], "bus", "Icelandair", 0);
+  gateLounge(w, "D16", -20, 0.02, -176, "e", [10, 0, -176], [HX1 + 0.5, 0.02, -176], "bus", "Icelandair", 0);
+  for (let i = 0; i < 6; i++) { const x = -150 + i * 45; alarmPoint(w, x, 0, SZ1 - 0.25, "n"); alarmPoint(w, x + 20, L2, SZ1 - 0.25, "n"); }
+
+  // ---- r8: fill the D gates corridor (Level 1) per photos: beige seat rows, wood-slat columns, plants, bins, D signs ----
+  { const beige = hex("#cdb48f"), wood = hex("#a77b50"); const rd = rnd(808);
+    const gapsD             = [[-205, -185], [-165, -145], [-125, -105], [-84, -68], [-56, -33], [5, 25], [45, 65], [87, 108]];
+    for (const [a, b] of gapsD) { const mid = (a + b) / 2, n = Math.max(6, Math.floor((b - a - 5) / 0.6));
+      seatRow(w, mid, 0, -191.2, n, 0, beige); seatRow(w, mid, 0, -190.4, n, Math.PI, beige); if (a !== -56) { seatRow(w, mid, 0, -186.8, n, 0, beige); seatRow(w, mid, 0, -186.0, n, Math.PI, beige); }
+      for (const px of [a + 1.2, b - 1.2]) { mb.cylY(px, -193.6, 0, 0.55, 0.4, 10, hex("#2f3236"), IN + 1); for (let k = 0; k < 5; k++) mb.cb(px + (rd() - 0.5) * 0.5, 0.8 + rd() * 0.6, -193.6 + (rd() - 0.5) * 0.5, 0.45, 0.5, 0.45, hex(k % 2 ? "#2f6b2f" : "#3e7f3a"), IN); w.col(px - 0.4, -194, px + 0.4, -193.2, 0, 1.4); }
+      w.solid(mid - 1.1, 0, -194.0, mid - 0.2, 1.0, -193.4, hex("#3a3d42"), IN + 1); w.solid(mid + 0.2, 0, -194.0, mid + 1.1, 1.0, -193.4, hex("#3a3d42"), IN + 1); mb.box(mid - 1.1, 1.0, -194.0, mid - 0.2, 1.05, -193.4, hex("#2f8a3a"), IN + 1); mb.box(mid + 0.2, 1.0, -194.0, mid + 1.1, 1.05, -193.4, hex("#1f5fb0"), IN + 1);
+      mb.box(mid - 0.7, 0, -197.6, mid + 0.7, L1C, -196.2, wood, IN + 10); w.col(mid - 0.7, -197.6, mid + 0.7, -196.2, 0, L1C); w.panel("dgates1", () => drawSign("dgates"), mid, 3.7, -196.17, 3.4, 1.06, "s");
+      for (let k = 0; k < 5; k++) R8.wait.push([a + 1 + rd() * (b - a - 2), -198.3 + rd() * 0.9, (rd() - 0.5) * 0.8]);
+    }
+    for (let x = SX0 + 6; x < SX1 - 4; x += 30) { if (x > -70 && x < -10) continue; w.panel("r8adnl", () => r8Ad("nl"), x, 2.6, SZ1 - 0.75, 5.0, 2.15, "n"); mb.box(x - 2.6, 1.45, SZ1 - 0.72, x + 2.6, 3.75, SZ1 - 0.6, hex("#111"), 1); }
+  }
+  boardUnit(w, "boardW", -40, L2 + 3.6, -183.4, "s"); boardUnit(w, "boardW", -40, 3.4, -183.4, "s"); boardUnit(w, "boardT", -55, 3.3, -170, "s");
+  w.panel("dgates1", () => drawSign("dgates"), -40, 4.4, -198.6, 6, 1.9, "s");
+  // walls between south building gate-door gaps at L2 north wall (bridges): leave gaps
+  for (const lv of [0, L2]) { let xs = SX0; for (const [x] of arms) { const a = lv === L2 ? x + 4 : x - 12, b = lv === L2 ? x + 9 : x - 8; w.glassWall(xs, SZ0, a, SZ0, lv, lv === 0 ? L1C : 12, C.bronze, 3); xs = b; } w.glassWall(xs, SZ0, SX1, SZ0, lv, lv === 0 ? L1C : 12, C.bronze, 3); }
+}
+
+
+const RW1 = { x: 900, zN: -327, zS: 2727 }; // 01/19 (3054 m)
+const RW2 = { z: 1200, xW: -632, xE: 2433 }; // 10/28 (3065 m)
+function terrainH(x        , z        )         {
+  const c1 = z - (-2300 + 260 * Math.sin(x / 700) + 140 * Math.sin(x / 230 + 1));
+  const c2 = x - (-2900 + 300 * Math.sin(z / 800) + 120 * Math.sin(z / 260));
+  const c3 = Math.max(2950 + 260 * Math.sin(z / 500) - x, z + 300);
+  const coast = Math.min(c1, c2, c3);
+  let h = coast < 0 ? -8 + coast * 0.01 : Math.min(coast / 60, 1) * (1.2 + 4 * fbm2(x / 700, z / 700)) - 0.4;
+  const ax = Math.max(0, -1700 - x, x - 3300), az = Math.max(0, -1300 - z, z - 3400); const ad = Math.hypot(ax, az);
+  const flat = Math.min(1, ad / 400); h = h * flat + -0.9 * (1 - flat);
+  const far = Math.max(0, Math.hypot(x - 1500, z - 9000) - 2500); h += Math.min(1, far / 3000) * 0; 
+  const south = Math.max(0, z - 5200); h += Math.min(1, south / 4000) * 330 * Math.pow(fbm2(x / 1800 + 4, z / 1800), 1.6) * 1.5;
+  const cr = Math.hypot(x + 3000, z - 6500); if (cr < 900) h += (1 - cr / 900) * 140 - (cr < 220 ? (1 - cr / 220) * 60 : 0);
+  return h;
+}
+function buildOutside(w       , rng              ) {
+  const mb = w.mb;
+  // sea
+  mb.quad([-40000, -1.2, 40000], [40000, -1.2, 40000], [40000, -1.2, -40000], [-40000, -1.2, -40000], [1, 1, 1], 6);
+  // terrain grid
+  const S = 200, NX = 130, NZ = 130, OX = -13000, OZ = -12000;
+  const H           = []; for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) H.push(terrainH(OX + i * S, OZ + j * S));
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const x0 = OX + i * S, z0 = OZ + j * S, x1 = x0 + S, z1 = z0 + S; const h00 = H[j * (NX + 1) + i], h10 = H[j * (NX + 1) + i + 1], h01 = H[(j + 1) * (NX + 1) + i], h11 = H[(j + 1) * (NX + 1) + i + 1];
+    if (h00 < -1.5 && h10 < -1.5 && h01 < -1.5 && h11 < -1.5) continue;
+    mb.quad([x0, h01, z1], [x1, h11, z1], [x1, h10, z0], [x0, h00, z0], [1, 1, 1], 5);
+  }
+  // near-airport detailed lava/moss ground (flat) to avoid seams
+  mb.quad([-1600, -0.25, 3300], [3200, -0.25, 3300], [3200, -0.25, -1200], [-1600, -0.25, -1200], [1, 1, 1], 5);
+  // apron + taxiways
+  const asp = (x0        , z0        , x1        , z1        , y = 0.0) => mb.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], C.asph, 4);
+  asp(-290, -300, 310, -50); asp(80, -50, 310, 10); asp(-290, -50, -80, -10);
+  asp(280, -292, RW1.x + 10, -268, 0.01); asp(RW1.x - 122, -292, RW1.x - 98, RW1.zS, 0.01); asp(RW2.xW, RW2.z - 122, RW1.x - 98, RW2.z - 98, 0.01);
+  for (let z = -200; z < RW1.zS; z += 600) asp(RW1.x - 110, z, RW1.x - 30, z + 23, 0.02);
+  // de-icing pad
+  asp(320, -340, 420, -300, 0.01);
+  // taxi centre lines (yellow)
+  const yl = hex("#d9a61a"); const line = (ax        , az        , bx        , bz        , y = 0.03) => { const dx = bx - ax, dz = bz - az; const L = Math.hypot(dx, dz) || 1; const nx = -dz / L * 0.15, nz = dx / L * 0.15; mb.quad([ax - nx, y, az - nz], [bx - nx, y, bz - nz], [bx + nx, y, bz + nz], [ax + nx, y, az + nz], yl, 0); };
+  line(-280, -280, 300, -280); line(300, -280, RW1.x, -280); line(RW1.x - 110, -280, RW1.x - 110, RW1.zS); line(RW2.xW, RW2.z - 110, RW1.x - 110, RW2.z - 110); line(300, -280, 300, 0);
+  line(-270, -280, -270, -60);
+  // runways
+  const rw = (a    , b    , c    , d    , L        ) => { mb.tri(a, b, c, [1, 1, 1], 11, [0, -30], [0, 30], [L, 30]); mb.tri(a, c, d, [1, 1, 1], 11, [0, -30], [L, 30], [L, -30]); };
+  rw([RW1.x - 30, 0.06, RW1.zS], [RW1.x + 30, 0.06, RW1.zS], [RW1.x + 30, 0.06, RW1.zN], [RW1.x - 30, 0.06, RW1.zN], 3054);
+  rw([RW2.xW, 0.07, RW2.z - 30], [RW2.xW, 0.07, RW2.z + 30], [RW2.xE, 0.07, RW2.z + 30], [RW2.xE, 0.07, RW2.z - 30], 3065);
+  // runway designators
+  const des = (txt        , cx        , cz        , face        ) => { const e = w.addTex("rw" + txt, () => drawSign("num", txt), true); mb.withT(mC(mT(cx, 0.11, cz), mRY(face)), () => { const t = mb.t; void t; }); const ca = Math.cos(face), sa = Math.sin(face); const P = (x        , z        )     => [cx + ca * x + sa * z, 0.11, cz - sa * x + ca * z]; e.mb.quad(P(-9, 9), P(9, 9), P(9, -9), P(-9, -9), [1, 1, 1], 14); };
+  des("01", RW1.x, RW1.zS - 60, 0); des("19", RW1.x, RW1.zN + 60, Math.PI); des("10", RW2.xW + 60, RW2.z, -Math.PI / 2); des("28", RW2.xE - 60, RW2.z, Math.PI / 2);
+  // runway lights
+  for (let z = RW1.zN; z <= RW1.zS; z += 60) for (const s of [-31, 31]) w.light([RW1.x + s, 0.4, z], [1, 0.95, 0.85], 26, 0);
+  for (let x = RW2.xW; x <= RW2.xE; x += 60) for (const s of [-31, 31]) w.light([x, 0.4, RW2.z + s], [1, 0.95, 0.85], 26, 0);
+  for (let s = -28; s <= 28; s += 4) { w.light([RW1.x + s, 0.4, RW1.zS + 1], [0.2, 1, 0.3], 26, 1); w.light([RW1.x + s, 0.4, RW1.zN - 1], [0.2, 1, 0.3], 26, 1); w.light([RW2.xW - 1, 0.4, RW2.z + s], [0.2, 1, 0.3], 26, 1); w.light([RW2.xE + 1, 0.4, RW2.z + s], [0.2, 1, 0.3], 26, 1); }
+  const appr = (x        , z        , dx        , dz        ) => { for (let i = 1; i <= 30; i++) { const px = x + dx * i * 30, pz = z + dz * i * 30; const y = 0.5 + i * 0.25; w.light([px, y, pz], [1, 1, 1], 34, 5); w.lights[w.lights.length - 1].ph = i / 30; mb.cb(px, y / 2, pz, 0.3, y, 0.3, hex("#c8c8c8"), 0); if (i === 10) for (let s = -15; s <= 15; s += 3) w.light([px + dz * s, y, pz + dx * s], [1, 1, 1], 28, 0); } };
+  appr(RW1.x, RW1.zS, 0, 1); appr(RW1.x, RW1.zN, 0, -1); appr(RW2.xW, RW2.z, -1, 0); appr(RW2.xE, RW2.z, 1, 0);
+  for (let x = 280; x < RW1.x; x += 50) { w.light([x, 0.3, -293], [0.2, 0.4, 1], 20, 0); w.light([x, 0.3, -267], [0.2, 0.4, 1], 20, 0); }
+  for (let z = -280; z < RW1.zS; z += 50) { w.light([RW1.x - 123, 0.3, z], [0.2, 0.4, 1], 20, 0); w.light([RW1.x - 97, 0.3, z], [0.2, 0.4, 1], 20, 0); }
+  // PAPI
+  for (let i = 0; i < 4; i++) { w.light([RW1.x - 45 - i * 9, 0.8, RW1.zS - 300], i < 2 ? [1, 1, 1] : [1, 0.1, 0.1], 30, 1); w.light([RW1.x + 45 + i * 9, 0.8, RW1.zN + 300], i < 2 ? [1, 1, 1] : [1, 0.1, 0.1], 30, 1); }
+  // apron masts
+  for (const [x, z] of [[-200, -120], [-120, -260], [60, -260], [150, -120], [250, -260], [250, -40], [-260, -40], [40, -140], [-140, -180]]              ) { mb.tube([x, 0, z], [x, 28, z], 0.4, 8, hex("#9aa1a8"), 19); mb.cb(x, 28.5, z, 4, 1, 1.2, hex("#5a5e63"), 19); for (const o of [-1.4, 0, 1.4]) w.light([x + o, 28, z + 0.7], [1, 0.85, 0.6], 140, 0); }
+  // stand markings + VDGS + numbers
+  for (const g of w.gates) { if (g.kind !== "bridge") continue; const [px, , pz] = g.planeAt; const dx = Math.sign(g.door[0] - px) * (Math.abs(g.door[0] - px) > 8 ? 1 : 0), dz = Math.sign(g.door[2] - pz) * (Math.abs(g.door[2] - pz) > 8 ? 1 : 0); line(px - dx * 40, pz - dz * 40, px + dx * 26, pz + dz * 26); const e = w.addTex("st" + g.id, () => drawSign("ynum", g.id.replace("A", "").replace("C", "")), true); const cx = px - dx * 32, cz = pz - dz * 32; e.mb.quad([cx - 3, 0.04, cz + 1.5], [cx + 3, 0.04, cz + 1.5], [cx + 3, 0.04, cz - 1.5], [cx - 3, 0.04, cz - 1.5], [1, 1, 1], 14);
+    const vx = px + dx * 30, vz = pz + dz * 30; const face = dx > 0 ? "w" : dx < 0 ? "e" : dz > 0 ? "n" : "s"; mb.cb(vx, 8.5, vz, 1.6, 2.2, 1.6, hex("#202020"), 1); w.panel("vdgs", () => drawSign("vdgs", "A21N"), vx + (face === "e" ? 0.82 : face === "w" ? -0.82 : 0), 8.5, vz + (face === "s" ? 0.82 : face === "n" ? -0.82 : 0), 1.3, 1.3, face); }
+  // planes at bridge gates + ground clutter
+  const livs = ["Icelandair", "Icelandair", "Icelandair", "Icelandair", "easyJet", "Icelandair", "Finnair", "Icelandair", "Wizz Air", "Icelandair", "PLAY", "Icelandair"];
+  let li = 0; const placed           = [];
+  for (const g of w.gates) {
+    if (g.kind !== "bridge") continue; const key = g.planeAt.join(","); if (placed.indexOf(key) >= 0) continue; placed.push(key);
+    const [px, , pz] = g.planeAt; const rot = Math.abs(g.door[2] - pz) > 8 ? (g.door[2] > pz ? Math.PI : 0) : (g.door[0] > px ? -Math.PI / 2 : Math.PI / 2);
+    const xf = mC(mT(px, 0, pz), mRY(rot)); const al = livs[li++ % livs.length]; buildPlane(mb, w, al, xf);
+    buildVehicle(mb, "belt", mC(xf, mT(4.2, 0, -9), mRY(-0.25))); buildVehicle(mb, "tug", mC(xf, mT(9, 0, -12), mRY(0.4)));
+    for (let k = 0; k < 3; k++) buildVehicle(mb, "cart", mC(xf, mT(10 + k * 0.4, 0, -6 + k * 3.6), mRY(0.1)));
+    if (li % 2) buildVehicle(mb, "cater", mC(xf, mT(-5.5, 0, 9), mRY(Math.PI / 2))); if (li % 3 === 0) buildVehicle(mb, "fuel", mC(xf, mT(8.5, 0, 1), mRY(0)));
+    for (const c of [[0, -25], [17, 6], [-17, 6], [0, 25]]) buildVehicle(mb, "cone", mC(xf, mT(c[0], 0, c[1])));
+  }
+  // remote stands (east apron) with buses & stairs
+  const remote                             = [[200, -150, "PLAY"], [250, -150, "Icelandair"], [150, -220, "Wizz Air"], [210, -230, "Icelandair"], [-150, -260, "Icelandair"], [-220, -110, "Neos"]];
+  for (const [x, z, al] of remote) { const xf = mC(mT(x, 0, z), mRY(0)); buildPlane(mb, w, al, xf); buildVehicle(mb, "bus", mC(xf, mT(-8, 0, -12), mRY(0.2))); mb.withT(mC(xf, mT(-3.4, 0, -16.5)), () => { for (let s = 0; s < 10; s++) mb.box(-2.6 + s * 0.24, 0, -0.6, -2.3 + s * 0.24, 0.35 + s * 0.33, 0.6, hex("#d9dde2"), 19); }); for (const c of [[0, -25], [17, 6], [-17, 6]]) buildVehicle(mb, "cone", mC(xf, mT(c[0], 0, c[1]))); }
+  // de-icers & snow plows & follow-me
+  for (let i = 0; i < 4; i++) buildVehicle(mb, "deice", mC(mT(330 + i * 12, 0, -320), mRY(0)));
+  for (let i = 0; i < 3; i++) buildVehicle(mb, "plow", mC(mT(380 + i * 10, 0, -310), mRY(Math.PI)));
+  buildVehicle(mb, "follow", mC(mT(270, 0, -60), mRY(0.6))); buildVehicle(mb, "bus", mC(mT(265, 0, -30), mRY(Math.PI / 2))); buildVehicle(mb, "bus", mC(mT(-120, 0, -230), mRY(0)));
+  // fence
+  for (let x = -290; x < 310; x += 4) mb.box(x, 0, 8, x + 0.08, 2.4, 8.08, hex("#888"), 19);
+  // ---------- terminal exterior shell ----------
+  const X0 = -80, X1 = 80, T0 = -50, T1 = 40;
+  mb.box(X0, 12, T0, -14, 12.6, T1 - 12, hex("#6f7174"), 16); mb.box(40, 12, T0, X1, 12.6, T1 - 12, hex("#6f7174"), 16); mb.box(-14, 12, T0, 40, 12.6, -34, hex("#6f7174"), 16); mb.box(-14, 12, 25, 40, 12.6, T1 - 12, hex("#6f7174"), 16);
+  mb.box(X0 - 1, 12, T1 - 12, X1 + 1, 13.8, T1 + 4, hex("#c9c7c1"), 12); mb.quad([X0 - 1, 12, T1 + 4], [X1 + 1, 12, T1 + 4], [X1 + 1, 11.2, T1 + 1], [X0 - 1, 11.2, T1 + 1], hex("#bdbab3"), 0);
+  const redRoof = (x0        , x1        ) => { for (let sx = x0 + 1.2; sx < x1; sx += 1.6) { mb.quad([sx - 0.05, 13.83, T1 + 2], [sx + 0.05, 13.83, T1 + 2], [sx + 0.05, 20.03, T1 - 22], [sx - 0.05, 20.03, T1 - 22], hex("#5e1e1f"), 16); mb.quad([sx - 0.05, 20.03, T1 - 22], [sx + 0.05, 20.03, T1 - 22], [sx + 0.05, 13.03, T1 - 40], [sx - 0.05, 13.03, T1 - 40], hex("#5e1e1f"), 16); } mb.quad([x0, 13.8, T1 + 2], [x1, 13.8, T1 + 2], [x1, 20, T1 - 22], [x0, 20, T1 - 22], C.red, 16); mb.quad([x0, 20, T1 - 22], [x1, 20, T1 - 22], [x1, 13, T1 - 40], [x0, 13, T1 - 40], C.red, 16); mb.tri([x0, 13.8, T1 + 2], [x0, 20, T1 - 22], [x0, 13, T1 - 40], hex("#c9c7c1"), 0); mb.tri([x1, 13.8, T1 + 2], [x1, 20, T1 - 22], [x1, 13, T1 - 40], hex("#c9c7c1"), 0); mb.box(x0, 12.6, T1 - 40, x1, 13.8, T1 + 2, hex("#c9c7c1"), 0, "t"); };
+  redRoof(X0 + 4, -16); redRoof(42, X1 - 4);
+  // skylight strips in red roof
+  for (const x of [-60, -36, 36, 60]) w.glass.quad([x - 3, 15.6, T1 - 5], [x + 3, 15.6, T1 - 5], [x + 3, 18.7, T1 - 17], [x - 3, 18.7, T1 - 17], C.glass, IN + 7);
+  // central glass crystal entrance (faceted, stepped, dark blue-green glass)
+  { const GC = hex("#33515f"); const MUL = hex("#c9ced2");
+    const facet = (pa    , pb    , pc    , pd    , nu        , nv        ) => { w.glass.quad(pa, pb, pc, pd, GC, IN + 7); const L = (p    , q    , t        )     => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+      for (let i = 0; i <= nu; i++) { const t = i / nu; mb.tube(L(pa, pb, t), L(pd, pc, t), 0.06, 4, MUL, 19); } for (let j = 0; j <= nv; j++) { const t = j / nv; mb.tube(L(pa, pd, t), L(pb, pc, t), 0.05, 4, MUL, 19); } };
+    const tri = (pa    , pb    , pc    ) => { w.glass.tri(pa, pb, pc, GC, IN + 7); mb.tube(pa, pb, 0.07, 4, MUL, 19); mb.tube(pb, pc, 0.07, 4, MUL, 19); mb.tube(pc, pa, 0.07, 4, MUL, 19); };
+    const zF = T1 + 8;
+    // tall middle crystal
+    facet([-9, 5, zF], [9, 5, zF], [6, 26, T1 - 10], [-6, 26, T1 - 10], 9, 10);
+    facet([-6, 26, T1 - 10], [6, 26, T1 - 10], [9, 14, T1 - 30], [-9, 14, T1 - 30], 6, 6);
+    tri([-9, 5, zF], [-6, 26, T1 - 10], [-15, 13, T1 - 6]); tri([9, 5, zF], [6, 26, T1 - 10], [15, 13, T1 - 6]);
+    tri([-6, 26, T1 - 10], [-9, 14, T1 - 30], [-15, 13, T1 - 6]); tri([6, 26, T1 - 10], [9, 14, T1 - 30], [15, 13, T1 - 6]);
+    // stepped side crystals
+    for (const sd of [-1, 1]) { const xa = sd * 9, xb = sd * 19; facet([xa, 4.6, zF - 1], [xb, 4.6, zF - 3], [sd * 17, 15, T1 - 8], [sd * 12, 17, T1 - 7], 5, 6); tri([xb, 4.6, zF - 3], [sd * 17, 15, T1 - 8], [sd * 21, 9, T1 - 4]); }
+    mb.box(-19, 0, T1, 19, 4.6, T1 + 8, hex("#26343c"), 0, "t"); w.glass.box(-18.6, 0, T1 + 7.6, 18.6, 4.4, T1 + 8.05, GC, IN + 7);
+    for (let x = -18; x <= 18; x += 2) mb.box(x - 0.05, 0, T1 + 8.02, x + 0.05, 4.5, T1 + 8.12, MUL, 19);
+    mb.box(-19.5, 4.5, T1 + 7.2, 19.5, 4.8, T1 + 9.5, hex("#3a3f44"), 1); for (let x = -18; x <= 18; x += 3) w.light([x, 4.4, T1 + 9.2], [1, 0.85, 0.6], 18, 0);
+    for (let k = 0; k < 4; k++) for (let x = -6; x <= 6; x += 3) w.light([x * (1 - k * 0.12), 8 + k * 4.5, T1 + 3 - k * 3.4], [1, 0.82, 0.55], 26, 0); }
+  w.panel("kefsign", () => drawSign("kef"), -45, 12.9, T1 + 4.05, 22, 2.75, "s", true);
+  // grey back volumes
+  mb.box(X0 + 6, 12, T0 + 2, X0 + 40, 17, T0 + 14, hex("#a9a8a4"), 12); mb.box(X1 - 40, 12, T0 + 2, X1 - 6, 17, T0 + 14, hex("#a9a8a4"), 12);
+  // ---------- landside ----------
+  const walk = (x0        , z0        , x1        , z1        , y        , col    , mat        , name        ) => { w.flat(x0, z0, x1, z1, y, col, mat, name); w.areas.push({ name, x0, z0, x1, z1, y: 0 }); };
+  walk(-130, T1, 130, 46, 0.05, hex("#9c9a95"), 2, "Outside · Drop-off");
+  w.flat(-400, 46, 400, 60, 0.02, C.asph, 4, "Outside · Drop-off road");
+  walk(-130, 60, 190, 64, 0.06, hex("#9c9a95"), 2, "Outside · Drop-off");
+  w.flat(-20, 64, 190, 210, 0.03, hex("#525356"), 4, "Outside · Car park P1"); w.areas.push({ name: "Car park P1", x0: -20, z0: 64, x1: 190, z1: 210, y: 0 });
+  for (let r = 0; r < 6; r++) { const z = 74 + r * 22; for (let i = 0; i < 38; i++) { const x = -14 + i * 5; mb.box(x - 0.06, 0.04, z - 2.5, x + 0.06, 0.05, z + 2.5, C.white, 0); if (rng() < 0.78) { const k = mC(mT(x + 2.5, 0, z), mRY(rng() < 0.5 ? 0 : Math.PI)); buildVehicle(mb, "car", k); } } }
+  for (let i = 0; i < 8; i++) { const x = 0 + i * 24; mb.tube([x, 0, 150], [x, 10, 150], 0.15, 6, hex("#aaa"), 19); mb.cb(x, 10.1, 150, 1.4, 0.3, 0.5, hex("#555"), 19); w.light([x, 9.9, 150], [1, 0.9, 0.75], 70, 0); }
+  // barrier
+  mb.cb(-14, 0.6, 66, 0.6, 1.2, 0.6, hex("#f2f2f2"), 1); mb.cb(-14, 1.25, 66, 0.7, 0.2, 0.7, hex("#c8102e"), 1); mb.box(-14, 1.0, 65.9, -6, 1.1, 66.1, hex("#f2f2f2"), 1); for (let k = 0; k < 4; k++) mb.box(-13 + k * 2, 1.0, 65.88, -12.4 + k * 2, 1.1, 66.12, hex("#c8102e"), 0);
+  // curb vehicles: taxis, buses, cars
+  buildVehicle(mb, "bus", mC(mT(-70, 0, 53), mRY(Math.PI / 2))); buildVehicle(mb, "bus", mC(mT(-95, 0, 53), mRY(Math.PI / 2)));
+  for (let i = 0; i < 6; i++) buildVehicle(mb, "car", mC(mT(30 + i * 7, 0, 49), mRY(Math.PI / 2)));
+  w.panel("flybus", () => drawSign("text", "Flybus · Strætó|#1b3f94|#ffffff|Reykjavík 50 km"), -82, 3, 45.9, 5, 0.8, "s"); mb.cb(-82, 1.5, 45.9, 0.1, 3, 0.1, C.steel, 19);
+  // lamp posts along road
+  for (let x = -120; x <= 180; x += 25) { mb.tube([x, 0, 61], [x, 9, 61], 0.12, 6, hex("#9aa1a8"), 19); mb.cb(x, 9, 60, 0.4, 0.2, 2, hex("#555"), 19); w.light([x, 8.9, 59.5], [1, 0.85, 0.6], 60, 0); }
+  // pond with Jet Nest-style egg sculpture
+  w.flat(-130, 64, -20, 64.1, 0, C.grass, 13, "-");
+  mb.quad([-135, 0.01, 96], [-25, 0.01, 96], [-25, 0.01, 64], [-135, 0.01, 64], hex("#9d9b96"), 2); mb.quad([-135, 0.0, 130], [-25, 0.0, 130], [-25, 0.0, 96], [-135, 0.0, 96], C.lava, 5); for (let x = -133; x < -25; x += 6) mb.box(x, 0, 95.6, x + 3, 0.5, 96.4, hex("#7d7b76"), 12); for (let x = -130; x < -26; x += 9) { mb.cylY(x, 72, 0, 0.9, 0.12, 8, hex("#3a3c40"), 19); w.light([x, 0.95, 72], [1, 0.85, 0.6], 12, 0); }
+  { const P = (i        )     => { const a = i / 28 * Math.PI * 2; const k = 1 + 0.08 * Math.sin(a * 3) + 0.05 * Math.cos(a * 5); return [-78 + Math.cos(a) * 19 * k, 0.04, 97 + Math.sin(a) * 13 * k]; }; for (let i = 0; i < 28; i++) { mb.tri([-78, 0.04, 97], P(i + 1), P(i), [1, 1, 1], 6); const p = P(i), q = P(i + 1); mb.tube([p[0], 0.12, p[2]], [q[0], 0.12, q[2]], 0.3, 5, hex("#8d8b86"), 12); } }
+  const rr2 = rnd(99); for (let i = 0; i < 60; i++) { const a = rr2() * 6.283, r = 6 + rr2() * 6; const x = -78 + Math.cos(a) * r, z = 95 + Math.sin(a) * r * 0.8; const s = 1.2 + rr2() * 2.2; mb.withT(mC(mT(x, s * 0.3, z), mRY(rr2() * 3), mRX(rr2() * 0.6)), () => mb.cb(0, 0, 0, s * 1.3, s, s, hex("#2b2826"), 12)); }
+  for (let i = 0; i < 40; i++) { const x = -78 + (rr2() - 0.5) * 9, z = 95 + (rr2() - 0.5) * 7; const s = 1.5 + rr2() * 2; mb.withT(mC(mT(x, 1.2 + rr2() * 2.2, z), mRY(rr2() * 3), mRZ(rr2())), () => mb.cb(0, 0, 0, s, s * 0.8, s, hex("#332f2c"), 12)); }
+  mb.withT(mC(mT(-78, 8.2, 95), mRX(-Math.PI / 2)), () => { const pr             = []; /*egg*/ for (let i = 0; i <= 18; i++) { const a = Math.PI * i / 18; const zz = -Math.cos(a) * 3.9; const rr = Math.sin(a) * 3.05 * (1 - 0.13 * (zz / 3.9)); pr.push([zz, rr]); } mb.lathe(pr, 36, () => hex("#dfe3e8"), 19, 0, 1); });
+  { const fp       = []; for (let i = 0; i <= 6; i++) { const t = i / 6; fp.push([-78 + 0.4 + t * 3.6, 11.7 + Math.sin(t * 2.4) * 1.6 + t * 0.6, 95 - 0.3 * t]); } for (let i = 0; i < 6; i++) { const wa = 0.55 * (1 - i / 6) + 0.06, wb = 0.55 * (1 - (i + 1) / 6) + 0.06; mb.quad([fp[i][0], fp[i][1], fp[i][2] - wa], [fp[i + 1][0], fp[i + 1][1], fp[i + 1][2] - wb], [fp[i + 1][0], fp[i + 1][1], fp[i + 1][2] + wb], [fp[i][0], fp[i][1], fp[i][2] + wa], hex("#e8ebee"), 19); } w.light([-78, 1.5, 88], [1, 0.95, 0.85], 40, 0); w.light([-70, 1.5, 100], [1, 0.95, 0.85], 40, 0); }
+  for (let i = 0; i < 18; i++) { const x = -128 + rr2() * 100, z = 66 + rr2() * 60; if (Math.abs(x + 77) < 45 && z > 70 && z < 122) continue; mb.withT(mC(mT(x, 0.4, z), mRY(rr2() * 3)), () => mb.cb(0, 0, 0, 1.6, 1.1, 1.3, hex("#3a3633"), 12)); }
+  // ---------- control tower ----------
+  { const tx = 330, tz = -10; mb.box(tx - 18, 0, tz - 12, tx + 18, 9, tz + 12, hex("#e9e9e6"), 1); for (let i = 0; i < 8; i++) mb.box(tx - 17 + i * 4.4, 3, tz + 12.01, tx - 14.5 + i * 4.4, 7, tz + 12.05, hex("#20303a"), 1);
+    mb.tube([tx, 9, tz], [tx, 40, tz], 3.4, 16, hex("#efefec"), 1); mb.box(tx - 0.6, 10, tz + 3.3, tx + 0.6, 38, tz + 3.55, hex("#28323b"), 1);
+    
+    mb.withT(mC(mT(tx, 40, tz), mRX(-Math.PI / 2)), () => { mb.lathe([[0, 0], [0, 5.5]], 8, () => hex("#dcdcd8"), 1); mb.lathe([[0, 5.5], [1.2, 6.3], [1.25, 6.3]], 8, () => hex("#dcdcd8"), 1); mb.lathe([[1.2, 6.3], [5.2, 7.2]], 8, () => hex("#1c2b36"), 7 + IN); mb.lathe([[5.2, 7.2], [5.9, 7.0], [6.0, 0]], 8, () => hex("#e6e6e2"), 1); });
+    mb.tube([tx, 46, tz], [tx, 54, tz], 0.12, 6, hex("#ddd"), 19); mb.tube([tx + 2, 46, tz], [tx + 2, 51, tz], 0.08, 6, hex("#ddd"), 19); w.light([tx, 54.2, tz], [1, 0.1, 0.05], 60, 4); w.light([tx + 4, 46.3, tz + 4], [1, 0.1, 0.05], 30, 1);
+    w.light([tx, 44, tz], [0.4, 0.7, 1], 50, 0); }
+  // hangars / service buildings
+  const hang = (x        , z        , wdt        , dep        , h        , col    , roof    ) => { mb.box(x - wdt / 2, 0, z - dep / 2, x + wdt / 2, h, z + dep / 2, col, 1); mb.box(x - wdt / 2 - 0.5, h, z - dep / 2 - 0.5, x + wdt / 2 + 0.5, h + 0.8, z + dep / 2 + 0.5, roof, 16); };
+  hang(480, -150, 80, 60, 22, hex("#e8e6e0"), hex("#8a8c8f")); hang(560, -160, 60, 50, 18, hex("#d9d7d0"), hex("#9e2a2b")); hang(-380, -150, 70, 50, 16, hex("#e8e6e0"), hex("#6f7174"));
+  hang(1250, 500, 90, 70, 26, hex("#f0efe9"), hex("#6f7174")); hang(1380, 620, 60, 40, 14, hex("#d8cfc0"), hex("#9e2a2b")); hang(1150, 700, 40, 30, 12, hex("#e8e6e0"), hex("#9e2a2b"));
+  // ---------- towns: Reykjanesbær & Ásbrú ----------
+  const houseCols = ["#c8102e", "#f2f2f2", "#f5c518", "#2b6cb0", "#3e8e5e", "#e07a1f", "#a3c4dc", "#7a2f6f", "#efe6d2"]; const roofCols = ["#9e2a2b", "#2a3a4a", "#3a3a3a", "#1f4f2f", "#5a3a2a"];
+  const town = (cx        , cz        , rx        , rz        , n        , seed        , big         ) => { const r = rnd(seed); for (let i = 0; i < n; i++) { const x = cx + (r() - 0.5) * rx, z = cz + (r() - 0.5) * rz; if (terrainH(x, z) < 0.2 && !big) continue; const w0 = big ? 14 + r() * 30 : 7 + r() * 5, d0 = big ? 10 + r() * 12 : 6 + r() * 4, h0 = big ? 6 + r() * 6 : 4 + r() * 3; const y = Math.max(0, terrainH(x, z)); const col = hex(houseCols[Math.floor(r() * houseCols.length)]); const rc = hex(roofCols[Math.floor(r() * roofCols.length)]); const rot = Math.floor(r() * 2) * Math.PI / 2 + (r() - 0.5) * 0.2; mb.withT(mC(mT(x, y, z), mRY(rot)), () => { mb.box(-w0 / 2, -0.5, -d0 / 2, w0 / 2, h0, d0 / 2, col, 1); mb.quad([-w0 / 2 - 0.3, h0, -d0 / 2 - 0.3], [w0 / 2 + 0.3, h0, -d0 / 2 - 0.3], [w0 / 2 + 0.3, h0 + d0 * 0.3, 0], [-w0 / 2 - 0.3, h0 + d0 * 0.3, 0], rc, 16); mb.quad([w0 / 2 + 0.3, h0, d0 / 2 + 0.3], [-w0 / 2 - 0.3, h0, d0 / 2 + 0.3], [-w0 / 2 - 0.3, h0 + d0 * 0.3, 0], [w0 / 2 + 0.3, h0 + d0 * 0.3, 0], rc, 16); }); if (r() < 0.35) w.light([x, y + 3, z], [1, 0.8, 0.55], 40, 0); } };
+  town(2450, 300, 900, 1900, 520, 11, false); town(1700, 2050, 900, 800, 160, 12, true); town(2800, -700, 500, 500, 120, 13, false); town(-2300, -1900, 500, 400, 60, 14, false);
+  // roads to town
+  w.flat(190, 52, 2400, 58, 0.02, C.asph, 4, "-");
+}
+
+
+const LVS = [
+  "attribute vec3 aP; attribute vec4 aC; attribute float aS; attribute float aPh; uniform mat4 uVP; uniform vec3 uCam; uniform float uScale; uniform float uTime; uniform float uNight; uniform float uAlarm; uniform float uFogD; varying vec4 vC;",
+  "void main(){ float k=aC.a; float I=1.0;",
+  " if(k<0.5) I=0.22+0.9*uNight; else if(k<1.5) I=0.55+0.6*uNight; else if(k<2.5) I=0.7+0.5*uNight;",
+  " else if(k<3.5) I=step(fract(uTime*0.9+aPh),0.06)*1.6; else if(k<4.5) I=pow(0.5+0.5*sin(uTime*3.0+aPh*6.0),4.0)*(0.7+0.6*uNight);",
+  " else if(k<5.5){ float f=fract(uTime*0.5); I=(0.3+0.8*uNight)*(0.25+1.6*step(aPh-0.04,f)*step(f,aPh)); } else if(k<6.5) I=uAlarm*step(fract(uTime*1.3+aPh),0.14)*2.5; else I=0.9;",
+  " float d=length(uCam-aP); I*=exp(-uFogD*d*0.6); vC=vec4(aC.rgb,I); gl_Position=uVP*vec4(aP,1.0); gl_PointSize=clamp(aS*uScale/max(d,0.5),1.2,48.0); }"
+].join("\n");
+const LFS = ["precision mediump float; varying vec4 vC;", "void main(){ vec2 q=gl_PointCoord-0.5; float r=length(q)*2.0; float a=exp(-r*r*5.0)+0.5*smoothstep(0.3,0.0,r); if(r>1.0) discard; gl_FragColor=vec4(vC.rgb*a*vC.a,1.0); }"].join("\n");
+
+                                                                                                                                                                       
+const PRESETS           = [
+  { name: "Overcast day", icon: "☁️", sun: [0.35, 0.55, -0.4], sunCol: [0.62, 0.62, 0.64], sky: [0.66, 0.70, 0.75], skyTop: [0.45, 0.51, 0.6], ground: [0.27, 0.27, 0.27], fog: [0.66, 0.70, 0.75], fogD: 0.00022, night: 0, snow: 0, wet: 0.75 },
+  { name: "Low subarctic sun", icon: "🌅", sun: [-0.75, 0.13, 0.4], sunCol: [1.35, 0.92, 0.6], sky: [0.86, 0.72, 0.6], skyTop: [0.35, 0.47, 0.68], ground: [0.26, 0.23, 0.22], fog: [0.84, 0.72, 0.62], fogD: 0.00016, night: 0, snow: 0, wet: 0.45 },
+  { name: "Twilight + aurora", icon: "🌌", sun: [0.4, -0.08, -0.6], sunCol: [0.06, 0.08, 0.14], sky: [0.08, 0.11, 0.2], skyTop: [0.02, 0.03, 0.08], ground: [0.04, 0.045, 0.06], fog: [0.07, 0.1, 0.17], fogD: 0.00018, night: 1, snow: 0, wet: 0.6 },
+  { name: "Snow storm", icon: "❄️", sun: [0.3, 0.6, -0.3], sunCol: [0.45, 0.47, 0.5], sky: [0.78, 0.8, 0.84], skyTop: [0.62, 0.66, 0.72], ground: [0.45, 0.46, 0.48], fog: [0.8, 0.82, 0.86], fogD: 0.0016, night: 0, snow: 1, wet: 0.3 },
+];
+
+                                                                                                                                                                                                                                                                                                                                                                     
+                                                                                                   
+
+function personParts()                     {
+  const P                     = {}; const W     = [1, 1, 1]; const shoe     = [0.1, 0.1, 0.11];
+  const vl = (mb    , pr            , col    , mat        , t0 = 0, t1 = Math.PI * 2, seg = 16) => { for (let i = 0; i < pr.length - 1; i++) { const [r0, y0] = pr[i], [r1, y1] = pr[i + 1]; if (r0 < 1e-4 && r1 < 1e-4) continue; for (let j = 0; j < seg; j++) { const a = t0 + (t1 - t0) * j / seg, b = t0 + (t1 - t0) * (j + 1) / seg; mb.quad([Math.cos(a) * r0, y0, Math.sin(a) * r0], [Math.cos(b) * r0, y0, Math.sin(b) * r0], [Math.cos(b) * r1, y1, Math.sin(b) * r1], [Math.cos(a) * r1, y1, Math.sin(a) * r1], col, mat); } } };
+  const ell = (mb    , cx        , cy        , cz        , r        , sx        , sy        , sz        , col    , mat        , a0 = 0, a1 = Math.PI) => { const pr             = []; for (let i = 0; i <= 10; i++) { const a = a0 + (a1 - a0) * i / 10; pr.push([Math.sin(a) * r, -Math.cos(a) * r]); } mb.withT(mC(mT(cx, cy, cz), mS(sx, sy, sz)), () => vl(mb, pr, col, mat)); };
+  const lat = (mb    , pr            , col    , mat        , sz = 1, x = 0, z = 0) => mb.withT(mC(mT(x, 0, z), mS(1, 1, sz)), () => vl(mb, pr, col, mat));
+  P.torso = new MB(); lat(P.torso, [[0, 0.86], [0.165, 0.87], [0.175, 0.98], [0.17, 1.12], [0.195, 1.3], [0.2, 1.38], [0.16, 1.45], [0.07, 1.49], [0, 1.49]], W, 1, 0.62);
+  P.torso.box(-0.012, 0.9, -0.118, 0.012, 1.44, -0.105, [0.75, 0.75, 0.75], 1);
+  P.hips = new MB(); lat(P.hips, [[0, 0.76], [0.15, 0.77], [0.172, 0.84], [0.168, 0.92], [0, 0.93]], W, 0, 0.66);
+  P.leg = new MB(); lat(P.leg, [[0, 0.02], [0.078, 0], [0.072, -0.2], [0.06, -0.42], [0.052, -0.6], [0.046, -0.78], [0, -0.8]], W, 0);
+  ell(P.leg, 0, -0.8, -0.035, 0.06, 1.0, 0.7, 1.9, shoe, 1, 0, Math.PI);
+  P.thigh = new MB(); lat(P.thigh, [[0, 0.02], [0.078, 0], [0.072, -0.2], [0.062, -0.44], [0, -0.45]], W, 0);
+  P.shin = new MB(); lat(P.shin, [[0, 0.02], [0.062, 0.01], [0.052, -0.16], [0.046, -0.36], [0, -0.38]], W, 0); ell(P.shin, 0, -0.38, -0.035, 0.06, 1.0, 0.7, 1.9, shoe, 1, 0, Math.PI);
+  P.arm = new MB(); lat(P.arm, [[0, 0.03], [0.05, 0.02], [0.054, -0.06], [0.046, -0.28], [0.04, -0.5], [0.036, -0.56], [0, -0.57]], W, 0);
+  P.hand = new MB(); ell(P.hand, 0, -0.6, 0, 0.045, 0.8, 1.2, 0.9, W, 0);
+  P.head = new MB(); ell(P.head, 0, 1.61, 0, 0.105, 0.92, 1.12, 1.0, W, 0); lat(P.head, [[0, 1.46], [0.045, 1.46], [0.045, 1.53], [0, 1.53]], W, 0);
+  ell(P.head, 0, 1.6, -0.098, 0.018, 0.9, 1.3, 1.1, W, 0);
+  for (const s of [-1, 1]) { ell(P.head, s * 0.038, 1.63, -0.088, 0.012, 1, 1, 0.5, [0.08, 0.07, 0.07], 0); ell(P.head, s * 0.098, 1.61, 0, 0.022, 0.5, 1.1, 0.9, W, 0); }
+  P.hair = new MB(); ell(P.hair, 0, 1.63, 0.006, 0.114, 0.95, 1.08, 1.04, W, 0, Math.PI * 0.42, Math.PI);
+  P.hairL = new MB(); ell(P.hairL, 0, 1.63, 0.006, 0.116, 0.97, 1.08, 1.06, W, 0, Math.PI * 0.42, Math.PI); P.hairL.withT(mC(mT(0, 0, 0.02), mS(1, 1, 0.8)), () => vl(P.hairL, [[0.118, 1.64], [0.112, 1.5], [0.1, 1.38], [0.0, 1.36]], W, 0, 0, Math.PI));
+  P.beanie = new MB(); ell(P.beanie, 0, 1.64, 0.004, 0.12, 0.96, 1.05, 1.04, W, 0, Math.PI * 0.5, Math.PI); ell(P.beanie, 0, 1.77, 0.01, 0.03, 1, 1, 1, W, 0);
+  P.cap = new MB(); ell(P.cap, 0, 1.65, 0.004, 0.118, 0.96, 0.9, 1.04, W, 1, Math.PI * 0.55, Math.PI); P.cap.box(-0.1, 1.675, -0.21, 0.1, 1.69, -0.08, W, 1); P.cap.box(-0.035, 1.7, -0.118, 0.035, 1.74, -0.11, [2.2, 2.0, 1.2], 19);
+  P.coat = new MB(); lat(P.coat, [[0.19, 1.2], [0.2, 0.95], [0.215, 0.7], [0.23, 0.42], [0.0, 0.42]], W, 0, 0.7); lat(P.coat, [[0.2, 1.2], [0.0, 1.21]], W, 0, 0.7);
+  P.pack = new MB(); P.pack.box(-0.15, 0.95, 0.1, 0.15, 1.38, 0.27, W, 1); P.pack.box(-0.12, 0.98, 0.27, 0.12, 1.18, 0.31, W, 1); P.pack.box(-0.14, 1.3, -0.11, -0.1, 1.44, 0.12, [0.25, 0.25, 0.25], 0); P.pack.box(0.1, 1.3, -0.11, 0.14, 1.44, 0.12, [0.25, 0.25, 0.25], 0);
+  P.bag = new MB(); P.bag.box(-0.16, 0.08, -0.11, 0.16, 0.66, 0.11, W, 1); P.bag.box(-0.165, 0.2, -0.115, 0.165, 0.22, 0.115, [0.7, 0.7, 0.7], 1); P.bag.box(-0.165, 0.5, -0.115, 0.165, 0.52, 0.115, [0.7, 0.7, 0.7], 1); P.bag.box(-0.1, 0.66, -0.01, -0.08, 0.98, 0.01, [0.3, 0.3, 0.3], 19); P.bag.box(0.08, 0.66, -0.01, 0.1, 0.98, 0.01, [0.3, 0.3, 0.3], 19); P.bag.box(-0.1, 0.96, -0.015, 0.1, 0.99, 0.015, [0.3, 0.3, 0.3], 19);
+  for (const x of [-0.11, 0.11]) P.bag.withT(mC(mT(x, 0.04, 0.07), mRZ(Math.PI / 2)), () => P.bag.lathe([[0.04, -0.015], [0.04, 0.015]], 8, () => [0.08, 0.08, 0.08], 0));
+  P.vest = new MB(); lat(P.vest, [[0.0, 0.94], [0.185, 0.95], [0.18, 1.12], [0.205, 1.3], [0.21, 1.38], [0.15, 1.43], [0.0, 1.43]], W, 1, 0.66);
+  P.vest.withT(mS(1, 1, 0.66), () => { P.vest.lathe([[0.19, 1.07], [0.192, 1.11]], 12, () => [1.7, 1.7, 1.7], 8); P.vest.lathe([[0.205, 1.27], [0.208, 1.31]], 12, () => [1.7, 1.7, 1.7], 8); });
+  P.lod = new MB(); lat(P.lod, [[0, 0], [0.12, 0.02], [0.15, 0.5], [0.17, 0.86], [0.2, 1.3], [0.16, 1.45], [0.05, 1.48], [0, 1.48]], W, 1, 0.65); ell(P.lod, 0, 1.6, 0, 0.11, 1, 1.1, 1, [0.95, 0.8, 0.68], 0);
+  return P;
+}
+
+// Tiny DOM builder: creates real elements and sets properties directly (no markup strings).
+                                                                     
+                                                                                                                                                               
+function h(tag        , p     = {}, ...kids       )              {
+  const e = document.createElement(tag);
+  if (p.cls) e.className = p.cls; if (p.id) e.id = p.id; if (p.css) e.style.cssText = p.css;
+  if (p.data) for (const k of Object.keys(p.data)) e.dataset[k] = p.data[k];
+  if (e instanceof HTMLInputElement) { if (p.value !== undefined) e.value = p.value; if (p.ph) e.placeholder = p.ph; if (p.max) e.maxLength = p.max; if (p.im) e.inputMode = p.im; }
+  if (e instanceof HTMLOptionElement && p.sel) { e.selected = true; e.defaultSelected = true; }
+  const add = (k     ) => { if (k === null || k === undefined || k === false) return; if (Array.isArray(k)) { for (const c of k) add(c); return; } e.appendChild(typeof k === "string" || typeof k === "number" ? document.createTextNode(String(k)) : k); };
+  for (const k of kids) add(k);
+  return e;
+}
+const opts = (items          , cur        )                => items.map(k => h("option", { sel: k === cur, value: k }, k));
+function startGame(host                )             {
+  let alive = true;
+  host.replaceChildren();
+  const css = document.createElement("style");
+  css.textContent = [
+    ".kef{position:absolute;inset:0;overflow:hidden;background:#0b1530;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}",
+    ".kef canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}",
+    ".kef .vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,0.35) 100%)}",
+    ".kef .glass{background:rgba(12,20,44,0.58);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);border:1px solid rgba(255,255,255,0.16);box-shadow:0 8px 30px rgba(0,0,0,0.35);border-radius:16px}",
+    ".kef .top{position:absolute;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start;pointer-events:none}",
+    ".kef .loc{padding:7px 12px;font-size:13px;font-weight:650;max-width:60vw;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".kef .loc small{display:block;opacity:.7;font-weight:500;font-size:11px;letter-spacing:.04em;text-transform:uppercase}",
+    ".kef .clock{margin-left:auto;padding:6px 12px;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em}",
+    ".kef .clock small{display:block;font-size:10px;font-weight:600;opacity:.7;text-align:center;letter-spacing:.08em}",
+    ".kef .mm{position:absolute;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:86px;height:86px;border-radius:50%;overflow:hidden;pointer-events:auto;border:2px solid rgba(255,255,255,0.35);box-shadow:0 6px 20px rgba(0,0,0,.4)}",
+    ".kef .mission{position:absolute;left:10px;top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:min(60vw,270px);padding:8px 11px;pointer-events:auto;cursor:pointer}",".kef .mission:not(.open) .steps li:not(.cur),.kef .mission:not(.open) .score,.kef .mission:not(.open) .xp{display:none}",".kef .mission:not(.open) .bp{border-bottom:none;margin-bottom:2px;padding-bottom:2px}",".kef .mission .more{font-size:10px;opacity:.55;margin-top:2px}",
+    ".kef .bp{display:flex;align-items:center;gap:10px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px dashed rgba(255,255,255,.25)}",
+    ".kef .bp .code{font-weight:800;font-size:17px}.kef .bp .dest{font-size:12px;opacity:.85}",
+    ".kef .gatepill{margin-left:auto;padding:4px 10px;border-radius:999px;font-weight:800;font-size:15px;background:#1f3fb0}",
+    ".kef .steps{list-style:none;margin:0;padding:0;font-size:12.5px;line-height:1.55}",
+    ".kef .steps li{opacity:.55}.kef .steps li.done{opacity:.6;text-decoration:line-through}.kef .steps li.cur{opacity:1;font-weight:700;color:#ffe27a}",
+    ".kef .score{font-size:12px;opacity:.85;margin-top:6px;display:flex;justify-content:space-between}",
+    ".kef .compass{position:absolute;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 116px);transform:translateX(-50%);padding:5px 12px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;pointer-events:none}",
+    ".kef .compass .ar{display:inline-block;width:22px;height:22px;transition:transform .1s linear}",
+    ".kef .side{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 2px);display:flex;flex-direction:row;gap:6px}",
+    ".kef button{font-family:inherit;color:#fff;cursor:pointer}",
+    ".kef .ib{width:40px;height:40px;font-size:18px;opacity:.92;display:flex;align-items:center;justify-content:center;padding:0;border-radius:14px}",
+    ".kef .ib.on{background:linear-gradient(135deg,#1b3f94,#e0218a)}",
+    ".kef .act{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 52px);padding:14px 22px;font-size:16px;font-weight:800;border-radius:999px;border:none;background:linear-gradient(135deg,#2453d6,#e0218a);box-shadow:0 10px 30px rgba(224,33,138,.45),0 0 0 3px rgba(255,255,255,.18) inset;max-width:78vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none;animation:kpulse 1.6s ease-in-out infinite}",
+    "@keyframes kpulse{0%,100%{box-shadow:0 10px 30px rgba(224,33,138,.45),0 0 0 3px rgba(255,255,255,.18) inset}50%{box-shadow:0 10px 40px rgba(36,83,214,.7),0 0 0 3px rgba(255,255,255,.35) inset}}",
+    ".kef .joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);display:none;pointer-events:none}",
+    ".kef .joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 4px 14px rgba(0,0,0,.35)}",
+    ".kef .hint{transition:opacity 1s;position:absolute;left:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 54px);font-size:11px;opacity:.75;pointer-events:none;max-width:40vw}",
+    ".kef .fly{position:absolute;right:12px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 130px);display:none;flex-direction:column;gap:8px}",
+    ".kef .toast{position:absolute;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 164px);transform:translate(-50%,0);padding:10px 16px;font-size:14px;font-weight:700;text-align:center;max-width:80vw;opacity:0;transition:opacity .3s, transform .3s;pointer-events:none}",
+    ".kef .toast.show{opacity:1;transform:translate(-50%,-8px)}",
+    ".kef .ovl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(180deg,rgba(6,12,32,.15),rgba(6,12,32,.85));pointer-events:auto}",
+    ".kef .card{width:min(92vw,440px);max-height:86vh;overflow:auto;padding:20px}",
+    ".kef .logo{font-size:64px;font-weight:900;letter-spacing:-.02em;line-height:.9;background:linear-gradient(100deg,#7dffb3,#46c6ff 40%,#b388ff 70%,#ff6ec7);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 18px rgba(70,198,255,.35))}",
+    ".kef h1{margin:6px 0 2px;font-size:24px}.kef h2{margin:0 0 10px;font-size:19px}.kef p{margin:6px 0;font-size:14px;line-height:1.45;opacity:.9}",
+    ".kef .bt{display:block;width:100%;margin-top:10px;padding:14px;font-size:16px;font-weight:800;border-radius:14px;border:none;background:linear-gradient(135deg,#2453d6,#e0218a)}",
+    ".kef .bt.sec{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}",
+    ".kef .chips{display:flex;gap:6px;margin-top:10px}.kef .chip{flex:1;padding:9px 4px;border-radius:12px;font-size:13px;font-weight:700;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}.kef .chip.on{background:#fff;color:#0b1530}",
+    ".kef .row{display:flex;align-items:center;gap:8px;padding:9px 8px;border-radius:12px;background:rgba(255,255,255,.06);margin-bottom:6px;font-size:13px}",
+    ".kef .row b{min-width:62px}.kef .row .st{margin-left:auto;font-size:11px;opacity:.8;text-align:right}",
+    ".kef label{display:block;font-size:11px;font-weight:700;opacity:.75;margin:10px 0 4px;text-transform:uppercase;letter-spacing:.05em}",
+    ".kef input,.kef select{width:100%;box-sizing:border-box;padding:10px 12px;font-size:16px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-family:inherit}",
+    ".kef select option{color:#000}",
+    ".kef .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}",
+    ".kef .alarmbar{position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(90deg,#ff2a2a 0 30px,#fff 30px 60px);display:none;animation:kal .5s linear infinite}",
+    "@keyframes kal{to{background-position:60px 0}}",
+    ".kef .bigmap{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,10,25,.8);pointer-events:auto}",
+    ".kef .bigmap canvas{width:min(94vw,94vh);height:min(94vw,94vh);border-radius:20px}",
+    ".kef .tag{display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.14);font-size:11px;font-weight:700;margin-right:4px}",
+  ].join("\n");
+  const root = document.createElement("div"); root.className = "kef"; host.appendChild(root); root.appendChild(css);
+  const cv = document.createElement("canvas"); cv.className = "gl"; root.appendChild(cv);
+  const vig = document.createElement("div"); vig.className = "vig"; root.appendChild(vig);
+  const glc = cv.getContext("webgl", { antialias: true, alpha: false, preserveDrawingBuffer: false, powerPreference: "high-performance" })                                ;
+  if (!glc) { root.appendChild(h("div", { cls: "ovl" }, h("div", { cls: "card glass" }, h("h2", {}, "3D isn't available"), h("p", {}, "This device or browser has WebGL turned off, so the 3D airport can't start.")))); return () => { alive = false; }; }
+  const gl                        = glc;
+  const prog = mkProg(gl, VS, FS, ["uVP", "uModel", "uTex", "uSun", "uSunCol", "uSky", "uSkyTop", "uGround", "uFog", "uCam", "uFogD", "uTime", "uNight", "uSnow", "uAlarm", "uWet", "uTint", "uAlpha"], ["aP", "aN", "aC", "aU", "aM"]);
+  const lprog = mkProg(gl, LVS, LFS, ["uVP", "uCam", "uScale", "uTime", "uNight", "uAlarm", "uFogD"], ["aP", "aC", "aS", "aPh"]);
+
+  // ---------- build world ----------
+  const rng = rnd(1234);
+  const w = new World(); buildWorld(w, rng); buildOutside(w, rng);
+  const worldMesh = mkMesh(gl, w.mb); const glassMesh = mkMesh(gl, w.glass); w.mb.d = []; w.glass.d = [];
+  const texs             = []; w.tex.forEach(e => { e.mesh = mkMesh(gl, e.mb, mkTex(gl, e.cv)); e.mb.d = []; texs.push(e); });
+  for (const s of w.shops) { s.mesh = mkMesh(gl, s.mb); }
+  const sky = new MB(); sky.box(-1, -1, -1, 1, 1, 1, [1, 1, 1], 17); const skyMesh = mkMesh(gl, sky);
+  const PP = personParts(); const PM                       = {}; for (const k in PP) PM[k] = mkMesh(gl, PP[k]);
+  // dynamic planes
+  const dynW = new World(); const dynPlanes                                                                = [];
+  for (const al of ["Icelandair", "Icelandair", "PLAY", "easyJet"]) { const dw = new World(); buildPlane(dw.mb, dw, al, m4()); const decals                                      = []; dw.tex.forEach((e, k) => { const src = w.tex.get(k); const t = src && src.mesh && src.mesh.tex ? src.mesh.tex : mkTex(gl, e.cv); decals.push({ mesh: mkMesh(gl, e.mb), tex: t }); }); dynPlanes.push({ mesh: mkMesh(gl, dw.mb), decals }); }
+  void dynW;
+  const ships         = [];
+  const shipDefs                                             = [["cargo", -1500, -3300, 1, 7], ["trawler", 900, -2850, -1, 5], ["coast", -3500, -900, 1, 6], ["whale", 3300, -1100, -1, 4], ["cargo", 2500, -4200, -1, 6], ["trawler", -2600, -2700, 1, 4]];
+  for (const [k, x, z, d, v] of shipDefs) { const m = new MB(); buildShip(m, k); ships.push({ mesh: mkMesh(gl, m), x, z, dir: d, v, ph: Math.random() * 6, L: k === "cargo" ? 140 : k === "coast" ? 90 : k === "trawler" ? 60 : 30 }); }
+  const wakeMB = new MB(); wakeMB.quad([-6, 0, -10], [6, 0, -10], [14, 0, -180], [-14, 0, -180], [1, 1, 1], 14, [0.2, 0.5, 0.8, 0.5]); const wakeMesh = mkMesh(gl, wakeMB, mkTex(gl, (() => { const [c, x] = cnv(64, 64); const g = x.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,0.55)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c; })()));
+  // lights buffer
+  const lightData           = []; for (const L of w.lights) lightData.push(L.p[0], L.p[1], L.p[2], L.c[0], L.c[1], L.c[2], L.kind, L.s, L.ph);
+  for (const s of w.strobes) lightData.push(s[0], s[1] + 0.12, s[2], 1, 0.15, 0.1, 6, 30, Math.random());
+  const lightBuf = gl.createBuffer()               ; gl.bindBuffer(gl.ARRAY_BUFFER, lightBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lightData), gl.STATIC_DRAW); const lightCount = lightData.length / 9;
+  const SNOW = 1600; const snowArr = new Float32Array(SNOW * 9); const snowP           = []; for (let i = 0; i < SNOW; i++) snowP.push((Math.random() - 0.5) * 60, Math.random() * 30, (Math.random() - 0.5) * 60);
+  const snowBuf = gl.createBuffer()               ;
+
+
+  // ---------- state ----------
+  const S = {
+    phase: "title", mode: "mission", diff: 1, clock: 340, secPerMin: 6, preset: 0, fly: false, run: false, alarm: false, alarmT: 0,
+    x: -55, y: 0, z: 34, vy: 0, yaw: 0, pitch: 0, step: 0, checkedIn: false, secDone: false, gateFound: false, passDone: false, scanned: false, boarded: false,
+    score: 0, bought: []            , myCode: "FI450", boardMsg: "", t: 0, page: 0, lastHint: -99, missed: 0, startClock: 340,
+  };
+  let flights           = mkFlights();
+  try { const raw = window.localStorage.getItem("kefgame_v1"); if (raw) { const o = JSON.parse(raw)                                                         ; if (o.flights && o.flights.length) flights = o.flights; if (o.msg) S.boardMsg = o.msg; if (typeof o.preset === "number") S.preset = o.preset; } } catch (e) { /* storage not available */ }
+  const save = () => { try { window.localStorage.setItem("kefgame_v1", JSON.stringify({ flights, msg: S.boardMsg, preset: S.preset })); } catch (e) { /* ignore */ } };
+  const gateIds = w.gates.map(g => g.id).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a.charAt(0) === b.charAt(0) ? (parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10)) : a < b ? -1 : 1);
+  const myFlight = ()         => flights.find(f => f.code === S.myCode) || flights[0];
+  const sorted = () => flights.slice().sort((a, b) => a.time - b.time);
+  // ---------- dynamic textures ----------
+  const texE = (k        ) => w.tex.get(k);
+  const bW = texE("boardW"), bT = texE("boardT");
+  const boardOpts = ()            => ({ now: S.clock, page: S.page, msg: S.alarm ? "FIRE ALARM · Please follow staff instructions" : S.boardMsg, mine: S.phase === "play" && S.mode === "mission" ? S.myCode : "" });
+  if (bW) bW.dyn = (c                          ) => { drawBoardWide(c, sorted(), boardOpts()); };
+  if (bT) bT.dyn = (c                          ) => { drawBoardTall(c, sorted(), boardOpts()); };
+  for (const id of gateIds) { const e = texE("gate_" + id); if (e) e.dyn = (c                          ) => { const now = S.clock; const f = sorted().find(fl => fl.gate === id && fTime(fl) - now > -10 && fStatus(fl, now).gateShown) || r8Synth(id, now); drawGateR8(c, id, f, now); }; }
+  const refresh = (all         ) => { for (const e of texs) { if (!e.dyn || !e.mesh || !e.mesh.tex) continue; if (!all && e.key.indexOf("ci_") === 0) continue; const c = e.cv.getContext("2d")                            ; c.clearRect(0, 0, e.cv.width, e.cv.height); e.dyn(c); updTex(gl, e.mesh.tex, e.cv); } };
+  refresh(true);
+  // ---------- navigation graph & people ----------
+  const NODES       = [
+    [-55, 0, 30], [-55, 0, 5], [-40, 0, -10], [-30, 0, -12], [-30, 0, -30], [-42, 0, -29], [-10, 0, -5], [8, 0, 12], [32, 0, 2], [60, 0, 22], [48, 0, -6], [48, 0, -28], [-72, 0, 0], [49, 0, 34],
+    [-56, L2, 4], [-50, L2, -12], [-38, L2, -14], [-12, L2, -32], [10, L2, -31], [30, L2, -22], [12, L2, 0], [-6, L2, 20], [26, L2, 20], [52, L2, 0], [76, L2, -38], [120, L2, -38], [165, L2, -38], [205, L2, -38], [238, L2, -38],
+    [-40, L2, -42], [-40, L2, -80], [-40, L2, -120], [-40, L2, -160], [-40, L2, -175], [-80, L2, -191], [-130, L2, -191], [-190, L2, -191], [0, L2, -191], [50, L2, -191], [95, L2, -191],
+    [-60, 0, -190], [-120, 0, -190], [-190, 0, -190], [10, 0, -190], [80, 0, -190], [-40, 0, -176],
+  ];
+  const EDGES             = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [1, 12], [2, 6], [6, 7], [7, 8], [8, 9], [8, 10], [10, 11], [9, 13], [6, 3], [12, 2], [7, 13],
+    [14, 15], [15, 16], [16, 17], [17, 18], [18, 19], [19, 20], [20, 17], [20, 21], [21, 22], [22, 23], [20, 22], [23, 19], [19, 24], [24, 25], [25, 26], [26, 27], [27, 28], [16, 29], [17, 29], [29, 30], [30, 31], [31, 32], [32, 33], [33, 34], [34, 35], [35, 36], [33, 37], [37, 38], [38, 39],
+    [40, 41], [41, 42], [40, 43], [43, 44], [40, 45], [45, 43]];
+  const ADJ             = NODES.map(() => []); for (const [a, b] of EDGES) { ADJ[a].push(b); ADJ[b].push(a); }
+  const people           = []; const pr = rnd(77); (window       ).__P = people;
+  const pick =     (a     )    => a[Math.floor(pr() * a.length)];
+  const jackets = ["#1d2a44", "#2b2b2b", "#7a1f2b", "#3e6b4a", "#c9a227", "#5a6f8a", "#e8e2d4", "#2f5fb3", "#8a5a3a", "#d0d4da", "#e0218a", "#ff7a1a"].map(hex);
+  const pants = ["#1c1f26", "#2c3e66", "#3a3a3a", "#5a4a3a", "#141414", "#6d7278"].map(hex); const skins = ["#f1c9a5", "#e0ac83", "#c68a62", "#8d5a3b", "#f6d7bf", "#5c3a24"].map(hex); const hairs = ["#2a1c12", "#6b4a2a", "#d9b56a", "#111111", "#a0522d", "#c9c9c9"].map(hex); const bags = ["#1b1b1b", "#c8102e", "#1f4f9a", "#d8c27a", "#e0218a", "#4a4a4a", "#7fb2d6"].map(hex);
+  const mkP = (x        , y        , z        , mode        , node = -1)         => { const p         = { x, y, z, ry: pr() * 6.28, mode, node, next: -1, speed: 1.1 + pr() * 0.5, ph: pr() * 6.28, jacket: pick(jackets), pants: pick(pants), skin: pick(skins), hair: pick(hairs), bag: pr() < 0.6 ? pick(bags) : null, vest: null, h: 0.92 + pr() * 0.16, wait: pr() * 3, ox: (pr() - 0.5) * 3, oz: (pr() - 0.5) * 3, sitY: 0, evac: false, hat: pr() < 0.14 ? 1 : 0, coat: pr() < 0.32, pack: pr() < 0.22, hairL: pr() < 0.42, hatC: pick(bags) }; people.push(p); return p; };
+  for (let i = 0; i < 230; i++) { const n = Math.floor(pr() * NODES.length); const nd = NODES[n]; mkP(nd[0] + (pr() - 0.5) * 4, nd[1], nd[2] + (pr() - 0.5) * 4, 0, n); }
+  const seats = w.seats.slice(); for (const s of seats) if (pr() < ((s.y < 1 && (s.z < -180 || (s.x > 22 && s.z > -12))) ? 0.5 : 0.42)) { const p = mkP(s.x, s.y, s.z, 1); p.ry = s.ry; p.bag = pr() < 0.3 ? p.bag : null; }
+  const queue = (pts            , y        , n        ) => { for (let i = 0; i < n; i++) { const t = i / n * (pts.length - 1); const k = Math.floor(t), f = t - k; const a = pts[k], b = pts[Math.min(k + 1, pts.length - 1)]; const p = mkP(a[0] + (b[0] - a[0]) * f, y, a[1] + (b[1] - a[1]) * f + 0.0, 2); p.ry = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])) + Math.PI; } };
+  queue([[-48, -36], [-37, -36], [-37, -34], [-48, -34], [-48, -32], [-37, -32]], 0, 16); queue([[-31, 37], [-17, 37], [-17, 35], [-31, 35], [-31, 33], [-17, 33], [-17, 31]], L2, 22);
+  queue([[-43, -173], [-19, -173], [-19, -175], [-43, -175]], L2, 12); for (let i = 0; i < 4; i++) queue([[-74 + i * 10, 36], [-74 + i * 10, 32.3]], L2, 3);
+  const staff = (x        , y        , z        , ry        , vest           , jacket    ) => { const p = mkP(x, y, z, 3); p.ry = ry; p.vest = vest; p.jacket = jacket; p.pants = hex("#1a1f2e"); p.bag = null; p.coat = false; p.pack = false; p.hat = vest ? 2 : 0; p.hatC = jacket; return p; };
+  for (let i = 0; i < 12; i++) { const num = 13 + i; if (num % 3 === 0 && !(num >= 21 && num <= 24)) continue; staff(-76 + i * 3.6, 0, -41.3, Math.PI, null, hex("#1b2a5a")); }
+  for (let i = 0; i < 12; i++) if ((i + 1) % 3 !== 0) staff(-76 + i * 3.6, 0, -21.3, Math.PI, null, hex(i < 4 ? "#c4124f" : "#26324a"));
+  for (let i = 0; i < 4; i++) { const lx = -74 + i * 10; staff(lx + 1.2, L2, 22.5, -Math.PI / 2, hex("#d7ff1f"), hex("#141a2a")); staff(lx + 4.9, L2, 20, Math.PI / 2, null, hex("#141a2a")); staff(lx - 2.3, L2, 31.5, 0.3, hex("#d7ff1f"), hex("#141a2a")); }
+  for (let i = 0; i < 4; i++) { const bx = -40 + i * 6; if (Math.abs(bx + 24) < 5) continue; staff(bx, L2, -181.8, Math.PI, null, hex("#0d1a33")); }
+  for (const g of w.gates) { const fx = g.door[0] - g.x, fz = g.door[2] - g.z; const L = Math.hypot(fx, fz) || 1; staff(g.x - fx / L * 3.2 + (Math.abs(fz) > Math.abs(fx) ? 0.6 : 0), g.y, g.z - fz / L * 3.2, Math.atan2(fx, fz), null, hex("#1b3f94")); }
+  for (const s of w.shops) { const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2; staff(cx + 1, s.y, cz, s.face === "s" ? 0 : s.face === "n" ? Math.PI : s.face === "e" ? -Math.PI / 2 : Math.PI / 2, null, hex(s.name.indexOf("Duty") >= 0 ? "#c8102e" : "#222")); }
+  for (const g of w.gates) { if (g.kind !== "bridge") continue; const [px, , pz] = g.planeAt; staff(px + 7, 0, pz + 3, pr() * 6, hex("#ff8a00"), hex("#20242c")); staff(px - 3, 0, pz - 20, pr() * 6, hex("#d7ff1f"), hex("#20242c")); }
+  for (let i = 0; i < 20; i++) { const p = mkP(-100 + pr() * 220, 0.05, 41 + pr() * 4.5, 2); p.ry = pr() * 6; }
+
+  // ---- r8 people: D gates, gate queues, baggage belts, meeting point ----
+  for (const q of R8.dq) { if (pr() < 0.55) queue([[q[0], q[1]], [q[2], q[3]]], q[4], 4 + Math.floor(pr() * 4)); }
+  for (const s of R8.wait) { const p = mkP(s[0], 0, s[1], 2); p.ry = s[2]; if (pr() < 0.5) p.bag = pick(bags); }
+  for (let i = 0; i < 46; i++) { const n = 40 + Math.floor(pr() * 6); const nd = NODES[n]; mkP(nd[0] + (pr() - 0.5) * 8, 0, nd[2] + (pr() - 0.5) * 3, 0, n); }
+  for (const b of R8.belt) { const p = mkP(b[0], 0, b[1], 2); p.ry = b[2] + (pr() - 0.5) * 0.4; p.bag = pr() < 0.5 ? pick(bags) : null; p.pack = pr() < 0.4; }
+  for (const gq of R8.greet) { const p = mkP(gq[0], 0, gq[1], 2); p.ry = gq[2]; p.bag = null; }
+  for (const t of R8.trol) { const p = mkP(t[0], 0, t[1], 2); p.ry = t[2]; p.bag = null; }
+  for (let i = 0; i < 60; i++) { const n = [7, 8, 9, 10, 11, 11, 13][Math.floor(pr() * 7)]; const nd = NODES[n]; mkP(nd[0] + (pr() - 0.5) * 4, 0, nd[2] + (pr() - 0.5) * 4, 0, n); }
+  for (let i = 0; i < 60; i++) { const x = -220 + pr() * 325; if (x > -30 && x < -18) continue; const z = pr() < 0.5 ? -188.6 + (pr() - 0.5) * 0.6 : -184.3 + (pr() - 0.5) * 0.8; const n2 = 1 + Math.floor(pr() * 3); for (let j = 0; j < n2; j++) { const p = mkP(x + j * 0.55, 0, z + (j % 2) * 0.5, 2); p.ry = j % 2 ? Math.PI * 0.5 : -Math.PI * 0.5; if (pr() < 0.6) p.bag = pick(bags); } }
+  for (let i = 0; i < 50; i++) { const n = 40 + Math.floor(pr() * 6); const nd = NODES[n]; mkP(nd[0] + (pr() - 0.5) * 10, 0, nd[2] + (pr() - 0.5) * 3, 0, n); }
+  for (const q of [[-52, -188.5, 1.2], [-51.4, -188.1, -1.9], [-47, -184.5, 0.4], [-46.4, -184.9, -2.6], [-45.8, -184.3, 2.0], [-42, -188.8, 1.5], [-41.4, -188.3, -1.6], [-38, -185, 0.9], [-36, -189, 1.6], [-35.4, -188.6, -1.5], [-33, -184.6, 1.0], [-32.4, -185, -2.2], [-49, -186.6, 1.57], [-44, -186.8, -1.4]]) { const p = mkP(q[0], 0, q[1], 2); p.ry = q[2]; p.bag = pr() < 0.7 ? pick(bags) : null; }
+
+  // ---------- interactions wiring ----------
+  const toastEl = document.createElement("div"); toastEl.className = "toast glass"; let toastT = 0;
+  const toast = (s        , dur = 2.6) => { toastEl.textContent = s; toastEl.classList.add("show"); toastT = dur; };
+  for (const it of w.inter) {
+    if (it.kind === "checkin") { it.label = () => S.checkedIn ? "Desk " + it.id.slice(4) + " · You're checked in ✓" : "Check in & drop bag · Desk " + it.id.slice(4); it.act = () => { if (S.checkedIn) { toast("You're already checked in ✓"); return; } S.checkedIn = true; S.score += 200; chime(); toast("✅ Bag dropped! Boarding pass for " + S.myCode + " printed"); }; }
+    if (it.kind === "security") { it.label = () => S.secDone ? "Security cleared ✓" : S.checkedIn ? "Walk through the scanner" : "Check in first (desks 21–24)"; it.act = () => { if (!S.checkedIn) toast("You need a boarding pass first — check in at desks 21–24 downstairs."); }; }
+    if (it.kind === "passport") { it.label = () => S.passDone ? "Passport checked ✓" : "Show passport · Departures only"; it.act = () => { if (!S.secDone) { toast("Go through security first"); return; } if (!S.passDone) { S.passDone = true; S.score += 150; chime(); toast("🛂 Passport stamped! Down the escalator to the D gates"); } }; }
+    if (it.kind === "buy") { const names                         = { bakad: "Kanilsnúður from Bakað 🥐", elda: "Burger from Elda 🍔" }; it.act = () => { if (S.bought.indexOf(it.id) >= 0) { toast("Yum, you already got one!"); return; } S.bought.push(it.id); S.score += 50; toast("😋 " + (names[it.id] || it.id) + "  +50"); }; }
+  }
+  w.inter.push({ x: -56, y: L2, z: -10, r: 4, kind: "buy", id: "duty", label: () => "Buy Icelandic chocolate at Duty Free", act: () => { if (S.bought.indexOf("duty") >= 0) { toast("You already have chocolate 🍫"); return; } S.bought.push("duty"); S.score += 50; toast("🍫 Bought Icelandic chocolate  +50"); } });
+  w.inter.push({ x: 70, y: L2, z: 4, r: 3.5, kind: "buy", id: "jomf", label: () => "Order smørrebrød at Jómfrúin", act: () => { if (S.bought.indexOf("jomf") >= 0) { toast("Already ate, delicious!"); return; } S.bought.push("jomf"); S.score += 50; toast("🥪 Smørrebrød at Jómfrúin  +50"); } });
+  for (const a of w.alarms) w.inter.push({ x: a[0], y: a[1] - 1.4, z: a[2], r: 2.2, kind: "alarm", id: "alarm", label: () => S.alarm ? "Reset the fire alarm" : "Pull the fire alarm 🔥", act: () => setAlarm(!S.alarm) });
+  for (const b of w.boardSpots) w.inter.push({ x: b[0], y: b[1] > 4 ? (b[1] > 8 ? L2 : 0) : b[1] - 1, z: b[2], r: 6, kind: "board", id: "board", label: () => "✏️ Edit flight board", act: () => openEditor() });
+  for (const g of w.gates) {
+    w.inter.push({ x: g.x, y: g.y, z: g.z, r: 2.6, kind: "gate", id: g.id, label: () => gateLabel(g), act: () => gateAct(g) });
+    if (g.kind === "bridge") w.inter.push({ x: g.door[0], y: g.door[1], z: g.door[2], r: 2.2, kind: "door", id: g.id, label: () => S.scanned && myFlight().gate === g.id ? "Board the plane ✈" : "Aircraft door · " + g.id, act: () => { if (S.scanned && myFlight().gate === g.id) finish(); else toast("Scan your boarding pass at the gate first"); } });
+  }
+  function gateLabel(g          )         { const f = myFlight(); if (S.mode !== "mission") return "Gate " + g.id; if (f.gate !== g.id) return "Gate " + g.id + " · not your gate"; if (S.scanned) return g.kind === "bus" ? "Board the bus 🚌" : "Walk the jet bridge →"; return "Scan boarding pass · " + g.id; }
+  function gateAct(g          ) {
+    if (S.mode !== "mission") { toast("Gate " + g.id); return; } const f = myFlight(); const st = fStatus(f, S.clock);
+    if (f.gate !== g.id) { toast("This isn't your gate. " + f.code + " leaves from " + (st.gateShown ? f.gate : "a gate shown at " + hm(fTime(f) - 50))); return; }
+    if (!S.secDone) { toast("Go through security first"); return; }
+    if (g.id.charAt(0) === "D" && !S.passDone) { toast("Non-Schengen flight: show your passport first"); return; }
+    if (st.key === "wait" || st.key === "Go to Gate" || st.key === "On time" || st.key === "Delayed") { toast("Boarding hasn't started yet — it opens at " + hm(fTime(f) - 30) + ". Grab a seat!"); return; }
+    if (S.scanned) { if (g.kind === "bus") finish(); return; }
+    S.scanned = true; S.score += 200; chime(); if (g.kind === "bus") { toast("✅ Boarding pass OK — board the bus!"); } else toast("✅ Boarding pass OK — walk down the jet bridge to the plane!");
+  }
+  // ---------- audio ----------
+  let ac                      = null; let siren                        = null; let sirenG                  = null;
+  const audio = ()                      => { try { if (!ac) { const Ctx = (window                                                                                               ).AudioContext || (window                                                           ).webkitAudioContext; if (Ctx) ac = new Ctx(); } if (ac && ac.state === "suspended") void ac.resume(); } catch (e) { ac = null; } return ac; };
+  function chime() { const a = audio(); if (!a) return; const t = a.currentTime; for (const [f, d] of [[659, 0], [523, 0.32]]              ) { const o = a.createOscillator(); const g = a.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.18, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.9); o.connect(g); g.connect(a.destination); o.start(t + d); o.stop(t + d + 1); } }
+  function setAlarm(on         ) {
+    S.alarm = on; const a = audio();
+    if (on) { for (const s of w.shops) s.target = 0; for (const p of people) if (p.mode === 0) p.evac = true; toast("🚨 FIRE ALARM! Shutters closing — everyone heads for the exits"); if (a) { siren = a.createOscillator(); sirenG = a.createGain(); siren.type = "square"; siren.frequency.value = 700; sirenG.gain.value = 0.05; siren.connect(sirenG); sirenG.connect(a.destination); siren.start(); } }
+    else { for (const s of w.shops) s.target = 1; for (const p of people) p.evac = false; toast("✅ Alarm reset — all clear"); if (siren) { try { siren.stop(); } catch (e) { /* stopped */ } siren = null; } }
+    refresh(false); updHud(true);
+  }
+
+
+  // ---------- UI ----------
+  const el = (tag        , cls        , html = "")              => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.textContent = html; return e; };
+  const esc = (s        ) => s.replace(/[&<>"]/g, (c        ) => c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : "&quot;");
+  const alarmBar = el("div", "alarmbar"); root.appendChild(alarmBar);
+  const top = el("div", "top"); const locEl = el("div", "loc glass"); const clockEl = el("div", "clock glass"); top.appendChild(locEl); top.appendChild(clockEl); root.appendChild(top);
+  const mission = el("div", "mission glass"); root.appendChild(mission); mission.addEventListener("click", (e       ) => { e.stopPropagation(); mission.classList.toggle("open"); });
+  const compass = el("div", "compass glass"); root.appendChild(compass);
+  const mmCv = document.createElement("canvas"); mmCv.className = "mm"; mmCv.width = 236; mmCv.height = 236; root.appendChild(mmCv); const mmc = mmCv.getContext("2d")                            ;
+  const side = el("div", "side"); root.appendChild(side);
+  const mkIB = (icon        , title        , fn            ) => { const b = el("button", "ib glass", icon)                     ; b.title = title;  b.addEventListener("click", (e       ) => { e.stopPropagation(); audio(); fn(); }); side.appendChild(b); return b; };
+  const bMenu = mkIB("☰", "Menu", () => openMenu());
+  const bWx = mkIB(PRESETS[S.preset].icon, "Weather & time", () => { S.preset = (S.preset + 1) % PRESETS.length; bWx.textContent = PRESETS[S.preset].icon; toast(PRESETS[S.preset].icon + "  " + PRESETS[S.preset].name); save(); });
+  const bFly = mkIB("🚁", "Walk / fly camera", () => toggleFly());
+  const bRun = mkIB("🏃", "Run", () => { S.run = !S.run; bRun.classList.toggle("on", S.run); });
+  const bEdit = mkIB("🪧", "Edit flight boards", () => openEditor());
+  const bShut = mkIB("🛍️", "Open / close all shop shutters", () => { const anyOpen = w.shops.some(s => s.target > 0.5); for (const s of w.shops) s.target = anyOpen ? 0 : 1; toast(anyOpen ? "Shutters coming down on every shop" : "Shops open again"); });
+  const bAlarm = mkIB("🚨", "Fire alarm", () => setAlarm(!S.alarm));
+  void bMenu; void bEdit; void bShut;
+  const act = el("button", "act")                     ; root.appendChild(act);
+  const joy = (() => { const j = el("div", "joy"); j.appendChild(document.createElement("i")); return j; })(); root.appendChild(joy); const knob = joy.firstChild               ;
+  const hint = el("div", "hint", "Left thumb: walk · Right thumb: look"); root.appendChild(hint); setTimeout(() => { hint.style.opacity = "0"; }, 9000);
+  const flyBox = el("div", "fly"); root.appendChild(flyBox);
+  const upB = el("button", "ib glass", "⬆️")                     , dnB = el("button", "ib glass", "⬇️")                     ; flyBox.appendChild(upB); flyBox.appendChild(dnB);
+  let flyUp = 0; const hold = (b                   , v        ) => { b.addEventListener("pointerdown", (e              ) => { e.stopPropagation(); flyUp = v; }); b.addEventListener("pointerup", () => { flyUp = 0; }); b.addEventListener("pointerleave", () => { flyUp = 0; }); };
+  hold(upB, 1); hold(dnB, -1);
+  root.appendChild(toastEl);
+  const bigmap = el("div", "bigmap"); const bmCv = document.createElement("canvas"); bmCv.width = 900; bmCv.height = 900; bigmap.appendChild(bmCv); root.appendChild(bigmap); bigmap.addEventListener("click", () => { bigmap.style.display = "none"; });
+  mmCv.addEventListener("click", (e       ) => { e.stopPropagation(); bigmap.style.display = "flex"; drawMap(bmCv.getContext("2d")                            , 900, 900, true); });
+  let ovl                     = null;
+  const closeOvl = () => { if (ovl) { ovl.remove(); ovl = null; } };
+  const showOvl = (...kids       )              => { closeOvl(); ovl = h("div", { cls: "ovl" }, h("div", { cls: "card glass" }, ...kids)); root.appendChild(ovl); ovl.addEventListener("pointerdown", (e       ) => e.stopPropagation()); return ovl; };
+  const on = (o             , sel        , fn            ) => { const b = o.querySelector(sel); if (b) b.addEventListener("click", (e       ) => { e.stopPropagation(); audio(); fn(); }); };
+  const setHudVisible = (v         ) => { for (const e of [top, mission, compass, mmCv, side, hint]) e.style.display = v ? "" : "none"; if (!v) { act.style.display = "none"; } };
+  // ---------- map drawing ----------
+  const areaColor = (n        )         => n.indexOf("Security") >= 0 ? "#e2672a" : n.indexOf("Duty") >= 0 ? "#2a9aa0" : n.indexOf("Saga") >= 0 ? "#6a4a8a" : n.indexOf("Gate") >= 0 || n.indexOf("Pier") >= 0 || n.indexOf("Wing") >= 0 ? "#3a5fc8" : n.indexOf("Check-in") >= 0 ? "#4a5a7a" : n.indexOf("Arrivals") >= 0 || n.indexOf("Baggage") >= 0 ? "#3a7a5a" : n.indexOf("Outside") >= 0 || n.indexOf("Car") >= 0 ? "#555a62" : n.indexOf("Jet") >= 0 ? "#7a8a9a" : "#c9b98f";
+  function drawMap(c                          , W        , H        , big         ) {
+    const lvl = S.y > 3 ? 1 : 0; const sc = big ? W / 520 : 1.25; const cx = big ? 0 : S.x, cz = big ? -80 : S.z;
+    c.save(); c.fillStyle = "#10182c"; c.fillRect(0, 0, W, H); c.translate(W / 2, H / 2); c.scale(sc, sc); c.translate(-cx, -cz);
+    c.fillStyle = "#1c2840"; c.fillRect(-290, -300, 600, 250);
+    for (const a of w.areas) { const al = a.y > 3 ? 1 : 0; if (al !== lvl && !(a.name.indexOf("Outside") >= 0 || a.name.indexOf("Car") >= 0)) continue; c.fillStyle = areaColor(a.name); c.globalAlpha = 0.9; c.fillRect(a.x0, a.z0, a.x1 - a.x0, a.z1 - a.z0); }
+    c.globalAlpha = 1; for (const s of w.shops) { if ((s.y > 3 ? 1 : 0) !== lvl) continue; c.fillStyle = s.target > 0.5 ? "#e8e0d0" : "#777"; c.fillRect(s.x0, s.z0, s.x1 - s.x0, s.z1 - s.z0); }
+    c.font = "bold " + (big ? 7 : 9) + "px sans-serif"; c.textAlign = "center"; c.fillStyle = "#fff";
+    for (const g of w.gates) { if ((g.y > 3 ? 1 : 0) !== lvl) continue; c.fillStyle = gateColor(g.id); c.beginPath(); c.arc(g.x, g.z, big ? 3.5 : 4.5, 0, 7); c.fill(); c.fillStyle = "#fff"; c.fillText(g.id, g.x, g.z + (big ? 2.5 : 3)); }
+    if (big) { c.font = "bold 6px sans-serif"; for (const s of w.shops) if ((s.y > 3 ? 1 : 0) === lvl) { c.fillStyle = "#111"; c.fillText(s.name, (s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2 + 2); } }
+    const tg = target(); if (tg) { c.strokeStyle = "#ffe27a"; c.lineWidth = 2.5 / sc * 2; c.beginPath(); c.arc(tg[0], tg[2], 6, 0, 7); c.stroke(); }
+    c.translate(S.x, S.z); c.rotate(-S.yaw); c.fillStyle = "#ffe27a"; c.strokeStyle = "#000"; c.lineWidth = 1 / sc; const k = big ? 7 : 6; c.beginPath(); c.moveTo(0, -k * 1.4); c.lineTo(k, k); c.lineTo(0, k * 0.5); c.lineTo(-k, k); c.closePath(); c.fill(); c.stroke();
+    c.restore(); if (big) { c.fillStyle = "#fff"; c.font = "bold 26px sans-serif"; c.textAlign = "left"; c.fillText(lvl ? "Level 2 · Departures & gates" : "Level 1 · Check-in, arrivals & D gates", 24, 44); c.font = "18px sans-serif"; c.fillText("Tap to close · N ↑", 24, 72); }
+  }
+  // ---------- objectives ----------
+  const deskPos     = [-42, 0, -37];
+  function target()            {
+    if (S.phase !== "play" || S.mode !== "mission") return null; const f = myFlight(); const g = w.gates.find(gg => gg.id === f.gate);
+    if (!S.checkedIn) return deskPos; if (!S.secDone) return [-56, L2, 30]; if (!S.gateFound) return [13, L2, -4];
+    if (g && g.id.charAt(0) === "D" && !S.passDone) return [-24, L2, -180]; if (!S.scanned) return g ? [g.x, g.y, g.z] : null; return g ? g.door : null;
+  }
+  function waypoint(tg    )     {
+    const pl = S.y > 3 ? 2 : 1; const tl = tg[1] > 3 ? 2 : 1; const inSouth = (z        ) => z < -165;
+    if (pl === tl) { if (pl === 1 && inSouth(S.z) !== inSouth(tg[2])) return inSouth(S.z) ? [-24, 0, -198] : [-25, 0, 6]; return tg; }
+    if (pl === 1) return inSouth(S.z) ? [-24, 0, -198] : [-25, 0, 6];
+    return inSouth(tg[2]) ? [-24, L2, -183.5] : [-25, L2, 24];
+  }
+  const STEPS = ["Check in at desks 21–24 (Level 1)", "Go up the escalator & clear security", "Find your gate on a flight board", "Passport control (D gates)", "Scan your boarding pass at the gate", "Walk the jet bridge & board"];
+  let hudCache = "";
+  function updHud(force = false) {
+    const f = myFlight(); const st = fStatus(f, S.clock); const isD = f.gate.charAt(0) === "D";
+    const done = [S.checkedIn, S.secDone, S.gateFound, S.passDone, S.scanned, S.boarded]; let cur = done.findIndex((d, i) => !d && (i !== 3 || isD));
+    let a = w.areas.filter(ar => S.x >= ar.x0 && S.x <= ar.x1 && S.z >= ar.z0 && S.z <= ar.z1 && Math.abs(ar.y - (S.y > 3 ? L2 : 0)) < 2).map(ar => ar.name)[0] || (S.fly ? "Flying over BIKF" : "Keflavík Airport");
+    if (S.y > 2.5 && S.y < 5.2 && !S.fly) a = "Jet bridge";
+    const lvl = S.fly ? "Bird's-eye" : S.y > 3 ? "Level 2" : "Level 1";
+    const key = [a, lvl, hm(S.clock), f.code, f.gate, st.text, cur, S.score, S.mode, S.alarm, S.phase].join("|");
+    if (key === hudCache && !force) return; hudCache = key;
+    locEl.replaceChildren(h("small", {}, "KEF · BIKF · " + lvl), a);
+    clockEl.replaceChildren(hm(S.clock), h("small", {}, S.alarm ? "🚨 ALARM" : "LOCAL TIME"));
+    if (S.mode === "mission" && S.phase === "play") {
+      mission.style.display = "";
+      const gTxt = st.gateShown ? f.gate : "—"; const gc = st.gateShown ? gateColor(f.gate) : "#3a4566";
+      mission.replaceChildren(h("div", { cls: "bp" }, h("div", {}, h("div", { cls: "code" }, "✈ " + f.code), h("div", { cls: "dest" }, f.dest + " · " + hm(fTime(f))), h("div", { cls: "dest", css: "opacity:.95" }, st.text)), h("div", { cls: "gatepill", css: "background:" + gc }, gTxt)),
+        h("ul", { cls: "steps" }, STEPS.map((s, i) => (i === 3 && !isD) ? null : h("li", { cls: done[i] ? "done" : i === cur ? "cur" : "" }, (done[i] ? "✓ " : i === cur ? "▸ " : "· ") + s))), h("div", { cls: "score" }, h("span", {}, "⭐ " + S.score), h("span", {}, "Gate closes " + hm(fTime(f) - 15))), h("div", { cls: "more" }, "Tap for all steps"));
+    } else if (S.phase === "play") { mission.style.display = ""; mission.replaceChildren(h("div", { css: "font-weight:800;font-size:14px" }, "🧭 Explore mode ", h("span", { css: "opacity:.5;font-weight:500;font-size:11px" }, "· tap")), h("p", { cls: "xp", css: "font-size:12px" }, "Walk anywhere, edit boards 🪧, pull a fire alarm 🚨, close shop shutters 🛍️, change the weather, or fly 🚁 over the runways and ships.")); }
+    else mission.style.display = "none";
+    alarmBar.style.display = S.alarm ? "block" : "none"; bAlarm.classList.toggle("on", S.alarm);
+  }
+  // ---------- flight board editor ----------
+  function openEditor(editIdx = -1) {
+    if (editIdx >= 0 || editIdx === -2) {
+      const f         = editIdx === -2 ? { airline: "Icelandair", code: "FI", dest: "", time: Math.round(S.clock + 90), gate: "A11", est: null, status: "Auto", share: "" } : flights[editIdx];
+      const o = showOvl(h("h2", {}, editIdx === -2 ? "Add a flight" : "Edit " + f.code),
+        h("label", {}, "Airline"), h("select", { id: "al" }, opts(Object.keys(AIRLINES), f.airline)),
+        h("div", { cls: "grid2" }, h("div", {}, h("label", {}, "Flight number"), h("input", { id: "cd", value: f.code, max: 8 })), h("div", {}, h("label", {}, "Gate"), h("select", { id: "gt" }, opts(gateIds, f.gate)))),
+        h("label", {}, "Destination"), h("input", { id: "ds", value: f.dest, max: 24, ph: "e.g. London Heathrow" }),
+        h("div", { cls: "grid2" }, h("div", {}, h("label", {}, "Time"), h("input", { id: "tm", value: hm(f.time), im: "numeric", ph: "06:35" })), h("div", {}, h("label", {}, "Estimated"), h("input", { id: "es", value: f.est !== null ? hm(f.est) : "", im: "numeric", ph: "optional" }))),
+        h("label", {}, "Status"), h("select", { id: "st" }, opts(STATUSES, f.status)),
+        h("p", { css: "font-size:12px;opacity:.7" }, "Auto = the board changes by itself: Gate shown at… → Go to Gate → Boarding → Closing → Gate Closed."),
+        h("button", { cls: "bt", id: "sv" }, "Save to all boards"), editIdx >= 0 ? h("button", { cls: "bt sec", id: "dl" }, "Delete flight") : null, h("button", { cls: "bt sec", id: "cx" }, "Back"));
+      const val = (id        ) => ((o.querySelector("#" + id)                                        ).value || "").trim();
+      on(o, "#sv", () => { const t = parseHM(val("tm")); if (t === null) { toast("Time must look like 06:35"); return; } const e = val("es") ? parseHM(val("es")) : null; const nf         = { airline: val("al"), code: val("cd").toUpperCase() || "FI000", dest: val("ds") || "Reykjavík", time: t, gate: val("gt"), est: e, status: val("st"), share: f.share }; if (editIdx === -2) flights.push(nf); else { if (flights[editIdx].code === S.myCode) S.myCode = nf.code; flights[editIdx] = nf; } save(); refresh(false); updHud(true); toast("✅ Boards updated"); openEditor(); });
+      on(o, "#dl", () => { if (flights[editIdx].code === S.myCode) { toast("That's your flight — you can't delete it!"); return; } flights.splice(editIdx, 1); save(); refresh(false); openEditor(); });
+      on(o, "#cx", () => openEditor());
+      return;
+    }
+    const list = flights.map((f, i) => ({ f, i })).sort((a, b) => a.f.time - b.f.time);
+    const o = showOvl(h("h2", {}, "🪧 Flight boards"), h("p", { css: "font-size:13px" }, "Tap a flight to change it. Every departure board, gate screen and your boarding pass update straight away."),
+      list.map(({ f, i }) => { const st = fStatus(f, S.clock); return h("div", { cls: "row", data: { i: String(i) } }, h("span", { css: "width:10px;height:22px;border-radius:3px;background:" + (AIRLINES[f.airline] || AIRLINES.Icelandair).tail }), h("b", {}, f.code), h("span", {}, f.dest, h("br"), h("span", { css: "opacity:.7" }, hm(f.time) + " · " + (st.gateShown ? f.gate : f.gate.charAt(0)))), h("span", { cls: "st" }, st.text, f.code === S.myCode ? [h("br"), "⭐ your flight"] : null)); }),
+      h("label", {}, "Board message (bottom line)"), h("input", { id: "msg", value: S.boardMsg, max: 40, ph: "Enjoy our free Wifi" }),
+      h("button", { cls: "bt", id: "add" }, "+ Add a flight"), h("button", { cls: "bt sec", id: "rs" }, "Reset to real-style boards"), h("button", { cls: "bt sec", id: "cl" }, "Close"));
+    o.querySelectorAll(".row").forEach((r         ) => r.addEventListener("click", (e       ) => { e.stopPropagation(); openEditor(parseInt((r               ).dataset.i || "0", 10)); }));
+    const mi = o.querySelector("#msg")                    ; mi.addEventListener("input", () => { S.boardMsg = mi.value; save(); refresh(false); });
+    on(o, "#add", () => openEditor(-2)); on(o, "#rs", () => { const mine = myFlight(); flights = mkFlights(); if (!flights.find(f => f.code === mine.code)) flights.push(mine); S.boardMsg = ""; save(); refresh(false); openEditor(); }); on(o, "#cl", () => closeOvl());
+  }
+  function openMenu() {
+    const o = showOvl(h("h2", {}, "Menu"), h("p", {}, h("span", { cls: "tag" }, PRESETS[S.preset].icon + " " + PRESETS[S.preset].name), h("span", { cls: "tag" }, S.mode === "mission" ? "Mission" : "Explore")),
+      h("div", { cls: "chips" }, PRESETS.map((p, i) => h("button", { cls: "chip" + (i === S.preset ? " on" : ""), data: { p: String(i) } }, p.icon))),
+      h("button", { cls: "bt", id: "rs" }, "Resume"), h("button", { cls: "bt sec", id: "ed" }, "🪧 Edit flight boards"), h("button", { cls: "bt sec", id: "al" }, S.alarm ? "✅ Reset fire alarm" : "🚨 Test the fire alarm"), h("button", { cls: "bt sec", id: "sh" }, "🛍️ Toggle all shop shutters"), h("button", { cls: "bt sec", id: "mp" }, "🗺️ Terminal map"), h("button", { cls: "bt sec", id: "hp" }, "❓ How to play"), h("button", { cls: "bt sec", id: "qt" }, "🏠 Title screen"));
+    o.querySelectorAll(".chip").forEach((b         ) => b.addEventListener("click", (e       ) => { e.stopPropagation(); S.preset = parseInt((b               ).dataset.p || "0", 10); bWx.textContent = PRESETS[S.preset].icon; save(); openMenu(); }));
+    on(o, "#rs", closeOvl); on(o, "#ed", () => openEditor()); on(o, "#al", () => { closeOvl(); setAlarm(!S.alarm); }); on(o, "#sh", () => { closeOvl(); bShut.click(); }); on(o, "#mp", () => { closeOvl(); mmCv.dispatchEvent(new Event("click")); }); on(o, "#hp", () => help()); on(o, "#qt", () => title());
+  }
+  function help() {
+    const o = showOvl(h("h2", {}, "How to play"), h("p", {}, h("b", {}, "📱 Phone: "), "drag your left thumb to walk, drag your right thumb to look around. Tap the big glowing button to do things (check in, edit boards, close shutters, board). Tap the mission card to see every step."), h("p", {}, h("b", {}, "⌨️ Keyboard: "), "WASD / arrows to walk, drag the mouse to look, Shift to run, E to interact, F to fly, B to edit boards, T for weather, M for the map."), h("p", {}, h("b", {}, "🎯 Mission: "), "check in at Icelandair desks 21–24, ride the escalator to security, find your gate on a blue flight board, (passport control for D gates), scan at the gate before it closes, then walk down the jet bridge onto your plane. Snacks give bonus points."), h("p", {}, h("b", {}, "✏️ Boards: "), "walk up to any flight board and tap ✏️ Edit, or use the 🪧 button."), h("button", { cls: "bt", id: "ok" }, "Got it"));
+    on(o, "#ok", () => { closeOvl(); if (S.phase !== "play") title(); });
+  }
+
+
+  // ---------- game flow ----------
+  function title() {
+    S.phase = "title"; setHudVisible(false);
+    const o = showOvl(h("div", { cls: "logo" }, "KEF"), h("h1", {}, "Keflavík Airport"), h("p", {}, "Check in, clear security, find your gate on the boards and board your Icelandair flight before the gate closes. 3D · BIKF · Reykjanes, Iceland."),
+      h("div", { cls: "chips" }, h("button", { cls: "chip" + (S.diff === 0 ? " on" : ""), data: { d: "0" } }, "😌 Relaxed"), h("button", { cls: "chip" + (S.diff === 1 ? " on" : ""), data: { d: "1" } }, "✈️ Normal"), h("button", { cls: "chip" + (S.diff === 2 ? " on" : ""), data: { d: "2" } }, "⏱ Rush")),
+      h("button", { cls: "bt", id: "go" }, "▶  Start mission"), h("button", { cls: "bt sec", id: "ex" }, "🧭  Explore freely"), h("button", { cls: "bt sec", id: "hp" }, "❓  How to play"));
+    o.querySelectorAll(".chip").forEach((b         ) => b.addEventListener("click", (e       ) => { e.stopPropagation(); S.diff = parseInt((b               ).dataset.d || "1", 10); title(); }));
+    on(o, "#go", () => start("mission")); on(o, "#ex", () => start("explore")); on(o, "#hp", () => help());
+  }
+  function start(mode        ) {
+    closeOvl(); S.mode = mode; S.phase = "play"; S.secPerMin = [10, 6, 3.5][S.diff]; S.clock = 340; S.startClock = 340; S.x = -55; S.y = 0; S.z = 33; S.yaw = 0; S.pitch = -0.05; S.fly = false; bFly.classList.remove("on");
+    S.checkedIn = mode !== "mission"; S.secDone = mode !== "mission"; S.gateFound = false; S.passDone = mode !== "mission"; S.scanned = false; S.boarded = false; S.score = 0; S.bought = []; S.missed = 0;
+    const cands = flights.filter(f => f.airline === "Icelandair" && f.time >= 385 && f.time <= 420 && gateIds.indexOf(f.gate) >= 0); const f = cands.length ? cands[Math.floor(Math.random() * cands.length)] : flights[0]; if (f.status !== "Auto" && mode === "mission") f.status = "Auto"; S.myCode = f.code;
+    setHudVisible(true); updHud(true); refresh(true); audio();
+    toast(mode === "mission" ? "Your flight: " + f.code + " to " + f.dest + " · " + hm(f.time) + ". Check in at desks 21–24!" : "Explore Keflavík Airport!", 4);
+  }
+  function finish() {
+    if (S.boarded) return; S.boarded = true; const f = myFlight(); const left = Math.max(0, fTime(f) - 15 - S.clock); S.score += Math.round(left * 20) + S.bought.length * 25; chime();
+    const stars = S.score > 1300 ? 3 : S.score > 900 ? 2 : 1; S.phase = "end"; setHudVisible(false);
+    const o = showOvl(h("div", { cls: "logo", css: "font-size:44px" }, "⭐".repeat(stars)), h("h1", {}, "Welcome aboard!"), h("p", {}, "You boarded ", h("b", {}, f.code), " to ", h("b", {}, f.dest), " from gate ", h("b", {}, f.gate), " with " + Math.round(left) + " minutes to spare."), h("p", {}, "Score: ", h("b", {}, String(S.score)), (S.missed ? " · rebooked " + S.missed + "×" : "") + " · snacks: " + S.bought.length), h("p", { css: "opacity:.75" }, "Góða ferð! Have a good trip."), h("button", { cls: "bt", id: "again" }, "Play again"), h("button", { cls: "bt sec", id: "ex" }, "Keep exploring"), h("button", { cls: "bt sec", id: "tt" }, "Title screen"));
+    on(o, "#again", () => start("mission")); on(o, "#ex", () => { closeOvl(); S.mode = "explore"; S.phase = "play"; S.checkedIn = true; S.secDone = true; S.passDone = true; setHudVisible(true); updHud(true); }); on(o, "#tt", () => title());
+  }
+  function missed() {
+    const old = myFlight(); const nf = flights.filter(f => f.airline === "Icelandair" && fTime(f) - S.clock > 45 && gateIds.indexOf(f.gate) >= 0).sort((a, b) => a.time - b.time)[0];
+    S.missed++; S.score = Math.max(0, S.score - 150);
+    if (!nf) { const add         = { airline: "Icelandair", code: "FI" + (100 + Math.floor(Math.random() * 800)), dest: old.dest, time: Math.round(S.clock + 70), gate: pick(gateIds.filter(g => g.charAt(0) !== "D")), est: null, status: "Auto", share: "" }; flights.push(add); S.myCode = add.code; } else S.myCode = nf.code;
+    S.gateFound = false; S.scanned = false; if (myFlight().gate.charAt(0) !== "D") S.passDone = S.passDone; refresh(false); updHud(true);
+    const o = showOvl(h("h2", {}, "😬 The gate closed!"), h("p", {}, old.code + " left without you — but don't worry, Icelandair rebooked you on ", h("b", {}, myFlight().code), " to " + myFlight().dest + " at " + hm(myFlight().time) + "."), h("p", {}, "Check a flight board to find the new gate."), h("button", { cls: "bt", id: "ok" }, "Let's go"));
+    on(o, "#ok", closeOvl);
+  }
+  function toggleFly() { S.fly = !S.fly; bFly.classList.toggle("on", S.fly); flyBox.style.display = S.fly ? "flex" : "none"; if (S.fly) { S.y = Math.max(S.y, 60); S.pitch = -0.35; toast("🚁 Fly mode: see the runways 01/19 & 10/28, the lava fields and ships"); } else { S.x = -55; S.y = 0; S.z = 33; S.pitch = 0; toast("🚶 Back on foot at the departures entrance"); } }
+  // ---------- input ----------
+  const keys                          = {};
+  const isTyping = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "SELECT" || a.tagName === "TEXTAREA"); };
+  const onKey = (e               , d         ) => { if (isTyping()) return; keys[e.code] = d; if (!d) return; if (S.phase !== "play" || ovl) return; if (e.code === "KeyE" || e.code === "Enter") act.click(); if (e.code === "KeyF") toggleFly(); if (e.code === "KeyB") openEditor(); if (e.code === "KeyT") bWx.click(); if (e.code === "KeyM") mmCv.dispatchEvent(new Event("click")); };
+  const kd = (e               ) => onKey(e, true), ku = (e               ) => onKey(e, false);
+  window.addEventListener("keydown", kd); window.addEventListener("keyup", ku);
+  let joyId = -1, joyX = 0, joyY = 0, jvx = 0, jvy = 0; let lookId = -1, lx = 0, ly = 0;
+  cv.addEventListener("pointerdown", (e              ) => {
+    audio(); const r = cv.getBoundingClientRect(); const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (e.pointerType !== "mouse" && x < r.width * 0.45 && joyId < 0) { joyId = e.pointerId; joyX = x; joyY = y; jvx = 0; jvy = 0; joy.style.display = "block"; joy.style.left = x + "px"; joy.style.top = y + "px"; knob.style.transform = "translate(0,0)"; }
+    else if (lookId < 0) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
+    try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+  });
+  cv.addEventListener("pointermove", (e              ) => {
+    if (e.pointerId === joyId) { const r = cv.getBoundingClientRect(); let dx = e.clientX - r.left - joyX, dy = e.clientY - r.top - joyY; const L = Math.hypot(dx, dy); if (L > 50) { dx *= 50 / L; dy *= 50 / L; } jvx = dx / 50; jvy = dy / 50; knob.style.transform = "translate(" + dx + "px," + dy + "px)"; }
+    else if (e.pointerId === lookId) { const s = e.pointerType === "mouse" ? 0.0045 : 0.006; S.yaw -= (e.clientX - lx) * s; S.pitch = Math.max(-1.35, Math.min(1.35, S.pitch - (e.clientY - ly) * s)); lx = e.clientX; ly = e.clientY; }
+  });
+  const up = (e              ) => { if (e.pointerId === joyId) { joyId = -1; jvx = 0; jvy = 0; joy.style.display = "none"; } if (e.pointerId === lookId) lookId = -1; };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  // a drag that starts on a HUD button works as the walk joystick; a tap still presses the button
+  const dragWalk = (btn             ) => {
+    let pid = -1, sx = 0, sy = 0, dragged = false, dragT = -1e9;
+    btn.style.touchAction = "none";
+    btn.addEventListener("pointerdown", (e              ) => { pid = e.pointerId; sx = e.clientX; sy = e.clientY; dragged = false; try { btn.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
+    btn.addEventListener("pointermove", (e              ) => {
+      if (e.pointerId !== pid) return;
+      if (!dragged && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { dragged = true; if (joyId < 0) { const r = cv.getBoundingClientRect(); joyId = pid; joyX = sx - r.left; joyY = sy - r.top; joy.style.display = "block"; joy.style.left = joyX + "px"; joy.style.top = joyY + "px"; knob.style.transform = "translate(0,0)"; } }
+      if (dragged && joyId === pid) { let dx = e.clientX - sx, dy = e.clientY - sy; const L = Math.hypot(dx, dy); if (L > 50) { dx *= 50 / L; dy *= 50 / L; } jvx = dx / 50; jvy = dy / 50; knob.style.transform = "translate(" + dx + "px," + dy + "px)"; }
+    });
+    const endB = (e              ) => { if (e.pointerId !== pid) return; if (dragged) { dragT = performance.now(); if (joyId === pid) { joyId = -1; jvx = 0; jvy = 0; joy.style.display = "none"; } } pid = -1; dragged = false; };
+    btn.addEventListener("pointerup", endB); btn.addEventListener("pointercancel", endB);
+    btn.addEventListener("click", (e       ) => { if (performance.now() - dragT < 500) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  };
+  for (const btn of Array.from(side.querySelectorAll("button"))) dragWalk(btn               );
+  dragWalk(act);
+  let curInter               = null;
+  act.addEventListener("click", (e       ) => { e.stopPropagation(); audio(); if (curInter) curInter.act(); updHud(true); });
+  // ---------- physics ----------
+  const floorAt = (x        , z        , y        )                => { let best                = null; for (const f of w.floors) { if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue; let fy = f.y0; if (f.ax === 1) fy = f.y0 + (f.y1 - f.y0) * (f.z1 - z) / (f.z1 - f.z0); else if (f.ax === 3) fy = f.y0 + (f.y1 - f.y0) * (z - f.z0) / (f.z1 - f.z0); else if (f.ax === 2) fy = f.y0 + (f.y1 - f.y0) * (x - f.x0) / (f.x1 - f.x0); else if (f.ax === 4) fy = f.y0 + (f.y1 - f.y0) * (f.x1 - x) / (f.x1 - f.x0); if (fy <= y + 0.7 && (best === null || fy > best)) best = fy; } return best; };
+  const blocked = (x        , z        , y        )          => { const r = 0.32; for (const c of w.cols) { if (y + 1.75 < c.y0 || y + 0.35 > c.y1) continue; if (x + r < c.x0 || x - r > c.x1 || z + r < c.z0 || z - r > c.z1) continue; const cc = c                                                                ; if (cc.shop && cc.shop.open > 0.6) continue; if (cc.secGate && S.checkedIn) continue; if (cc.passGate && S.passDone) continue; return true; } return false; };
+  let shotLock = 0;
+  function movePlayer(dt        ) {
+    if (shotLock > 0) { shotLock -= dt; return; }
+    let fx = 0, fz = 0; if (keys.KeyW || keys.ArrowUp) fz += 1; if (keys.KeyS || keys.ArrowDown) fz -= 1; if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
+    fx += jvx; fz -= jvy; const L = Math.hypot(fx, fz); if (L > 1) { fx /= L; fz /= L; }
+    const sy = Math.sin(S.yaw), cy = Math.cos(S.yaw);
+    const run = S.run || keys.ShiftLeft || keys.ShiftRight || Math.hypot(jvx, jvy) > 0.95;
+    if (S.fly) { const sp = (keys.ShiftLeft ? 260 : 110) * dt; S.x += (-sy * fz + cy * fx) * sp; S.z += (-cy * fz - sy * fx) * sp; S.y += ((keys.Space ? 1 : 0) - (keys.KeyQ || keys.KeyZ ? 1 : 0) + flyUp) * sp * 0.7; S.y = Math.max(4, Math.min(2500, S.y)); return; }
+    const sp = (run ? 7.2 : 4.0) * dt; const dx = (-sy * fz + cy * fx) * sp, dz = (-cy * fz - sy * fx) * sp;
+    const tryMove = (nx        , nz        ) => { const fy = floorAt(nx, nz, S.y); if (fy === null) return false; if (blocked(nx, nz, Math.max(S.y, fy))) return false; S.x = nx; S.z = nz; return true; };
+    if (dx || dz) { if (!tryMove(S.x + dx, S.z + dz)) { tryMove(S.x + dx, S.z); tryMove(S.x, S.z + dz); } }
+    const fy = floorAt(S.x, S.z, S.y); if (fy !== null) { if (fy >= S.y - 0.7) { S.y += (fy - S.y) * Math.min(1, dt * 14); S.vy = 0; } else { S.vy -= 20 * dt; S.y = Math.max(fy, S.y + S.vy * dt); } }
+    if (S.mode === "mission" && S.checkedIn && !S.secDone && S.y > 5 && S.x < -34 && S.z < 19 && S.z > 8) { S.secDone = true; S.score += 200; chime(); toast("✅ Beep! Security cleared — welcome airside"); }
+  }
+  // ---------- people update ----------
+  function updPeople(dt        ) {
+    for (const p of people) {
+      if (p.mode !== 0) continue;
+      if (p.wait > 0) { p.wait -= dt; continue; }
+      if (p.next < 0) { const opts = ADJ[p.node] || []; if (!opts.length) { p.wait = 5; continue; } p.next = opts[Math.floor(Math.random() * opts.length)]; p.ox = (Math.random() - 0.5) * 3; p.oz = (Math.random() - 0.5) * 3; }
+      const n = NODES[p.next]; const tx = n[0] + p.ox, tz = n[2] + p.oz; const dx = tx - p.x, dz = tz - p.z; const d = Math.hypot(dx, dz);
+      const sp = (p.evac ? 2.6 : p.speed) * dt;
+      if (d < 0.4) { p.node = p.next; p.next = -1; if (!p.evac && Math.random() < 0.25) p.wait = 1 + Math.random() * 5; continue; }
+      p.x += dx / d * sp; p.z += dz / d * sp; p.y += (n[1] - p.y) * Math.min(1, dt * 3); const tr = Math.atan2(-dx, -dz); let da = tr - p.ry; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; p.ry += da * Math.min(1, dt * 8); p.ph += sp * 3.2;
+    }
+  }
+  // ---------- render ----------
+  const U = prog.u, A = prog.a;
+  const bindMesh = (m      ) => { gl.bindBuffer(gl.ARRAY_BUFFER, m.buf); gl.vertexAttribPointer(A.aP, 3, gl.FLOAT, false, 48, 0); gl.vertexAttribPointer(A.aN, 3, gl.FLOAT, false, 48, 12); gl.vertexAttribPointer(A.aC, 3, gl.FLOAT, false, 48, 24); gl.vertexAttribPointer(A.aU, 2, gl.FLOAT, false, 48, 36); gl.vertexAttribPointer(A.aM, 1, gl.FLOAT, false, 48, 44); };
+  const I4 = m4(); let curTint = ""; 
+  const draw = (m      , model      = I4, tint           = [1, 1, 1, 0], alpha = 1, bind = true) => { if (bind) bindMesh(m); gl.uniformMatrix4fv(U.uModel, false, model); const tk = tint.join(",") + alpha; if (tk !== curTint) { gl.uniform4f(U.uTint, tint[0], tint[1], tint[2], tint[3]); gl.uniform1f(U.uAlpha, alpha); curTint = tk; } if (m.tex) { gl.bindTexture(gl.TEXTURE_2D, m.tex); } gl.drawArrays(gl.TRIANGLES, 0, m.count); };
+  let W = 0, H = 0, dpr = 1;
+  const resize = () => { const r = root.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2); const px = r.width * r.height * dpr * dpr; if (px > 2.4e6) dpr *= Math.sqrt(2.4e6 / px); W = Math.max(1, Math.floor(r.width * dpr)); H = Math.max(1, Math.floor(r.height * dpr)); cv.width = W; cv.height = H; };
+  resize(); const ro = new ResizeObserver(() => resize()); ro.observe(root);
+  let last = performance.now(); let raf = 0; let texT = 2.5; let pageT = 0; let mmT = 1;
+  const lerpP = (a        , k              ) => a[k]      ;
+  let r8DetR = 38;
+  function frame(now        ) {
+    if (!alive) return; raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; S.t += dt;
+    const P = PRESETS[S.preset];
+    // clock
+    if (S.phase === "play" && !ovl) { S.clock += dt / S.secPerMin; if (S.mode === "explore" && S.clock > 530) S.clock = 340; }
+    else if (S.phase === "title") S.clock += dt / 6;
+    pageT += dt; if (pageT > 8) { pageT = 0; S.page++; refresh(false); }
+    texT += dt; if (texT > 2) { texT = 0; refresh(false); }
+    if (S.phase === "play" && !ovl) {
+      movePlayer(dt);
+      if (S.mode === "mission") {
+        const f = myFlight(); const st = fStatus(f, S.clock);
+        if (S.secDone && !S.gateFound) { let nb = 1e9; for (const b of w.boardSpots) nb = Math.min(nb, Math.hypot(b[0] - S.x, b[2] - S.z) + Math.abs((b[1] > 8 ? L2 : 0) - S.y) * 3); if (nb < 9) { if (st.gateShown) { S.gateFound = true; S.score += 200; chime(); toast("🪧 Found it! " + f.code + " → gate " + f.gate); } else if (S.t - S.lastHint > 12) { S.lastHint = S.t; toast("Gate shown at " + hm(fTime(f) - 50) + " — explore the shops while you wait!"); } } }
+        if (!S.boarded && (st.key === "Gate Closed" || st.key === "Departed" || st.key === "Cancelled") && !S.scanned) missed();
+        if (!S.boarded && st.key === "Departed" && S.scanned) missed();
+      }
+    } else if (S.phase !== "play") { const a = S.t * 0.05; S.x = 10 + Math.cos(a) * 190; S.z = 80 + Math.sin(a) * 190 - 60; S.y = 55; const tx = 0, tz = -40; S.yaw = Math.atan2(-(tx - S.x), -(tz - S.z)); S.pitch = -0.2; }
+    // shutters
+    for (const s of w.shops) s.open += Math.max(-dt * 0.5, Math.min(dt * 0.5, s.target - s.open));
+    updPeople(dt);
+    // interaction
+    curInter = null; if (S.phase === "play" && !ovl && !S.fly) { let bd = 1e9; const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw); for (const it of w.inter) { if (Math.abs(it.y - S.y) > 2.2) continue; const dx = it.x - S.x, dz = it.z - S.z; const d = Math.hypot(dx, dz); if (d > it.r) continue; const facing = d < 1.2 ? 1 : (dx * fx + dz * fz) / d; if (facing < 0.2) continue; const sc = d - facing * 1.5 - (it.kind === "gate" || it.kind === "door" || it.kind === "checkin" ? 1 : 0); if (sc < bd) { bd = sc; curInter = it; } } }
+    if (curInter) { const t = curInter.label(); if (act.textContent !== t) act.textContent = t; act.style.display = "block"; } else act.style.display = "none";
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.classList.remove("show"); }
+    if (S.phase === "play") { updHud(); mmT += dt; if (mmT > 0.1) { mmT = 0; drawMap(mmc, 236, 236, false); } const tg = target(); if (tg && !S.fly) { const wp = waypoint(tg); const d = Math.hypot(wp[0] - S.x, wp[2] - S.z); const ang = Math.atan2(wp[0] - S.x, -(wp[2] - S.z)); const rel = ang + S.yaw; const lvlTxt = wp !== tg ? (wp[1] > 3 || (tg[1] > 3 && S.y < 3) ? "Escalator ↑" : "Escalator") : ""; compass.style.display = ""; compass.replaceChildren(h("span", { cls: "ar", css: "transform:rotate(" + rel + "rad)" }, "⬆️"), (lvlTxt ? lvlTxt + " · " : "") + Math.round(d) + " m"); } else compass.style.display = "none"; }
+    // camera
+    const eyeY = S.fly ? S.y : S.y + 1.62 + (S.phase === "play" && (Math.abs(jvx) + Math.abs(jvy) > 0.1 || keys.KeyW || keys.KeyS) ? Math.sin(S.t * 9) * 0.03 : 0);
+    const asp = W / H; const fov = asp < 1 ? 1.25 : 1.05;
+    const proj = mPersp(fov, asp, S.fly ? 1.0 : 0.12, 32000); const view = mC(mRX(-S.pitch), mRY(-S.yaw), mT(-S.x, -eyeY, -S.z)); const VP = mMul(proj, view);
+    gl.viewport(0, 0, W, H); gl.clearColor(P.fog[0], P.fog[1], P.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    gl.useProgram(prog.p); for (const k of ["aP", "aN", "aC", "aU", "aM"]) gl.enableVertexAttribArray(A[k]);
+    gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0);
+    const sl = Math.hypot(P.sun[0], P.sun[1], P.sun[2]); gl.uniform3f(U.uSun, P.sun[0] / sl, P.sun[1] / sl, P.sun[2] / sl); gl.uniform3fv(U.uSunCol, P.sunCol); gl.uniform3fv(U.uSky, P.sky); gl.uniform3fv(U.uSkyTop, P.skyTop); gl.uniform3fv(U.uGround, P.ground); gl.uniform3fv(U.uFog, P.fog);
+    gl.uniform3f(U.uCam, S.x, eyeY, S.z); gl.uniform1f(U.uFogD, P.fogD); gl.uniform1f(U.uTime, S.t); gl.uniform1f(U.uNight, P.night); gl.uniform1f(U.uSnow, P.snow); gl.uniform1f(U.uWet, P.wet);
+    gl.uniform1f(U.uAlarm, S.alarm ? (0.5 + 0.5 * Math.sin(S.t * 8)) : 0); curTint = "";
+    void lerpP;
+    gl.depthMask(false); draw(skyMesh, mC(mT(S.x, eyeY, S.z), mS(15000, 15000, 15000))); gl.depthMask(true);
+    draw(worldMesh);
+    for (const e of texs) if (!e.alpha && e.mesh) draw(e.mesh);
+    for (const s of w.shops) if (s.mesh && s.open < 0.995) { const top = s.y + s.h; draw(s.mesh, mC(mT(0, top, 0), mS(1, Math.max(0.02, 1 - s.open), 1), mT(0, -top, 0))); }
+    // people
+    const fwx = -Math.sin(S.yaw), fwz = -Math.cos(S.yaw); let r8Det = 0;
+    for (const p of people) {
+      const dx = p.x - S.x, dz = p.z - S.z; const d2 = dx * dx + dz * dz; if (d2 > 110 * 110 && !S.fly) continue; if (S.fly && d2 > 400 * 400) continue;
+      const d = Math.sqrt(d2); if (d > 3 && (dx * fwx + dz * fwz) / d < (asp < 1 ? -0.1 : 0.25)) continue;
+      const base = mC(mT(p.x, p.y + (p.mode === 1 ? -0.4 : 0), p.z), mRY(p.ry), mS(p.h, p.h, p.h));
+      if (d > r8DetR) { draw(PM.lod, base, [p.jacket[0], p.jacket[1], p.jacket[2], 0]); continue; }
+      r8Det++; const sw = p.mode === 0 ? Math.sin(p.ph) * 0.55 : 0; const idle = p.mode >= 2 ? Math.sin(S.t * 1.3 + p.ph) * 0.04 : 0;
+      draw(PM.torso, mC(base, mRZ(idle)), [p.jacket[0], p.jacket[1], p.jacket[2], 0]);
+      draw(PM.hips, base, [p.pants[0], p.pants[1], p.pants[2], 0]); if (p.coat && p.mode !== 1) draw(PM.coat, base, [p.jacket[0] * 0.85, p.jacket[1] * 0.85, p.jacket[2] * 0.85, 0]); if (p.vest) draw(PM.vest, base, [p.vest[0], p.vest[1], p.vest[2], 0]); if (p.pack) draw(PM.pack, base, [p.hatC[0], p.hatC[1], p.hatC[2], 0]); if (p.hat === 1) draw(PM.beanie, base, [p.hatC[0], p.hatC[1], p.hatC[2], 0]); else if (p.hat === 2) draw(PM.cap, base, [0.12, 0.14, 0.22, 0]);
+      draw(PM.head, base, [p.skin[0], p.skin[1], p.skin[2], 0]); if (p.hat !== 1) draw(p.hairL && p.hat === 0 ? PM.hairL : PM.hair, base, [p.hair[0], p.hair[1], p.hair[2], 0]);
+      for (const s of [-1, 1]) { const legA = p.mode === 1 ? -1.45 : sw * s; const pc4                                   = [p.pants[0], p.pants[1], p.pants[2], 0]; if (p.mode === 1) { const hm = mC(base, mT(s * 0.1, 0.86, 0), mRX(legA)); draw(PM.thigh, hm, pc4); draw(PM.shin, mC(hm, mT(0, -0.43, 0), mRX(-legA)), pc4); } else draw(PM.leg, mC(base, mT(s * 0.1, 0.86, 0), mRX(legA)), pc4); const armA = p.mode === 1 ? -0.5 : -sw * s * 0.8; const am = mC(base, mT(s * 0.225, 1.41, 0), mRX(armA), mRZ(s * 0.07)); draw(PM.arm, am, [p.jacket[0], p.jacket[1], p.jacket[2], 0]); draw(PM.hand, am, [p.skin[0], p.skin[1], p.skin[2], 0]); }
+      if (p.bag && p.mode !== 1) draw(PM.bag, mC(base, mT(0.36, 0, 0.42), mRX(p.mode === 0 ? 0.35 : 0)), [p.bag[0], p.bag[1], p.bag[2], 0]);
+    }
+    // ships
+    r8DetR = r8Det > 60 ? Math.max(14, r8DetR * 0.92) : Math.min(38, r8DetR * 1.03);
+    for (const s of ships) { s.x += s.dir * s.v * dt; if (s.x > 4500) s.x = -4500; if (s.x < -4500) s.x = 4500; const by = -1.4 + Math.sin(S.t * 0.6 + s.ph) * 0.35; const m = mC(mT(s.x, by, s.z), mRY(s.dir > 0 ? Math.PI / 2 : -Math.PI / 2), mRZ(Math.sin(S.t * 0.5 + s.ph) * 0.03), mRX(Math.sin(S.t * 0.4 + s.ph) * 0.015)); draw(s.mesh, m); }
+    // dynamic planes: landing & takeoff on 01/19, taxi on apron
+    const dyn                          = [];
+    { const T = (S.t % 140); if (T < 70) { const t = T / 70; let z = -5200 + t * 7000; let y = Math.max(0, (-60 - z) * 0.052); if (z > -60) { const tt = (z + 60) / 1400; z = -60 + 1400 * (1 - Math.pow(1 - Math.min(1, tt), 1.7)); y = 0; } dyn.push({ i: 1, m: mC(mT(RW1.x, y, z), mRY(Math.PI), mRX(y > 0 ? 0.03 : 0)) }); }
+      else { const t = (T - 70) / 70; const dist = 2400 * t * t * 1.3; const z = -280 + dist; const y = Math.max(0, (dist - 1600) * 0.13); dyn.push({ i: 0, m: mC(mT(RW1.x, y, z), mRY(Math.PI), mRX(y > 0 ? -Math.min(0.17, y * 0.004) : 0)) }); }
+      const tx = ((S.t * 9) % 1300) - 290; const tx2 = tx < 590 ? tx : 590 - (tx - 590); dyn.push({ i: 2, m: mC(mT(Math.min(tx2, 600), 0, -280), mRY(tx < 590 ? -Math.PI / 2 : Math.PI / 2)) }); }
+    for (const d of dyn) draw(dynPlanes[d.i].mesh, d.m);
+    // transparent pass
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -4);
+    for (const e of texs) if (e.alpha && e.mesh) draw(e.mesh);
+    for (const d of dyn) for (const dc of dynPlanes[d.i].decals) { gl.bindTexture(gl.TEXTURE_2D, dc.tex); draw(dc.mesh, d.m); }
+    for (const s of ships) { draw(wakeMesh, mC(mT(s.x, -1.15, s.z), mRY(s.dir > 0 ? Math.PI / 2 : -Math.PI / 2), mT(0, 0, -s.L * 0.45)), [1, 1, 1, 0], 0.8); }
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    draw(glassMesh, I4, [1, 1, 1, 0], 1);
+    // points
+    gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(lprog.p); for (const k of ["aP", "aN", "aC", "aU", "aM"]) gl.disableVertexAttribArray(A[k]);
+    const LA = lprog.a, LU = lprog.u; for (const k of ["aP", "aC", "aS", "aPh"]) gl.enableVertexAttribArray(LA[k]);
+    gl.uniformMatrix4fv(LU.uVP, false, VP); gl.uniform3f(LU.uCam, S.x, eyeY, S.z); gl.uniform1f(LU.uScale, H / 900 * 1.0); gl.uniform1f(LU.uTime, S.t); gl.uniform1f(LU.uNight, P.night); gl.uniform1f(LU.uAlarm, S.alarm ? 1 : 0); gl.uniform1f(LU.uFogD, P.fogD);
+    const lp = (buf             , n        ) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.vertexAttribPointer(LA.aP, 3, gl.FLOAT, false, 36, 0); gl.vertexAttribPointer(LA.aC, 4, gl.FLOAT, false, 36, 12); gl.vertexAttribPointer(LA.aS, 1, gl.FLOAT, false, 36, 28); gl.vertexAttribPointer(LA.aPh, 1, gl.FLOAT, false, 36, 32); gl.drawArrays(gl.POINTS, 0, n); };
+    lp(lightBuf, lightCount);
+    if (P.snow > 0) { for (let i = 0; i < SNOW; i++) { let y = snowP[i * 3 + 1] - dt * 3.2; let x = snowP[i * 3] + Math.sin(S.t + i) * dt * 1.5 + dt * 2; let z = snowP[i * 3 + 2]; if (y < -2) y += 30; if (x > 30) x -= 60; snowP[i * 3] = x; snowP[i * 3 + 1] = y; const o = i * 9; snowArr[o] = S.x + x; snowArr[o + 1] = eyeY - 6 + y; snowArr[o + 2] = S.z + z; snowArr[o + 3] = 0.9; snowArr[o + 4] = 0.92; snowArr[o + 5] = 0.95; snowArr[o + 6] = 7; snowArr[o + 7] = 9; snowArr[o + 8] = 0; } gl.bindBuffer(gl.ARRAY_BUFFER, snowBuf); gl.bufferData(gl.ARRAY_BUFFER, snowArr, gl.DYNAMIC_DRAW); lp(snowBuf, SNOW); }
+    for (const k of ["aP", "aC", "aS", "aPh"]) gl.disableVertexAttribArray(LA[k]);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  const hash = (typeof location !== "undefined" ? location.hash : "") || "";
+  if (hash.indexOf("shot=") >= 0) { const m = /shot=([a-z0-9]+)/.exec(hash); const k = m ? m[1] : ""; start(k === "explore" || k === "front" || k === "night" || k === "fly" || k === "snow" ? "explore" : "mission"); toastT = 0.01;
+    const spots                           = { checkin: [-44, 0, -24, 0.05, 0.05], security: [-28, L2, 37, 1.1, -0.05], hall: [32, L2, 21, 0.58, 0.16], pier: [-38, L2, -55, 0, 0.2], front: [-48.2, 0, 84, 0, 0.07], gate: [118, L2, -34, 0.2, 0.0], dgates: [-60, 0, -186, -1.4, 0.0], explore: [-55, 0, 70, 0, 0.08], night: [-18, 2.2, 122, -0.12, 0.12], sculpt: [-62, 2.2, 122, 0.55, 0.1], fly: [-420, 330, -380, -2.415, -0.3], snow: [250, L2, -28, 0.6, -0.05], bridge: [107, 4.6, -56, 0.4, -0.05], arrivals: [60, 0, 8, 0.585, 0.08], reclaim: [44, 0, -25, 0.33, 0.04], arrsigns: [40, 0, -24, -2.677, 0.12], arrsigns2: [48, 0, 10.5, 0.0, 0.17], dgates2: [10, 0, -184.6, 1.5708, 0.05], shops: [6, L2, 14, 3.0, 0.0], elda: [-23, L2, -27, 0.25, 0.04], lagoon: [-7.9, L2, 12.5, 3.1416, 0.05], tratt: [43, L2, -13, -1.5708, 0.06], shops2: [-8, L2, -24, 0.0, 0.02], advert: [36, 0, 24, -1.57, 0.07], tower: [380, 25, 60, -0.6, 0.0] };
+    toastEl.classList.remove("show"); shotLock = 30; const r8GS = (kk        )                       => { if (kk.indexOf("gs") !== 0) return undefined; const gg = w.gates.find(q => q.id === kk.slice(2).toUpperCase()); if (!gg) return undefined; let fx = gg.door[0] - gg.x, fz = gg.door[2] - gg.z; if (Math.abs(fz) > Math.abs(fx)) { fx = 0; fz = Math.sign(fz); } else { fz = 0; fx = Math.sign(fx); } return [gg.x - fx * 9.0, gg.y, gg.z - fz * 9.0, Math.atan2(-fx, -fz), 0.2]; }; const sp = spots[k] || r8GS(k); if (sp) { S.x = sp[0]; S.y = sp[1]; S.z = sp[2]; S.yaw = sp[3]; S.pitch = sp[4]; } if (k === "night") S.preset = 2; if (k === "snow") S.preset = 3; if (k === "fly") { S.fly = true; S.preset = 0; } if (k === "hall") S.preset = 0;
+    if (k === "title") title(); (window       ).__S = S; (window       ).__w = w;
+  } else title();
+  raf = requestAnimationFrame(frame);
+  return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); if (siren) { try { siren.stop(); } catch (e) { /* */ } } try { if (ac) void ac.close(); } catch (e) { /* */ } host.replaceChildren(); };
+}
+
+;(window       ).startGame = startGame;

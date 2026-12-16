@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#13204a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Keflavík Airport">
+<meta name="application-name" content="Keflavík Airport">
+<title>Keflavík Airport 3D</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<style>
+html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:none}
+#game{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh}
+#err{display:none;position:fixed;left:0;right:0;top:0;z-index:999;background:#300;color:#fbb;font:12px/1.3 monospace;white-space:pre-wrap;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<pre id="err"></pre>
+<script>window.addEventListener('error',function(e){var el=document.getElementById('err');el.style.display='block';el.textContent+=(e.message||'Error')+'\n';});</script>
+<script src="engine.js?v=8"></script>
+<script>
+try { window.startGame(document.getElementById('game')); }
+catch (e) { var el=document.getElementById('err'); el.style.display='block'; el.textContent='Could not start: '+e.message; }
+document.addEventListener('gesturestart',function(e){e.preventDefault();});
+</script>
+</body>
+</html>
