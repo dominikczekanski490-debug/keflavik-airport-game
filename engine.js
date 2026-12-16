@@ -193,14 +193,14 @@ function mkMesh(gl                       , mb    , tex                      = nu
 function mkTex(gl                       , cv                   )               {
   const t = gl.createTexture()                ; gl.bindTexture(gl.TEXTURE_2D, t);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
-  const pot = (cv.width & (cv.width - 1)) === 0 && (cv.height & (cv.height - 1)) === 0; if (pot) gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, r9Pot(cv));
+  const pot = true; gl.generateMipmap(gl.TEXTURE_2D); { const an = gl.getExtension("EXT_texture_filter_anisotropic") || gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pot ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return t;
 }
 function updTex(gl                       , t              , cv                   ) {
-  gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); if ((cv.width & (cv.width - 1)) === 0 && (cv.height & (cv.height - 1)) === 0) gl.generateMipmap(gl.TEXTURE_2D);
+  gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, r9Pot(cv)); gl.generateMipmap(gl.TEXTURE_2D);
 }
 function cnv(w        , h        )                                                { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")                            ]; }
 
@@ -627,7 +627,7 @@ function seatRow(w       , x        , y        , z        , n        , ry       
   const cs = Math.abs(Math.cos(ry)); const hx = cs > 0.5 ? n * 0.3 : 0.4, hz = cs > 0.5 ? 0.4 : n * 0.3; w.col(x - hx, z - hz, x + hx, z + hz, y, y + 0.9);
 }
 function stanchions(w       , pts            , y        ) {
-  for (let i = 0; i < pts.length; i++) { const [x, z] = pts[i]; w.mb.cylY(x, z, y, y + 0.95, 0.04, 6, C.steel, 19); w.mb.disc(x, y + 0.01, z, 0.18, 8, C.steel, 19); if (i > 0) { const [px, pz] = pts[i - 1]; w.mb.quad([px, y + 0.82, pz], [x, y + 0.82, z], [x, y + 0.9, z], [px, y + 0.9, pz], hex("#c8102e"), 0); } }
+  for (let i = 0; i < pts.length; i++) { const [x, z] = pts[i]; w.mb.cylY(x, z, y, y + 0.97, 0.032, 8, hex("#c9ced3"), 19); w.mb.cylY(x, z, y, y + 0.03, 0.17, 12, hex("#9aa0a6"), 19); w.mb.cylY(x, z, y + 0.9, y + 0.99, 0.045, 8, hex("#2a2c30"), 19); if (i > 0) { const [px, pz] = pts[i - 1]; const dx = x - px, dz = z - pz, L = Math.hypot(dx, dz) || 1; const nx = -dz / L * 0.004, nz = dx / L * 0.004; for (const s of [-1, 1]) { w.mb.quad([px + nx * s, y + 0.83, pz + nz * s], [x + nx * s, y + 0.83, z + nz * s], [x + nx * s, y + 0.93, z + nz * s], [px + nx * s, y + 0.93, pz + nz * s], hex("#1c2440"), 0); w.mb.quad([px + nx * s * 1.2, y + 0.865, pz + nz * s * 1.2], [x + nx * s * 1.2, y + 0.865, z + nz * s * 1.2], [x + nx * s * 1.2, y + 0.895, z + nz * s * 1.2], [px + nx * s * 1.2, y + 0.895, pz + nz * s * 1.2], hex("#c8102e"), 0); } } }
 }
 function boardUnit(w       , kind        , x        , y        , z        , face        , s = 1) {
   const tall = kind === "boardT"; const bw = (tall ? 1.5 : 3.4) * s, bh = (tall ? 2.75 : 2.1) * s;
@@ -979,11 +979,115 @@ function r8Exit()                    {
 function r8Kef()                    { const [cv, c] = cnv(512, 256); c.fillStyle = "#121315"; c.fillRect(0, 0, 512, 256); c.fillStyle = "#fff"; font(c, 170, 500); c.textAlign = "center"; c.fillText("KEF", 256, 190); return cv; }
 function r8Dot()                    { const [cv, c] = cnv(128, 128); c.clearRect(0, 0, 128, 128); const g = c.createRadialGradient(64, 64, 10, 64, 64, 62); g.addColorStop(0, "#ffffff"); g.addColorStop(0.85, "#fff4fb"); g.addColorStop(1, "rgba(255,200,240,0)"); c.fillStyle = g; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); return cv; }
 
+
+// ===== round 9: signage, duty free art, check-in helpers =====
+const R9                                                  = { q: [], t: [], s: [] };
+                                                            
+function r9Arrow(c                          , x        , y        , s        , a        ) {
+  // a: u d l r (screen space)
+  const rot = a === "u" ? 0 : a === "r" ? Math.PI / 2 : a === "d" ? Math.PI : -Math.PI / 2;
+  c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = "#ffffff"; c.beginPath();
+  c.moveTo(0, -s * 0.5); c.lineTo(s * 0.42, -s * 0.06); c.lineTo(s * 0.14, -s * 0.06); c.lineTo(s * 0.14, s * 0.5); c.lineTo(-s * 0.14, s * 0.5); c.lineTo(-s * 0.14, -s * 0.06); c.lineTo(-s * 0.42, -s * 0.06); c.closePath(); c.fill(); c.restore();
+}
+function r9Icon(c                          , k        , x        , y        , r        ) {
+  const col                         = { A: "#e4235a", C: "#95cf1f", D: "#1f7fe8" };
+  if (col[k]) { c.fillStyle = col[k]; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.fillStyle = k === "C" ? "#14300a" : "#fff"; font(c, r * 1.25, 800); c.textAlign = "center"; c.fillText(k, x, y + r * 0.44); c.textAlign = "left"; return; }
+  c.strokeStyle = "#fff"; c.fillStyle = "#fff"; c.lineWidth = r * 0.1; c.beginPath(); c.arc(x, y, r * 0.95, 0, 7); c.stroke();
+  c.save(); c.translate(x, y); const s = r * 0.55;
+  if (k === "plane") { c.rotate(-0.6); c.beginPath(); c.moveTo(0, -s * 1.1); c.lineTo(s * 0.14, -s * 0.2); c.lineTo(s, s * 0.25); c.lineTo(s, s * 0.45); c.lineTo(s * 0.14, s * 0.2); c.lineTo(s * 0.12, s * 0.75); c.lineTo(s * 0.38, s * 0.98); c.lineTo(-s * 0.38, s * 0.98); c.lineTo(-s * 0.12, s * 0.75); c.lineTo(-s * 0.14, s * 0.2); c.lineTo(-s, s * 0.45); c.lineTo(-s, s * 0.25); c.lineTo(-s * 0.14, -s * 0.2); c.closePath(); c.fill(); }
+  else if (k === "bag") { c.fillRect(-s * 0.7, -s * 0.35, s * 1.4, s * 1.1); c.fillStyle = "#13204a"; c.fillRect(-s * 0.3, -s * 0.75, s * 0.6, s * 0.4); c.fillStyle = "#fff"; c.fillRect(-s * 0.3, -s * 0.75, s * 0.6, s * 0.1); c.fillRect(-s * 0.3, -s * 0.75, s * 0.1, s * 0.4); c.fillRect(s * 0.2, -s * 0.75, s * 0.1, s * 0.4); }
+  else if (k === "car") { c.fillRect(-s * 0.9, -s * 0.1, s * 1.8, s * 0.55); c.beginPath(); c.moveTo(-s * 0.55, -s * 0.1); c.lineTo(-s * 0.35, -s * 0.55); c.lineTo(s * 0.35, -s * 0.55); c.lineTo(s * 0.55, -s * 0.1); c.fill(); c.fillStyle = "#13204a"; c.beginPath(); c.arc(-s * 0.5, s * 0.5, s * 0.2, 0, 7); c.arc(s * 0.5, s * 0.5, s * 0.2, 0, 7); c.fill(); }
+  else if (k === "exit") { c.fillRect(-s * 0.15, -s * 0.9, s * 0.95, s * 1.8); c.fillStyle = "#13204a"; c.fillRect(0, -s * 0.75, s * 0.65, s * 1.5); c.fillStyle = "#fff"; c.beginPath(); c.arc(-s * 0.55, -s * 0.55, s * 0.18, 0, 7); c.fill(); c.fillRect(-s * 0.68, -s * 0.35, s * 0.25, s * 0.7); c.fillRect(-s * 0.95, -s * 0.2, s * 0.6, s * 0.12); c.fillRect(-s * 0.7, s * 0.3, s * 0.12, s * 0.55); c.fillRect(-s * 0.48, s * 0.3, s * 0.12, s * 0.55); }
+  else if (k === "sec") { c.fillRect(-s * 0.8, -s * 0.8, s * 0.2, s * 1.6); c.fillRect(s * 0.6, -s * 0.8, s * 0.2, s * 1.6); c.fillRect(-s * 0.8, -s * 0.8, s * 1.6, s * 0.2); c.beginPath(); c.arc(0, -s * 0.25, s * 0.17, 0, 7); c.fill(); c.fillRect(-s * 0.13, -s * 0.05, s * 0.26, s * 0.85); }
+  else if (k === "desk") { c.fillRect(-s * 0.9, 0, s * 1.8, s * 0.2); c.fillRect(-s * 0.9, 0, s * 0.2, s * 0.8); c.fillRect(s * 0.7, 0, s * 0.2, s * 0.8); c.beginPath(); c.arc(0, -s * 0.6, s * 0.2, 0, 7); c.fill(); c.fillRect(-s * 0.25, -s * 0.38, s * 0.5, s * 0.38); }
+  else if (k === "lift") { c.font = "bold " + Math.round(s * 1.5) + "px sans-serif"; c.textAlign = "center"; c.fillText("⇅", 0, s * 0.5); c.textAlign = "left"; }
+  else if (k === "wc") { c.font = "bold " + Math.round(s * 1.2) + "px sans-serif"; c.textAlign = "center"; c.fillText("WC", 0, s * 0.42); c.textAlign = "left"; }
+  else { c.font = "bold " + Math.round(s * 1.3) + "px sans-serif"; c.textAlign = "center"; c.fillText(k, 0, s * 0.45); c.textAlign = "left"; }
+  c.restore();
+}
+function r9DirCv(rows         , arrows          , wpx = 1024)                    {
+  const RH = 190; const [cv, c] = cnv(wpx, RH * rows.length);
+  c.fillStyle = "#142456"; c.fillRect(0, 0, wpx, RH * rows.length);
+  rows.forEach((r, i) => {
+    const y0 = i * RH; if (i > 0) { c.fillStyle = "rgba(255,255,255,0.28)"; c.fillRect(24, y0, wpx - 48, 3); }
+    const a = arrows[i]; const right = a === "r"; let x = 34;
+    if (a && !right) { r9Arrow(c, x + 56, y0 + RH / 2, 110, a); x += 132; }
+    for (const k of r.b ? r.b.split(",") : []) { r9Icon(c, k, x + 58, y0 + RH / 2, 54); x += 126; }
+    x += 14; const maxW = wpx - x - (right ? 160 : 30);
+    c.fillStyle = "#fff"; font(c, r.s ? 66 : 76, 700); fitText(c, r.t, x, y0 + (r.s ? 92 : 118), maxW);
+    if (r.s) { c.fillStyle = "#c9d5ff"; font(c, 46, 500); fitText(c, r.s, x, y0 + 152, maxW); }
+    if (right) r9Arrow(c, wpx - 90, y0 + RH / 2, 110, "r");
+  });
+  return cv;
+}
+function r9ArrowFor(dir        , face        )         {
+  if (dir === "up") return "u"; if (dir === "down") return "d"; if (dir === "") return "";
+  const m                                         = { s: { "+x": "r", "-x": "l", "-z": "u", "+z": "d" }, n: { "+x": "l", "-x": "r", "+z": "u", "-z": "d" }, e: { "+z": "l", "-z": "r", "-x": "u", "+x": "d" }, w: { "+z": "r", "-z": "l", "+x": "u", "-x": "d" } };
+  return m[face][dir] || "";
+}
+// overhead hanging sign, two-sided; axis = sign plane normal ("x" or "z"). back rows optional
+function r9Hang(w       , key        , rows         , x        , y        , z        , axis        , width        , back                 = null, ceilY = -1) {
+  const fA = axis === "z" ? "s" : "e", fB = axis === "z" ? "n" : "w"; const rh = width * 190 / 1024; const H = rh * rows.length; void H; const bRows = back || rows; const HB = rh * bRows.length; const HH = Math.max(H, HB);
+  if (axis === "z") w.mb.cb(x, y, z, width + 0.12, HH + 0.12, 0.16, hex("#0e1840"), 1); else w.mb.cb(x, y, z, 0.16, HH + 0.12, width + 0.12, hex("#0e1840"), 1);
+  const off = 0.085;
+  w.panel("r9s_" + key + "_a", () => r9DirCv(rows, rows.map(r => r9ArrowFor(r.d, fA))), axis === "z" ? x : x + off, y, axis === "z" ? z + off : z, width, H, fA);
+  w.panel("r9s_" + key + "_b", () => r9DirCv(bRows, bRows.map(r => r9ArrowFor(r.d, fB))), axis === "z" ? x : x - off, y, axis === "z" ? z - off : z, width, HB, fB);
+  if (ceilY > 0) for (const o of [-width * 0.38, width * 0.38]) w.mb.cb(axis === "z" ? x + o : x, (y + HH / 2 + ceilY) / 2, axis === "z" ? z : z + o, 0.05, ceilY - y - HH / 2, 0.05, C.steel, 19);
+}
+function r9DFSign()                    {
+  const [cv, c] = cnv(2048, 256); const g = c.createLinearGradient(0, 0, 2048, 0); g.addColorStop(0, "#1f49e6"); g.addColorStop(0.45, "#3a63f0"); g.addColorStop(0.72, "#7f6fe0"); g.addColorStop(0.86, "#f0607a"); g.addColorStop(1, "#ff3d4a"); c.fillStyle = g; c.fillRect(0, 0, 2048, 256);
+  const hl = c.createLinearGradient(0, 0, 0, 256); hl.addColorStop(0, "rgba(255,255,255,0.18)"); hl.addColorStop(0.5, "rgba(255,255,255,0)"); c.fillStyle = hl; c.fillRect(0, 0, 2048, 256);
+  c.fillStyle = "#fff"; font(c, 50, 600); c.textAlign = "center"; c.fillText("Úrvalið er", 230, 112); c.fillText("einstakt", 230, 170);
+  c.save(); c.translate(560, 128); c.beginPath(); c.moveTo(-40, -70); c.lineTo(30, -70); c.lineTo(60, -20); c.lineTo(10, -20); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-40, -60); c.lineTo(0, 0); c.lineTo(-40, 60); c.closePath(); c.fill(); c.beginPath(); c.moveTo(10, -10); c.lineTo(60, -10); c.lineTo(20, 70); c.lineTo(-20, 70); c.closePath(); c.fill(); c.restore();
+  font(c, 118, 700); c.textAlign = "left"; c.fillText("ÍSLAND", 650, 170); const wI = c.measureText("ÍSLAND").width; font(c, 118, 500); c.fillText(" Duty Free", 650 + wI, 170);
+  c.textAlign = "center"; font(c, 54, 500); c.save(); c.transform(1, 0, -0.18, 1, 0, 0); c.fillText("Discover", 1850 + 25, 112); c.fillText("unique", 1850 + 32, 172); c.restore(); c.textAlign = "left";
+  return cv;
+}
+function r9DFPillar(isl         )                    {
+  const [cv, c] = cnv(512, 1024); const g = c.createLinearGradient(0, 0, 0, 1024); g.addColorStop(0, "#1e63e8"); g.addColorStop(0.6, "#5aa3f5"); g.addColorStop(1, "#bfe0ff"); c.fillStyle = g; c.fillRect(0, 0, 512, 1024);
+  c.fillStyle = "rgba(255,255,255,0.92)"; for (const [x, y, r] of [[60, 820, 90], [150, 860, 110], [300, 880, 120], [440, 840, 100], [100, 950, 120], [380, 960, 130], [420, 520, 60], [470, 560, 70], [40, 600, 50]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+  c.fillStyle = "#ff3d55"; c.beginPath(); c.moveTo(0, 760); c.lineTo(150, 700); c.lineTo(170, 1024); c.lineTo(0, 1024); c.fill();
+  c.fillStyle = "#fff"; font(c, 30, 700); c.fillText("◆ ÍSLAND Duty Free", 34, 70);
+  font(c, 54, 600); const L = isl ? ["Gríptu smá", "góðgæti", "í leiðinni"] : ["Pick up", "something", "delicious"]; L.forEach((t, i) => c.fillText(t, 34, 160 + i * 60));
+  // man holding products
+  const mx = 330; c.fillStyle = "#3b5a2e"; c.beginPath(); c.moveTo(mx - 95, 1024); c.lineTo(mx - 85, 560); c.quadraticCurveTo(mx, 500, mx + 85, 560); c.lineTo(mx + 95, 1024); c.fill();
+  c.fillStyle = "#e7b58f"; c.fillRect(mx - 18, 470, 36, 50); c.beginPath(); c.ellipse(mx, 430, 46, 56, 0, 0, 7); c.fill(); c.fillStyle = "#6b4a2a"; c.beginPath(); c.ellipse(mx, 392, 48, 28, 0, Math.PI, 0); c.fill();
+  c.fillStyle = "#1d1d1d"; c.fillRect(mx - 22, 425, 14, 6); c.fillRect(mx + 8, 425, 14, 6); c.fillStyle = "#b55a4a"; c.fillRect(mx - 14, 470, 28, 5);
+  c.fillStyle = "#efe7d6"; c.beginPath(); c.moveTo(mx - 20, 520); c.lineTo(mx, 600); c.lineTo(mx + 20, 520); c.fill();
+  c.fillStyle = "#c8c2b2"; c.save(); c.translate(mx - 10, 640); c.rotate(-0.25); c.beginPath(); c.ellipse(0, 0, 120, 34, 0, 0, 7); c.fill(); c.fillStyle = "#8d887c"; c.fillRect(100, -30, 30, 60); c.restore();
+  c.fillStyle = "#e7b58f"; c.beginPath(); c.arc(mx - 110, 660, 22, 0, 7); c.arc(mx + 90, 615, 22, 0, 7); c.fill();
+  return cv;
+}
+function r9Txt(t        , bg        , fg        , wpx = 1024, hpx = 256, fs = 150, f = "700", sub = "")                    { const [cv, c] = cnv(wpx, hpx); c.fillStyle = bg; c.fillRect(0, 0, wpx, hpx); c.fillStyle = fg; font(c, fs, Number(f)); c.textAlign = "center"; fitText(c, t, wpx / 2, sub ? hpx * 0.56 : hpx * 0.5 + fs * 0.36, wpx * 0.9); c.textAlign = "left"; if (sub) { font(c, fs * 0.36, 500); c.textAlign = "center"; c.fillText(sub, wpx / 2, hpx * 0.86); c.textAlign = "left"; } return cv; }
+function r9Pair(a        , b        )                    { const [cv, c] = cnv(256, 256); c.fillStyle = "#101113"; c.fillRect(0, 0, 256, 256); c.fillStyle = "#fff"; font(c, 92, 500); c.textAlign = "center"; c.fillText(String(a), 128, 112); c.fillRect(70, 130, 116, 4); c.fillText(String(b), 128, 224); c.textAlign = "left"; return cv; }
+function r9KefScreen()                    { const [cv, c] = cnv(512, 288); c.fillStyle = "#f7f7f5"; c.fillRect(0, 0, 512, 288); c.fillStyle = "#f08a1c"; c.beginPath(); c.arc(256, 112, 60, 0, 7); c.fill(); c.strokeStyle = "#f7f7f5"; c.lineWidth = 6; for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(256 + i * 18, 56); c.quadraticCurveTo(256 + i * 26, 112, 256 + i * 18, 168); c.stroke(); } c.fillStyle = "#30343a"; font(c, 40, 700); c.textAlign = "center"; c.fillText("KEFLAVIK", 256, 222); font(c, 30, 500); c.fillText("AIRPORT", 256, 258); c.textAlign = "left"; return cv; }
+function r9Welcome()                    { const [cv, c] = cnv(512, 288); const g = c.createLinearGradient(0, 0, 512, 288); g.addColorStop(0, "#bfe6f5"); g.addColorStop(1, "#7cc7e6"); c.fillStyle = g; c.fillRect(0, 0, 512, 288); c.fillStyle = "#0d3a5a"; font(c, 34, 700); c.fillText("Velkomin · Welcome", 30, 70); font(c, 24, 500); c.fillText("Bag drop · Check-in", 30, 120); c.fillText("Have passport ready", 30, 160); c.fillStyle = "#fff"; c.fillRect(30, 200, 452, 4); font(c, 22, 600); c.fillStyle = "#0d3a5a"; c.fillText("Max 23 kg  ·  Hámark 23 kg", 30, 248); return cv; }
+
+function r9AllGates()                    { const [cv, c] = cnv(1024, 148); c.fillStyle = "#121315"; c.fillRect(0, 0, 1024, 148); r9Arrow(c, 70, 74, 92, "u"); c.fillStyle = "#fff"; font(c, 44, 600); c.fillText("Öll hlið", 140, 62); font(c, 44, 400); c.fillText("All gates", 140, 116); font(c, 104, 800); c.fillText("A C D", 560, 112); return cv; }
+
+const r9PotC = new WeakMap                                      ();
+function r9Pot(cv                   )                    { const p2 = (n        ) => { let p = 1; while (p < n) p *= 2; return Math.min(2048, p); }; const W = p2(cv.width), H = p2(cv.height); if (W === cv.width && H === cv.height) return cv; let t = r9PotC.get(cv); if (!t) { t = document.createElement("canvas"); t.width = W; t.height = H; r9PotC.set(cv, t); } const c = t.getContext("2d")                            ; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.clearRect(0, 0, W, H); c.drawImage(cv, 0, 0, W, H); return t; }
+function r9Checkin(c                          , num        , al        , open         ) {
+  const W = 512, H = 256; const a = AIRLINES[al] || AIRLINES.Icelandair; const brand                         = { Icelandair: "#0b2a6f", PLAY: "#e4235a", easyJet: "#ff6600", "Wizz Air": "#c6007e", Finnair: "#0b1560", SAS: "#000a52", Neos: "#1d3f8f", Delta: "#0b1f4b" };
+  c.fillStyle = open ? (brand[al] || "#0b2a6f") : "#161a24"; c.fillRect(0, 0, W, H);
+  c.fillStyle = "#ffffff"; rr(c, 14, 16, 112, 112, 14); c.fill(); c.fillStyle = "#111"; font(c, 74, 800); c.textAlign = "center"; c.fillText(String(num), 70, 98); c.textAlign = "left";
+  if (open) { tailMark(c, al, 146, 22, 54); c.fillStyle = "#fff"; font(c, 54, 800); fitText(c, a.name === "Play" ? "PLAY" : a.name, 214, 72, 284); font(c, 26, 600); c.fillStyle = "rgba(255,255,255,0.85)"; fitText(c, num >= 21 && num <= 24 ? "Economy · Saga Premium" : "Check-in · Bag drop", 214, 112, 284); }
+  else { c.fillStyle = "#8b93a8"; font(c, 46, 700); c.fillText("Lokað · Closed", 150, 92); }
+  c.fillStyle = open ? "#ffffff" : "#232838"; c.fillRect(0, 146, W, 110);
+  if (open) { const fl = mkFlights().filter(f => f.airline === al).slice(0, 2); c.fillStyle = "#111"; font(c, 22, 700); c.fillText("Flight", 18, 174); c.fillText("To", 140, 174); c.fillText("Time", 420, 174); fl.forEach((f, i) => { const y = 210 + i * 36; c.fillStyle = "#0b2a6f"; font(c, 30, 800); c.fillText(f.code, 18, y); c.fillStyle = "#111"; font(c, 30, 700); fitText(c, f.dest, 140, y, 260); c.fillText(hm(f.time), 420, y); }); if (!fl.length) { c.fillStyle = "#111"; font(c, 30, 700); c.fillText("All flights today", 18, 214); } }
+  else { c.fillStyle = "#8b93a8"; font(c, 26, 600); c.fillText("Please use another desk", 18, 210); }
+}
+function r9Belt(num        )                    { const [cv, c] = cnv(1024, 512); const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, "#1d3cc0"); g.addColorStop(1, "#2346d0"); c.fillStyle = g; c.fillRect(0, 0, 1024, 512); c.fillStyle = "#13204a"; c.fillRect(0, 0, 1024, 120); c.fillStyle = "#ffd23a"; rr(c, 24, 18, 140, 84, 14); c.fill(); c.fillStyle = "#13204a"; font(c, 72, 800); c.textAlign = "center"; c.fillText(num, 94, 88); c.textAlign = "left"; c.fillStyle = "#fff"; font(c, 54, 800); c.fillText("Færiband · Belt " + num, 190, 80);
+  const R = num === "3" ? [["FI631", "Boston", "Bags arriving"], ["FI603", "Toronto", "Expected 06:05"]] : [["FI613", "New York JFK", "Bags arriving"], ["OG112", "Washington", "Expected 06:20"]];
+  c.fillStyle = "#cfe0ff"; font(c, 30, 700); c.fillText("Flight", 40, 170); c.fillText("From", 260, 170); c.fillText("Status", 640, 170);
+  R.forEach((r, i) => { const y = 250 + i * 90; c.fillStyle = i ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.13)"; c.fillRect(20, y - 58, 984, 80); tailMark(c, r[0].indexOf("OG") === 0 ? "PLAY" : "Icelandair", 40, y - 44, 48); c.fillStyle = "#fff"; font(c, 46, 800); c.fillText(r[0], 100, y); fitText(c, r[1], 300, y, 320); c.fillStyle = r[2] === "Bags arriving" ? "#7dffb0" : "#ffffff"; fitText(c, r[2], 640, y, 360); });
+  c.fillStyle = "#13204a"; c.fillRect(0, 452, 1024, 60); c.fillStyle = "#fff"; font(c, 28, 600); c.fillText("Velkomin til Íslands · Welcome to Iceland", 40, 492); return cv; }
+
 function buildWorld(w       , rng              ) {
   const mb = w.mb; const T0 = -50, T1 = 40, X0 = -80, X1 = 80;
   // ---------------- MAIN TERMINAL LEVEL 1 ----------------
-  interiorBox(w, X0, T0, -2, T1, 0, L1C, C.terr, 2, "Departures Check-in · Level 1", true);
-  interiorBox(w, -2, T0, 22, T1, 0, L1C, C.terr, 2, "Central Hall · Level 1", true);
+  interiorBox(w, X0, T0, -2, T1, 0, L1C, hex("#b7b4ae"), 2, "Arrivals Hall West · Level 1", true);
+  interiorBox(w, -2, T0, 22, T1, 0, L1C, hex("#b7b4ae"), 2, "Arrivals Hall · Level 1", true);
   interiorBox(w, 22, -12, X1, T1, 0, L1C, hex("#a9abac"), 2, "Arrivals Hall · Level 1", true);
   interiorBox(w, 22, T0, X1, -12, 0, L1C, hex("#9c9fa1"), 2, "Baggage Reclaim · Level 1", true);
   // slab between levels
@@ -992,10 +1096,10 @@ function buildWorld(w       , rng              ) {
   // exterior walls L1 (south glass with doors C, exit; west door B; east door E)
   const sGaps = [[-58, -52], [46, 52]];
   let px = X0; for (const g of sGaps) { w.glassWall(px, T1, g[0], T1, 0, 12, C.dark, 3); px = g[1]; } w.glassWall(px, T1, X1, T1, 0, 12, C.dark, 3);
-  for (const g of sGaps) { mb.box(g[0], 3.2, T1 - 0.3, g[1], 3.7, T1 + 0.3, C.dark, 0); w.glass.box(g[0], 3.7, T1 - 0.04, g[1], 12, T1 + 0.04, C.glass, IN + 7); for (let gx = g[0]; gx <= g[1] + 0.01; gx += (g[1] - g[0]) / 3) mb.box(gx - 0.06, 3.7, T1 - 0.1, gx + 0.06, 12, T1 + 0.1, C.bronze, 19); for (const gy of [6.5, 9.3]) mb.box(g[0], gy - 0.05, T1 - 0.1, g[1], gy + 0.05, T1 + 0.1, C.bronze, 19); w.panel("doorC" + g[0], () => drawSign("text", (g[0] < 0 ? "C  Departures · Brottfarir" : "Exit · Taxi · Flybus") + "|#141619|#ffffff"), (g[0] + g[1]) / 2, 3.6, T1 + 0.35, 6, 0.9, "s"); }
-  w.glassWall(X0, T0, X0, -6, 0, L1C, C.dark, 3); w.glassWall(X0, 6, X0, T1, 0, L1C, C.dark, 3); mb.box(X0 - 0.3, 3.2, -6, X0 + 0.3, L1C, 6, C.dark, 0);
-  w.solid(X0 - 0.4, L1C, T0, X0, 12, T1, C.conc, 12);
-  w.solid(X1, 0, T0, X1 + 0.4, L1C, 4, C.conc, IN + 12); w.solid(X1, 0, 14, X1 + 0.4, L1C, T1, C.conc, IN + 12); w.solid(X1, L1C, T0, X1 + 0.4, 12, T1, C.conc, 12); mb.box(X1, 3.2, 4, X1 + 0.4, L1C, 14, C.dark, 0);
+  for (const g of sGaps) { mb.box(g[0], 3.2, T1 - 0.3, g[1], 3.7, T1 + 0.3, C.dark, 0); w.glass.box(g[0], 3.7, T1 - 0.04, g[1], 12, T1 + 0.04, C.glass, IN + 7); for (let gx = g[0]; gx <= g[1] + 0.01; gx += (g[1] - g[0]) / 3) mb.box(gx - 0.06, 3.7, T1 - 0.1, gx + 0.06, 12, T1 + 0.1, C.bronze, 19); for (const gy of [6.5, 9.3]) mb.box(g[0], gy - 0.05, T1 - 0.1, g[1], gy + 0.05, T1 + 0.1, C.bronze, 19); w.panel("doorC" + g[0], () => drawSign("text", (g[0] < 0 ? "C  Arrivals · Exit · Komur" : "Exit · Taxi · Flybus") + "|#141619|#ffffff"), (g[0] + g[1]) / 2, 3.6, T1 + 0.35, 6, 0.9, "s"); }
+  w.glassWall(X0, T0, X0, -6, 0, L1C, C.dark, 3); w.glassWall(X0, 6, X0, 9, 0, L1C, C.dark, 3); mb.box(X0 - 0.3, 3.2, -6, X0 + 0.3, L1C, 6, C.dark, 0);
+  
+  w.solid(X1, 0, T0, X1 + 0.4, L1C, 4, C.conc, IN + 12); w.solid(X1, 0, 14, X1 + 0.4, L1C, T1, C.conc, IN + 12); w.solid(X1, L1C, T0, X1 + 0.4, L2, T1, C.conc, 12); w.solid(X1, L2, -25, X1 + 0.4, 12, T1, C.conc, 12); mb.box(X1, L2 + 4.8, T0, X1 + 0.4, 12, -25, C.conc, 12); mb.box(X1, 3.2, 4, X1 + 0.4, L1C, 14, C.dark, 0);
   w.solid(X0, 0, T0 - 0.4, X1, L1C, T0, C.conc, IN + 12);
   // check-in desks rows
   const deskRow = (zRow        , first        , n        ) => {
@@ -1013,29 +1117,19 @@ function buildWorld(w       , rng              ) {
       if (ice) w.addInter(x, 0, zRow + 1.6, 2.2, "checkin", "desk" + num, () => "Check in at desk " + num + " (Icelandair)", () => { /* set later */ });
     }
   };
-  deskRow(-20, 1, 12); deskRow(-40, 13, 12);
-  stanchions(w, [[-48.8, -37], [-36, -37], [-36, -35], [-48.8, -35], [-48.8, -33], [-36, -33], [-36, -31], [-48.8, -31]], 0);
-  stanchions(w, [[-76, -17], [-58, -17], [-58, -15], [-76, -15]], 0);
-  w.panel("ci_sign", () => drawSign("text", "Innritun · Check-in 13–24|#13204a|#ffffff|Icelandair 21–24"), -56, 4.6, -36.5, 8, 1.25, "s");
-  w.panel("ci_sign2", () => drawSign("text", "Innritun · Check-in 1–12|#13204a|#ffffff|Play · easyJet · Wizz · Finnair · SAS · Neos"), -56, 4.6, -16.5, 8, 1.25, "s");
   // self-service kiosks near entrance C
-  for (let i = 0; i < 8; i++) { const x = -70 + i * 2.2; w.solid(x - 0.35, 0, 28, x + 0.35, 1.5, 28.6, hex("#f05a22"), IN + 1); mb.box(x - 0.3, 1.1, 27.98, x + 0.3, 1.45, 28.0, hex("#9fd8ff"), 8); }
-  w.panel("selfci", () => drawSign("text", "Self Check-in · Sjálfvirk innritun|#13204a|#ffffff"), -62, 3.6, 29.5, 8, 1.25, "n");
-  for (let i = 0; i < 6; i++) { const x = -74 + i * 3; w.solid(x - 0.8, 0, 8, x + 0.8, 1.0, 9.4, hex("#dfe3e6"), IN + 19); mb.box(x - 0.7, 0.4, 9.4, x + 0.7, 0.45, 10.4, hex("#333"), IN + 18); }
-  w.panel("bagdrop", () => drawSign("text", "Self Service Bag Drop|#13204a|#ffffff|Sjálfsafgreiðsla farangurs"), -66, 3.6, 7.6, 8, 1.25, "s");
   // Icelandair mural on west wall
   w.panel("mural", () => drawSign("mural"), X0 + 0.45, 3.0, -2 - 20, 12, 4.5, "e");
   // departures boards L1
-  boardUnit(w, "boardW", -40, 3.6, 2, "s"); boardUnit(w, "boardW", -46.8, 3.6, 2, "s"); boardUnit(w, "boardT", -52, 3.5, 2, "s");
   // stone columns L1
   for (let x = -70; x <= 70; x += 20) for (let z = -30; z <= 30; z += 20) { if (x > -32 && x < -18 && z > 3 && z < 27) continue; if (x > 20 && z < -12) continue; if (x === 50 && z === -10) continue; mb.cylY(x, z, 0, L1C, 0.55, 12, hex("#5a5550"), IN + 12); w.col(x - 0.55, z - 0.55, x + 0.55, z + 0.55, 0, L1C); }
   // escalators up to gates
   w.ramp(hole[0] + 1, hole[1], hole[2] - 1, hole[3], 0.02, L2 + 0.02, 3, hex("#5a5e63"), IN + 18, "Escalator · To Gates");
   for (const x of [hole[0] + 0.5, (hole[0] + hole[2]) / 2, hole[2] - 0.5]) { mb.quad([x - 0.1, 0.9, hole[1]], [x + 0.1, 0.9, hole[1]], [x + 0.1, L2 + 1.0, hole[3]], [x - 0.1, L2 + 1.0, hole[3]], hex("#1a1a1a"), 1); w.glass.quad([x, 0, hole[1]], [x, 0, hole[3]], [x, L2 + 1.0, hole[3]], [x, 0.9, hole[1]], C.glass, 7); }
   w.col(hole[0] - 0.2, hole[1] + 0.5, hole[0] + 0.6, hole[3], 0, L2 + 1.2); w.col(hole[2] - 0.6, hole[1] + 0.5, hole[2] + 0.2, hole[3], 0, L2 + 1.2); w.col(hole[0], hole[3], hole[2], hole[3] + 0.3, 0, L1C);
-  w.panel("togates", () => drawSign("text", "↑  To Gates · Að hliðum|#141619|#ffffff|Security · Öryggisleit"), (hole[0] + hole[2]) / 2, 4.6, hole[1] - 0.5, 7, 1.1, "n");
+  w.panel("togates", () => drawSign("text", "↑  Departures · Security|#13204a|#ffffff|Level 2 · Brottfarir · Öryggisleit"), (hole[0] + hole[2]) / 2, 4.6, hole[1] - 0.5, 7, 1.1, "n");
   // lifts
-  mb.box(-17, 0, 6, -13, L2 + 5.5, 10, hex("#c0c4c8"), 19); w.col(-17, 6, -13, 10, 0, 12);
+  w.glass.box(-17, 0, 6, -13, L2 + 5.0, 10, C.glass, IN + 7); for (const [lx, lz] of [[-17, 6], [-13, 6], [-17, 10], [-13, 10]]) mb.cb(lx, (L2 + 5.0) / 2, lz, 0.16, L2 + 5.0, 0.16, C.steel, 19); for (const ly of [0.05, L1C, L2 + 0.05, L2 + 4.9]) mb.box(-17.05, ly, 5.95, -12.95, ly + 0.12, 10.05, C.steel, 19); mb.box(-16.2, 0.1, 6.6, -13.8, 2.4, 9.4, hex("#d9dde2"), IN + 19); mb.box(-16.4, 4.4, 5.9, -13.6, 4.9, 6.0, hex("#13204a"), 1); w.panel("r9lift", () => r9Txt("Lyfta · Lift  ⇅", "#13204a", "#ffffff", 1024, 192, 110), -15, 4.65, 5.85, 2.7, 0.5, "n"); w.col(-17, 6, -13, 10, 0, 12);
   // L1 central: lost & found, toilets block
   w.solid(-2, 0, -50, 8, 3.2, -40, hex("#d0ccc4"), IN); w.panel("lost", () => drawSign("text", "Lost & Found · Toilets|#141619|#ffffff|Óskilamunir · Snyrtingar"), 3, 2.6, -39.95, 6, 0.95, "s");
   // Arrivals: baggage belts 3 and 4
@@ -1062,7 +1156,7 @@ function buildWorld(w       , rng              ) {
   { const ra = rnd(4242); const bc = ["#1b1b1b", "#c8102e", "#1f4f9a", "#555", "#d8c27a", "#7fb2d6", "#2f6b3a", "#e0218a", "#3a3a3a", "#8a5a3a"];
     for (const [bx, num] of [[36, "3"], [60, "4"]]                      ) {
       for (const s of [-1, 1]) for (let zz = -43.2; zz < -22.8; zz += 0.75 + ra() * 0.9) { if (ra() < 0.25) continue; const wd = 0.32 + ra() * 0.3, dp = 0.42 + ra() * 0.25, ht = 0.22 + ra() * 0.12; const cx = bx + s * (1.5 + ra() * 0.5); mb.box(cx - wd, 0.62, zz - dp / 2, cx + wd, 0.62 + ht, zz + dp / 2, hex(bc[Math.floor(ra() * bc.length)]), IN + 1); mb.box(cx - 0.06, 0.62 + ht, zz - 0.01, cx + 0.06, 0.66 + ht, zz + 0.01, hex("#222"), 0); }
-      mb.cb(bx, 2.45, -46.8, 6.0, 2.8, 0.25, hex("#111"), 1); w.panel("r8advolc", () => r8Ad("volc"), bx, 2.45, -46.66, 5.6, 2.4, "s");
+      mb.cb(bx, 2.45, -46.8, 6.0, 2.8, 0.25, hex("#111"), 1); w.panel("r9belt" + num, () => r9Belt(num), bx, 2.45, -46.66, 5.6, 2.4, "s");
       mb.cb(bx + 2.1, 4.45, -46.8, 1.6, 0.85, 0.25, hex("#121315"), 1); w.panel("r8kef", () => r8Kef(), bx + 2.1, 4.45, -46.66, 1.5, 0.75, "s");
       mb.cb(bx - 2.3, 4.45, -46.8, 0.9, 0.9, 0.25, hex("#121315"), 1); w.panel("r8num" + num, () => drawSign("num", num), bx - 2.3, 4.45, -46.66, 0.8, 0.8, "s", true);
       for (let k = 0; k < 7; k++) for (const s of [-1, 1]) { if (ra() < 0.3) continue; R8.belt.push([bx + s * (3.0 + ra() * 0.6), -42.5 + k * 3 + ra(), s > 0 ? Math.PI / 2 : -Math.PI / 2, ra() < 0.45 ? 1 : 0]); }
@@ -1126,7 +1220,6 @@ function buildWorld(w       , rng              ) {
     if (i < 3) w.solid(lx + 4.6, L2, 10, lx + 5.4, L2 + 1.1, 33, hex("#b9bdc1"), IN + 19);
   }
   // Duty free walk-through
-  buildShop(w, "Ísland Duty Free", "duty", X0 + 0.3, -32, -36, 7.6, "e", L2, "ÍSLAND Duty Free|#c8102e|#ffffff", "s");
   // North row shops (front faces south)
   buildShop(w, "Elda", "elda", -34, T0 + 0.2, -22, -38, "s", L2, "ELDA|#111111|#ffffff");
   buildShop(w, "Eyesland", "eyes", -22, T0 + 0.2, -12, -38, "s", L2, "eyesland|#1a1c1f|#ffffff");
@@ -1227,7 +1320,7 @@ function buildWorld(w       , rng              ) {
   w.floors = w.floors.filter(f => !(f.y0 === L2 + 0.02 && f.name.indexOf("C Gates") === 0 && f.x0 === SX0));
   w.floors.push({ x0: SX0, z0: SZ0, x1: eh[0], z1: SZ1, y0: L2 + 0.02, y1: L2 + 0.02, ax: 0, name: "C Gates · Level 2 (Schengen)" }, { x0: eh[2], z0: SZ0, x1: SX1, z1: SZ1, y0: L2 + 0.02, y1: L2 + 0.02, ax: 0, name: "C Gates · Level 2 (Schengen)" }, { x0: eh[0], z0: eh[3], x1: eh[2], z1: SZ1, y0: L2 + 0.02, y1: L2 + 0.02, ax: 0, name: "C Gates · Level 2 (Schengen)" });
   mb.box(eh[0], L2 + 0.025, eh[1], eh[2], L2 + 0.03, eh[3], hex("#111"), 0);
-  w.glassWall(eh[0], eh[1], eh[0], eh[3], L2, L2 + 1.1, C.steel, 2); w.glassWall(eh[2], eh[1], eh[2], eh[3], L2, L2 + 1.1, C.steel, 2); w.col(eh[0], eh[3], eh[2], eh[3] + 0.3, 0, L1C); w.col(eh[0], eh[1] - 0.3, eh[2], eh[1], L2, L2 + 1.2); w.col(eh[0] - 0.2, eh[1], eh[0] + 0.3, eh[3], 0, L2 + 1.2); w.col(eh[2] - 0.3, eh[1], eh[2] + 0.2, eh[3], 0, L2 + 1.2);
+  w.glassWall(eh[0], eh[1], eh[0], eh[3], L2, L2 + 1.1, C.steel, 2); w.glassWall(eh[2], eh[1], eh[2], eh[3], L2, L2 + 1.1, C.steel, 2); w.col(eh[0], eh[3], eh[2], eh[3] + 0.3, 0, L1C); w.col(eh[0], eh[1] - 0.3, eh[2], eh[1], L2, L2 + 1.2); w.col(eh[0] - 0.2, eh[1] + 3.5, eh[0] + 0.3, eh[3], 0, L2 + 1.2); w.col(eh[2] - 0.3, eh[1] + 3.5, eh[2] + 0.2, eh[3], 0, L2 + 1.2);
   w.panel("dgates", () => drawSign("dgates"), -24, L2 + 4.0, -183.4, 6, 1.9, "s");
   for (let i = 0; i < 4; i++) { const bx = -40 + i * 6; if (Math.abs(bx + 24) < 5) continue; w.solid(bx - 1.2, L2, -181, bx + 1.2, L2 + 1.2, -179.6, hex("#1d1f22"), IN + 1); mb.box(bx - 1.2, L2 + 1.2, -181, bx + 1.2, L2 + 2.4, -180.9, hex("#b8d8e8"), IN + 7); w.panel("pc" + i, () => drawSign("text", "Departures only · Brottfarir|#13204a|#ffffff"), bx, L2 + 2.9, -179.5, 2.4, 0.38, "s"); }
   w.panel("passport", () => drawSign("text", "Passport control · Vegabréfaskoðun|#13204a|#ffffff|D Gates · Departures only"), -30, L2 + 4.4, -176.5, 10, 1.6, "s");
@@ -1261,7 +1354,237 @@ function buildWorld(w       , rng              ) {
   boardUnit(w, "boardW", -40, L2 + 3.6, -183.4, "s"); boardUnit(w, "boardW", -40, 3.4, -183.4, "s"); boardUnit(w, "boardT", -55, 3.3, -170, "s");
   w.panel("dgates1", () => drawSign("dgates"), -40, 4.4, -198.6, 6, 1.9, "s");
   // walls between south building gate-door gaps at L2 north wall (bridges): leave gaps
-  for (const lv of [0, L2]) { let xs = SX0; for (const [x] of arms) { const a = lv === L2 ? x + 4 : x - 12, b = lv === L2 ? x + 9 : x - 8; w.glassWall(xs, SZ0, a, SZ0, lv, lv === 0 ? L1C : 12, C.bronze, 3); xs = b; } w.glassWall(xs, SZ0, SX1, SZ0, lv, lv === 0 ? L1C : 12, C.bronze, 3); }
+  for (const lv of [0, L2]) { let xs = SX0; for (const [x] of arms.slice().sort((p, q) => p[0] - q[0])) { const a = lv === L2 ? x + 4 : x - 12, b = lv === L2 ? x + 9 : x - 8; w.glassWall(xs, SZ0, a, SZ0, lv, lv === 0 ? L1C : 12, C.bronze, 3); xs = b; } w.glassWall(xs, SZ0, SX1, SZ0, lv, lv === 0 ? L1C : 12, C.bronze, 3); }
+
+  // ===================== ROUND 9: new layout =====================
+  // Level 2 = departures (check-in in the west hall, security, duty free, shops, gates)
+  // Level 1 = arrivals (bottom floor, under departures)
+  { const WX0 = -134, WX1 = X0, WZ0 = 9, WZ1 = T1; const ra = rnd(909);
+    const EH = [-90, 14, -84, 30]; // escalator hole in the west hall slab (top at north end)
+    // ---------- LEVEL 1 (bottom floor): arrivals · car rental & buses ----------
+    w.flat(WX0, WZ0, WX1, WZ1, 0.02, hex("#bdb9b2"), IN + 2, "Arrivals · Car rental & buses"); w.areas.push({ name: "Arrivals Hall · Car rental & buses", x0: WX0, z0: WZ0, x1: WX1, z1: WZ1, y: 0 });
+    mb.quad([WX0, L1C, WZ0], [WX1, L1C, WZ0], [WX1, L1C, WZ1], [WX0, L1C, WZ1], hex("#d9d7d2"), IN); ceilLights(w, WX0, WZ0, WX1, WZ1, L1C - 0.01, 5);
+    // slab between the floors (with escalator hole)
+    mb.box(WX0, L1C, WZ0, EH[0], L2, WZ1, C.conc, 0, "tb"); mb.box(EH[2], L1C, WZ0, WX1, L2, WZ1, C.conc, 0, "tb"); mb.box(EH[0], L1C, WZ0, EH[2], L2, EH[1], C.conc, 0, "tb"); mb.box(EH[0], L1C, EH[3], EH[2], L2, WZ1, C.conc, 0, "tb");
+    // outer walls of the west hall, both floors
+    w.solid(WX0, 0, WZ0 - 0.4, WX1, 12.5, WZ0, hex("#cfccc6"), IN + 12); w.solid(WX0 - 0.4, 0, WZ0, WX0, 12.5, WZ1, hex("#cfccc6"), IN + 12);
+    // south facade: glass, with an arrivals door (L1) and departures doors (L2)
+    w.glassWall(WX0, WZ1, -126, WZ1, 0, L1C, C.dark, 3); w.glassWall(-119, WZ1, WX1, WZ1, 0, L1C, C.dark, 3);
+    w.glassWall(WX0, WZ1, -115, WZ1, L2, 12.5, C.dark, 3); w.glassWall(-104, WZ1, WX1, WZ1, L2, 12.5, C.dark, 3); mb.box(WX0, L1C, WZ1 - 0.2, WX1, L2, WZ1 + 0.2, hex("#2a2c30"), 0);
+    for (const [a, b2, y0, y1] of [[-126, -119, 0, 3.2], [-115, -104, L2, L2 + 3.4]]) { w.glass.box(a, y1, WZ1 - 0.04, b2, y0 === 0 ? L1C : 12.5, WZ1 + 0.04, C.glass, IN + 7); mb.box(a, y1 - 0.12, WZ1 - 0.15, b2, y1, WZ1 + 0.15, C.dark, 0); }
+    w.panel("r9arrdoor", () => r9DirCv([{ b: "exit", t: "Arrivals · Komur", s: "Exit · Taxi · Flybus", d: "" }], [""]), -122.5, 3.9, WZ1 + 0.25, 5.2, 0.97, "s");
+    w.panel("r9depdoor", () => r9DirCv([{ b: "plane", t: "Departures · Brottfarir", s: "Check-in · Innritun", d: "" }], [""]), -109.5, L2 + 4.2, WZ1 + 0.25, 7, 1.3, "s");
+    // car rental desks along the north wall
+    const cr                             = [["HERTZ", "#ffd200", "#111111"], ["AVIS", "#d4002a", "#ffffff"], ["EUROPCAR", "#00953b", "#ffd200"], ["BUDGET", "#ff7a00", "#ffffff"], ["SIXT", "#ff5f00", "#111111"], ["BLUE CAR RENTAL", "#1f4fa0", "#ffffff"]];
+    cr.forEach(([n, bg, fg], i) => { const x = -130 + i * 6.2; w.solid(x, 0, WZ0, x + 5.4, 1.1, WZ0 + 1.4, hex("#f2f1ee"), IN + 1); mb.box(x, 1.1, WZ0, x + 5.4, 1.16, WZ0 + 1.5, hex("#7a7d80"), IN + 19); mb.box(x - 0.05, 0.05, WZ0 + 1.4, x + 5.45, 1.05, WZ0 + 1.45, hex(bg), IN + 1); mb.box(x, 2.6, WZ0, x + 5.4, 3.6, WZ0 + 0.3, hex(bg), IN + 1); w.panel("r9cr" + i, () => r9Txt(n, bg, fg, 1024, 192, 120), x + 2.7, 3.1, WZ0 + 0.32, 5.2, 0.95, "s"); mb.box(x + 1, 1.16, WZ0 + 0.3, x + 1.5, 1.5, WZ0 + 0.35, C.black, IN); R9.s.push([x + 2.7, 0, WZ0 + 0.6, Math.PI, i]); });
+    // Flybus / bus tickets and currency exchange
+    w.solid(WX0, 0, 22, WX0 + 1.6, 1.15, 30, hex("#1b3f94"), IN + 1); w.panel("r9bus", () => r9Txt("Flybus · Strætó · Bus tickets", "#1b3f94", "#ffffff", 1024, 160, 70), WX0 + 0.05, 3.1, 26, 7, 1.1, "e");
+    w.solid(WX0, 0, 32, WX0 + 1.6, 1.15, 37, hex("#232527"), IN + 1); w.panel("r9cur", () => r9Txt("Currency exchange · ATM", "#232527", "#f5c518", 1024, 160, 70), WX0 + 0.05, 3.1, 34.5, 5, 0.8, "e");
+    for (let i = 0; i < 4; i++) seatRow(w, -122 + i * 7, 0, 22, 6, 0, hex("#2f4f7a")); for (let i = 0; i < 4; i++) seatRow(w, -122 + i * 7, 0, 28, 6, Math.PI, hex("#2f4f7a"));
+    for (const [x, z] of [[-130, 18], [-100, 18], [-130, 36], [-100, 36]]) { mb.cylY(x, z, 0, 0.7, 0.45, 10, hex("#2f3236"), IN + 1); for (let k = 0; k < 6; k++) mb.cb(x + (ra() - 0.5) * 0.6, 0.95 + ra() * 0.7, z + (ra() - 0.5) * 0.6, 0.5, 0.55, 0.5, hex(k % 2 ? "#2f6b2f" : "#3e7f3a"), IN); w.col(x - 0.45, z - 0.45, x + 0.45, z + 0.45, 0, 1.4); }
+    w.panel("r9adnl1", () => r8Ad("nl"), -111, 2.8, WZ0 + 0.05, 7, 3, "s");
+    // escalator + stairs from arrivals (L1) up to departures check-in (L2)
+    w.ramp(EH[0] + 0.5, EH[1], EH[2] - 0.5, EH[3], 0.02, L2 + 0.02, 1, hex("#5a5e63"), IN + 18, "Escalator · Departures Level 2");
+    for (const x of [EH[0] + 0.3, (EH[0] + EH[2]) / 2, EH[2] - 0.3]) { mb.quad([x - 0.1, 0.9, EH[3]], [x + 0.1, 0.9, EH[3]], [x + 0.1, L2 + 1.0, EH[1]], [x - 0.1, L2 + 1.0, EH[1]], hex("#1a1a1a"), 1); w.glass.quad([x, 0, EH[3]], [x, 0, EH[1]], [x, L2 + 1.0, EH[1]], [x, 0.9, EH[3]], C.glass, 7); }
+    w.col(EH[0] - 0.2, EH[1], EH[0] + 0.4, EH[3] - 0.5, 0, L2 + 1.2); w.col(EH[2] - 0.4, EH[1], EH[2] + 0.2, EH[3] - 0.5, 0, L2 + 1.2); w.col(EH[0], EH[1] - 0.3, EH[2], EH[1], 0, L1C);
+    w.glassWall(EH[0], EH[1], EH[0], EH[3], L2, L2 + 1.1, C.steel, 2); w.glassWall(EH[2], EH[1], EH[2], EH[3], L2, L2 + 1.1, C.steel, 2); w.glassWall(EH[0], EH[3], EH[2], EH[3], L2, L2 + 1.1, C.steel, 2);
+    r9Hang(w, "escL1", [{ b: "plane,desk", t: "Departures · Check-in", s: "Brottfarir · Innritun · Level 2", d: "up" }], (EH[0] + EH[2]) / 2, 4.3, EH[3] + 1.6, "z", 6.4, [{ b: "exit,car", t: "Exit · Car rental", s: "Útgangur · Bílaleiga", d: "+z" }]);
+    r9Hang(w, "wingL1", [{ b: "exit", t: "Exit · Taxi · Flybus", s: "Útgangur · Leigubílar", d: "+z" }, { b: "car", t: "Car rental · Bílaleiga", s: "", d: "-x" }], -100, 4.35, 34, "x", 6.2, [{ b: "bag", t: "Arrivals hall · Komur", s: "Meeting point · Food", d: "+x" }, { b: "plane", t: "Departures · Level 2", s: "Escalator ↑", d: "-z" }]);
+    // ---------- LEVEL 2: departures check-in hall ----------
+    const DF = hex("#4b4d51");
+    w.flat(WX0, WZ0, EH[0], WZ1, L2 + 0.02, DF, IN + 2, "Departures Check-in · Level 2"); w.flat(EH[2], WZ0, WX1, WZ1, L2 + 0.02, DF, IN + 2, "Departures Check-in · Level 2"); w.flat(EH[0], WZ0, EH[2], EH[1], L2 + 0.02, DF, IN + 2, "Departures Check-in · Level 2"); w.flat(EH[0], EH[3], EH[2], WZ1, L2 + 0.02, DF, IN + 2, "Departures Check-in · Level 2");
+    w.areas.push({ name: "Departures Check-in · Level 2", x0: WX0, z0: WZ0, x1: WX1, z1: WZ1, y: L2 });
+    // slate tile joints
+    for (let x = WX0 + 1.2; x < WX1; x += 1.2) mb.box(x - 0.015, L2 + 0.025, WZ0, x + 0.015, L2 + 0.03, WZ1, hex("#2c2d30"), IN); for (let z = WZ0 + 1.2; z < WZ1; z += 1.2) mb.box(WX0, L2 + 0.025, z - 0.015, WX1, L2 + 0.03, z + 0.015, hex("#2c2d30"), IN);
+    // dark open ceiling: ducts, cable trays, linear lights
+    mb.quad([WX0, 12.5, WZ0], [WX1, 12.5, WZ0], [WX1, 12.5, WZ1], [WX0, 12.5, WZ1], hex("#1d1f22"), IN);
+    for (const z of [12, 24, 36]) { mb.tube([WX0, 11.7, z], [WX1, 11.7, z], 0.42, 10, hex("#a9adb2"), IN + 19); }
+    for (const z of [18, 30]) { mb.tube([WX0, 11.9, z], [WX1, 11.9, z], 0.18, 6, hex("#b32a1f"), IN + 1); }
+    for (let x = WX0 + 4; x < WX1; x += 6) mb.box(x - 0.08, 11.2, WZ0 + 1, x + 0.08, 11.28, WZ1 - 1, hex("#fffbea"), 8);
+    for (let x = WX0 + 3; x < WX1; x += 6) for (let z = WZ0 + 3; z < WZ1; z += 6) { mb.cb(x, 11.0, z, 1.6, 0.25, 1.6, hex("#c9ccd0"), IN + 19); mb.cb(x, 11.0, z, 1.2, 0.27, 1.2, hex("#7b8086"), IN + 18); }
+    // timber-slat walls (north + east) and stone columns
+    for (let x = WX0 + 0.2; x < WX1 - 0.2; x += 0.28) mb.box(x, L2, WZ0 + 0.02, x + 0.13, L2 + 5.6, WZ0 + 0.16, hex("#b48a5a"), IN + 1);
+    mb.box(WX0, L2, WZ0, WX1, L2 + 5.6, WZ0 + 0.02, hex("#3b2a1c"), IN);
+    w.panel("r9kefwall", () => r8Kef(), -100, L2 + 4.2, WZ0 + 0.2, 6, 3, "s");
+    for (const [x, z] of [[-114, 11.5], [-98, 11.5], [-114, 37.5], [-98, 37.5]]) { w.solid(x - 0.5, L2, z - 0.5, x + 0.5, 12.5, z + 0.5, hex("#d9d6cf"), IN + 12); }
+    // check-in islands (along z): desks on both sides, black gantry with numbers + airline screens
+    const air = (num        ) => num >= 21 && num <= 24 ? "Icelandair" : num <= 4 ? "PLAY" : num <= 6 ? "easyJet" : num <= 8 ? "Wizz Air" : num <= 10 ? "Finnair" : num <= 12 ? "SAS" : num <= 14 ? "Neos" : num <= 16 ? "Delta" : "Icelandair";
+    const islands                     = [[-122, 1], [-106, 13]]; const ZA = 12.4, ZB = 32.6, NP = 6, PITCH = 3.3;
+    const DESKC = hex("#f1f0ed"), WOOD = hex("#4d4540"), BELT = hex("#2a2b2d"), STL = hex("#9ea3a8");
+    for (const [ix, first] of islands) {
+      w.solid(ix - 0.25, L2, ZA, ix + 0.25, L2 + 3.0, ZB, hex("#eeede9"), IN + 1);
+      mb.box(ix - 1.1, L2 + 3.0, ZA - 0.4, ix + 1.1, L2 + 4.7, ZB + 0.4, hex("#141517"), 1);
+      mb.box(ix - 1.12, L2 + 3.0, ZA - 0.4, ix + 1.12, L2 + 3.08, ZB + 0.4, hex("#fffbea"), 8);
+      for (const zz of [ZA + 2, (ZA + ZB) / 2, ZB - 2]) mb.cb(ix, L2 + 8.6, zz, 0.08, 7.8, 0.08, C.steel, 19);
+      for (const s of [-1, 1]) {
+        const face = s > 0 ? "e" : "w"; const gx = ix + s * 1.13;
+        for (let k = 0; k < NP; k++) {
+          const z = ZA + 1.6 + k * PITCH; const num = first + (s > 0 ? NP : 0) + k; const al = air(num); const ice = num >= 21 && num <= 24; const open = ice || num % 3 !== 0;
+          // desk
+          const dA = ix + s * 1.15, dB = ix + s * 1.95; w.solid(Math.min(dA, dB), L2, z - 0.75, Math.max(dA, dB), L2 + 1.05, z + 0.75, DESKC, IN + 1);
+          mb.box(Math.min(dB, dB + s * 0.06), L2 + 0.08, z - 0.72, Math.max(dB, dB + s * 0.06), L2 + 1.0, z + 0.72, WOOD, IN + 3);
+          mb.box(Math.min(dA, dB) - 0.02, L2 + 1.05, z - 0.78, Math.max(dA, dB) + 0.02, L2 + 1.1, z + 0.78, hex("#8a8d90"), IN + 19);
+          mb.box(Math.min(dB - s * 0.12, dB), L2 + 1.1, z - 0.75, Math.max(dB - s * 0.12, dB), L2 + 1.32, z + 0.75, DESKC, IN + 1);
+          mb.box(Math.min(ix + s * 1.3, ix + s * 1.36), L2 + 1.1, z - 0.3, Math.max(ix + s * 1.3, ix + s * 1.36), L2 + 1.5, z + 0.25, C.black, IN);
+          mb.box(Math.min(ix + s * 1.36, ix + s * 1.38), L2 + 1.14, z - 0.27, Math.max(ix + s * 1.36, ix + s * 1.38), L2 + 1.46, z + 0.22, hex(open ? "#6fb7ff" : "#1a2340"), 8);
+          // bag belt + scale between desks
+          const bA = ix + s * 0.95, bB = ix + s * 2.25; const z0 = z + 0.8, z1 = z + 1.85;
+          w.solid(Math.min(bA, bB), L2, z0, Math.max(bA, bB), L2 + 0.42, z1, STL, IN + 19); mb.box(Math.min(bA, bB) + 0.05, L2 + 0.42, z0 + 0.08, Math.max(bA, bB) - 0.05, L2 + 0.45, z1 - 0.08, BELT, IN + 18);
+          for (const zz of [z0, z1 - 0.06]) mb.box(Math.min(bA, bB), L2 + 0.42, zz, Math.max(bA, bB), L2 + 0.62, zz + 0.06, STL, IN + 19);
+          mb.box(Math.min(bB, bB + s * 0.3), L2, z1 - 0.3, Math.max(bB, bB + s * 0.3), L2 + 1.25, z1, hex("#3a3633"), IN + 3); mb.box(Math.min(bB, bB + s * 0.31), L2 + 1.0, z1 - 0.26, Math.max(bB, bB + s * 0.31), L2 + 1.2, z1 - 0.04, hex("#ff3b2f"), 8);
+          if (ra() < 0.6) mb.box(Math.min(bA, bB) + 0.2, L2 + 0.45, z0 + 0.2, Math.min(bA, bB) + 0.75, L2 + 0.75, z0 + 0.85, hex(["#1b1b1b", "#c8102e", "#1f4f9a", "#d8c27a", "#4a4a4a"][Math.floor(ra() * 5)]), IN + 1);
+          // partition screen + gantry airline screen + number pairs
+          w.panel("r9wel", () => r9Welcome(), ix + s * 0.26, L2 + 2.2, z, 1.3, 0.73, face);
+          w.addTex("ci_" + num, () => cnv(512, 256)[0], false, (c                          ) => r9Checkin(c, num, al, open));
+          w.panel("ci_" + num, () => cnv(512, 256)[0], gx, L2 + 3.85, z + 0.4, 2.5, 1.25, face);
+          if (k % 2 === 0) { const n2 = num + 1; w.panel("r9pair" + num, () => r9Pair(num, n2), gx, L2 + 3.85, z - 1.3 + (k === 0 ? 0 : 0), 0.95, 0.95, face); }
+          if (open) R9.s.push([ix + s * 0.7, L2, z, s > 0 ? -Math.PI / 2 : Math.PI / 2, ice ? 0 : 1]);
+          // passenger at the desk
+          if (open && ra() < 0.85) { R9.q.push([ix + s * 2.55, L2, z - 0.1, s > 0 ? Math.PI / 2 : -Math.PI / 2, 1]); if (ra() < 0.5) R9.q.push([ix + s * 2.9, L2, z + 0.45, s > 0 ? Math.PI / 2 : -Math.PI / 2, 0]); }
+          if (ice) w.addInter(ix + s * 2.6, L2, z, 2.2, "checkin", "desk" + num, () => "Check in at desk " + num + " (Icelandair)", () => { });
+        }
+        // queue lanes (belt barriers) in front of the island side
+        const q0 = ix + s * 3.6; const NL = 4; const LW = 1.15;
+        for (let j = 0; j <= NL; j++) { const x = q0 + s * j * LW; const zA = j % 2 === 0 ? ZA + 1.0 : ZA + 3.0, zB = j % 2 === 0 ? ZB - 3.0 : ZB - 1.0; const pts             = []; for (let zz = zA; zz <= zB + 0.01; zz += (zB - zA) / 6) pts.push([x, zz]); stanchions(w, pts, L2); }
+        for (let j = 0; j < NL; j++) { const x = q0 + s * (j + 0.5) * LW; const dense = (ix === -106 && s > 0) ? 0.82 : 0.55; for (let zz = ZA + 1.6; zz < ZB - 1.2; zz += 0.85 + ra() * 0.4) { if (ra() > dense) continue; const ry = j % 2 === 0 ? 0 : Math.PI; if (ra() < 0.28) { r8Trolley(w, x, zz + (ry === 0 ? -0.9 : 0.9), ry, 1 + Math.floor(ra() * 3), L2); R9.t.push([x, L2, zz, ry]); zz += 1.2; } else R9.q.push([x + (ra() - 0.5) * 0.2, L2, zz, ry + (ra() - 0.5) * 0.5, ra() < 0.75 ? 1 : 0]); } }
+      }
+      // island-end signs
+      r9Hang(w, "isl" + first, [{ b: "desk", t: "Check-in " + first + "–" + (first + 11), s: first === 13 ? "Icelandair 21–24 · Neos · Delta" : "PLAY · easyJet · Wizz · Finnair · SAS", d: "" }], ix, L2 + 3.85, ZB + 0.45, "z", 4.6, null);
+    }
+    // self-service kiosks near the entrance (orange/white like KEF)
+    for (let i = 0; i < 7; i++) { const x = -131 + i * 1.6; const z = 36.2; w.solid(x - 0.32, L2, z - 0.25, x + 0.32, L2 + 1.25, z + 0.25, hex("#f4f4f2"), IN + 1); mb.box(x - 0.3, L2 + 1.25, z - 0.28, x + 0.3, L2 + 1.65, z + 0.05, hex("#e9e9e6"), IN + 1); mb.box(x - 0.24, L2 + 1.3, z - 0.29, x + 0.24, L2 + 1.6, z - 0.27, hex("#6fb7ff"), 8); mb.box(x - 0.33, L2 + 0.2, z - 0.26, x + 0.33, L2 + 0.3, z + 0.26, hex("#f05a22"), IN + 1); if (ra() < 0.6) R9.q.push([x, L2, z - 0.75, 0, ra() < 0.5 ? 1 : 0]); }
+    r9Hang(w, "selfci", [{ b: "desk", t: "Self service check-in", s: "Sjálfsinnritun", d: "" }], -126.2, L2 + 3.6, 36.2, "z", 5.4, null, 12.5);
+    // self-service bag drop along west wall
+    for (let i = 0; i < 5; i++) { const z = 15 + i * 3.4; w.solid(WX0, L2, z - 0.9, WX0 + 1.2, L2 + 1.3, z + 0.9, hex("#e9eaec"), IN + 1); mb.box(WX0 + 1.2, L2, z - 0.8, WX0 + 2.6, L2 + 0.4, z + 0.8, STL, IN + 19); mb.box(WX0 + 1.25, L2 + 0.4, z - 0.72, WX0 + 2.55, L2 + 0.43, z + 0.72, BELT, IN + 18); mb.box(WX0 + 1.21, L2 + 1.35, z - 0.35, WX0 + 1.23, L2 + 1.75, z + 0.35, hex("#6fb7ff"), 8); w.col(WX0 + 1.2, z - 0.8, WX0 + 2.6, z + 0.8, L2, L2 + 0.4); if (ra() < 0.7) R9.q.push([WX0 + 3.2, L2, z, -Math.PI / 2, 1]); }
+    r9Hang(w, "bagdrop", [{ b: "bag", t: "Self service bag drop", s: "Sjálfsafgreiðsla farangurs", d: "-x" }], WX0 + 4.5, L2 + 3.7, 22, "x", 5.6, null, 12.5);
+    // departure boards in the check-in hall
+    boardUnit(w, "boardW", -118, L2 + 3.9, 37.6, "n"); boardUnit(w, "boardW", -114.4, L2 + 3.9, 37.6, "n"); boardUnit(w, "boardT", -95, L2 + 3.6, 37.6, "n");
+    // routes: security + gates (east), arrivals (down)
+    r9Hang(w, "toSec", [{ b: "sec", t: "Security · Öryggisleit", s: "Gates · Hlið  A  C  D", d: "+x" }], -88, L2 + 3.8, 35, "x", 6.4, [{ b: "desk", t: "Check-in 1–24 · Innritun", s: "Self service · Bag drop", d: "-x" }], 12.5);
+    r9Hang(w, "escTop", [{ b: "exit,bag", t: "Arrivals · Komur", s: "Level 1 · Taxi · Car rental · Flybus", d: "down" }], (EH[0] + EH[2]) / 2, L2 + 3.6, EH[1] - 1.8, "z", 6.4, null, 12.5);
+    r9Hang(w, "checkinMain", [{ b: "plane,desk", t: "Check-in · Innritun", s: "Departures · Brottfarir", d: "" }], -109.5, L2 + 4.1, 38.4, "z", 6.4, [{ b: "sec", t: "Security & gates", s: "Öryggisleit · Hlið", d: "+x" }], 12.5);
+    // roof + exterior of the west hall
+    mb.box(WX0 - 0.6, 12.5, WZ0 - 0.6, WX1, 13.4, WZ1 + 0.8, hex("#c9c7c1"), 12); mb.box(WX0 - 0.7, 12.9, WZ1 + 0.7, WX1, 13.4, WZ1 + 0.9, C.red, 16);
+    // departures drop-off deck (Level 2) + stairs from the curb
+    w.flat(WX0, WZ1, WX1, 46, L2 + 0.02, hex("#8f8d88"), 2, "Departures drop-off · Level 2"); w.areas.push({ name: "Departures drop-off · Level 2", x0: WX0, z0: WZ1, x1: WX1, z1: 46, y: L2 });
+    mb.box(WX0, L2 - 0.7, WZ1, WX1, L2, 46, hex("#7d7b76"), 12, "t");
+    for (let x = WX0 + 3; x < WX1; x += 9) { mb.cylY(x, 45.4, 0, L2 - 0.7, 0.35, 10, hex("#b9b7b1"), 12); w.col(x - 0.35, 45.05, x + 0.35, 45.75, 0, L2 - 0.7); }
+    w.glassWall(WX0, 46, WX1, 46, L2, L2 + 1.15, C.steel, 2); w.glassWall(WX0, WZ1, WX0, 46, L2, L2 + 1.15, C.steel, 2);
+    mb.box(WX0, 10.6, WZ1, WX1, 10.9, 47, hex("#d8d6d1"), 1); for (let x = WX0 + 3; x < WX1; x += 9) mb.cb(x, 8.6, 45.7, 0.16, 4.2, 0.16, C.steel, 19);
+    const SX0 = X0, SX1 = X0 + 16; // stairs rising westward onto the deck
+    w.ramp(SX0, 40.5, SX1, 45.8, 0.06, L2 + 0.02, 4, hex("#77756f"), 12, "Stairs · Departures Level 2");
+    for (let i = 0; i < 32; i++) { const x1 = SX1 - i * 0.5; const yy = 0.06 + (L2 - 0.04) * (i + 1) / 32; mb.box(x1 - 0.5, 0, 40.5, x1, yy, 45.8, hex(i % 2 ? "#8a8882" : "#93918b"), 12); mb.box(x1 - 0.06, yy - 0.02, 40.5, x1, yy + 0.01, 45.8, hex("#e6c229"), 0); }
+    for (const z of [40.45, 45.85]) { mb.quad([SX1, 1.0, z], [SX0, L2 + 1.0, z], [SX0, L2 + 1.06, z], [SX1, 1.06, z], C.steel, 19); w.glass.quad([SX1, 0.06, z], [SX0, L2, z], [SX0, L2 + 1.0, z], [SX1, 1.0, z], C.glass, 7); }
+    r9Hang(w, "stairs", [{ b: "plane,desk", t: "Departures · Brottfarir", s: "Check-in · Level 2  (stairs)", d: "-x" }], SX1 + 2.6, 4.2, 43.1, "x", 5.8, [{ b: "exit,car", t: "Arrivals · Taxi · Flybus", s: "Komur · Level 1", d: "+x" }]);
+  }
+  // ---------- openings into the main terminal ----------
+  // (west wall at L2 opens from the check-in hall into security; L1 opens into the arrivals hall)
+  w.solid(X0 - 0.4, L1C, T0, X0, 12, 30, C.conc, 12); w.solid(X0 - 0.4, L1C, 39, X0, 12, T1, C.conc, 12); mb.box(X0 - 0.4, L2 + 4.6, 30, X0, 12, 39, C.conc, 12);
+  w.solid(X0 - 0.4, 0, 9, X0, L1C, 14, C.conc, IN + 12); w.solid(X0 - 0.4, 0, 34, X0, L1C, T1, C.conc, IN + 12);
+  // ---------- old west hall at Level 1 is now part of arrivals ----------
+  { const rb = rnd(1201);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) seatRow(w, -70 + i * 7, 0, -34 + j * 4, 6, j ? Math.PI : 0, hex("#2f4f7a"));
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) seatRow(w, -66 + i * 9, 0, 10 + j * 3.6, 6, j ? Math.PI : 0, hex("#5a6f8a"));
+    kiosk(-60, -12, 7, 3, "Kaffitár", "#3b2a1c", "#f2e6cf", "s"); kiosk(-44, -12, 6, 3, "10-11", "#e2001a", "#ffffff", "s");
+    kiosk(-72, 24, 6, 2.4, "Tax refund", "#1d2a3a", "#ffffff", "n"); kiosk(-62, 24, 6, 2.4, "Lost & Found", "#141619", "#ffffff", "n");
+    for (const [x, z] of [[-76, -44], [-40, -44], [-76, 36], [-40, 36], [-20, -20]]) { mb.cylY(x, z, 0, 0.7, 0.45, 10, hex("#2f3236"), IN + 1); for (let k = 0; k < 6; k++) mb.cb(x + (rb() - 0.5) * 0.6, 0.95 + rb() * 0.7, z + (rb() - 0.5) * 0.6, 0.5, 0.55, 0.5, hex(k % 2 ? "#2f6b2f" : "#3e7f3a"), IN); w.col(x - 0.45, z - 0.45, x + 0.45, z + 0.45, 0, 1.4); }
+    mb.cb(-40, 3.0, 2, 4.3, 2.5, 0.2, hex("#111"), 1); w.panel("r8arr", () => r8ArrBoard(), -40, 3.0, 2.12, 4.0, 2.25, "s"); w.panel("r8arr", () => r8ArrBoard(), -40, 3.0, 1.88, 4.0, 2.25, "n");
+    w.panel("r9adnl2", () => r8Ad("nl"), -52, 2.8, T0 + 0.45, 8, 3.4, "s"); mb.box(-56.2, 1.0, T0 + 0.2, -47.8, 4.6, T0 + 0.4, hex("#111"), 1);
+    r9Hang(w, "westL1a", [{ b: "plane,desk", t: "Departures · Check-in", s: "Level 2 · escalator in west hall", d: "-x" }, { b: "car", t: "Car rental · Flybus", s: "Bílaleiga · Rútur", d: "-x" }], -66, 4.35, 22, "x", 6.2, [{ b: "exit", t: "Exit · Taxi", s: "Útgangur · Leigubílar", d: "+z" }, { b: "bag", t: "Arrivals hall · Meeting point", s: "Komur · Fundarstaður", d: "+x" }]);
+    r9Hang(w, "centL1", [{ b: "plane", t: "Departures · Security", s: "Level 2 · escalator ↑", d: "+z" }], -25, 4.35, 2.6, "z", 6, [{ b: "exit,car", t: "Exit · Car rental", s: "Útgangur · Bílaleiga", d: "-z" }]);
+  }
+  // ---------- arrivals hall (L1) directional signs ----------
+  r9Hang(w, "arrMain", [{ b: "bag", t: "Baggage reclaim 3–4", s: "Töskuafhending", d: "-z" }], 48, 4.4, 9.5, "z", 6.2, [{ b: "exit", t: "Exit · Taxi · Flybus", s: "Útgangur", d: "+z" }, { b: "car", t: "Car rental · Departures ↑", s: "Bílaleiga · Brottfarir", d: "-x" }]);
+  r9Hang(w, "reclaimS", [{ b: "bag", t: "Belts 3 · 4", s: "Töskuafhending · Baggage reclaim", d: "" }], 48, 4.5, -19, "z", 6.2, [{ b: "exit", t: "Customs · Exit to Iceland", s: "Tollur · Útgangur", d: "+z" }]);
+  // ---------- Level 2 directional signs to the gates ----------
+  r9Hang(w, "lounge1", [{ b: "A", t: "Gates A1–A6", s: "Hlið A1–A6 · 3 min", d: "+x" }, { b: "A,C,D", t: "Gates A11–16 · C · D", s: "Hlið · 5–15 min", d: "-z" }], -26, L2 + 4.1, -19, "x", 6.4, [{ b: "sec", t: "Exit · Arrivals", s: "Útgangur · Komur (Level 1)", d: "+z" }, { b: "wc", t: "Toilets · Snyrtingar", s: "", d: "-z" }], 12);
+  r9Hang(w, "lounge2", [{ b: "A", t: "Gates A1–A6", s: "Hlið A1–A6", d: "+x" }], 30, L2 + 4.4, -38, "x", 5.4, [{ b: "A,C,D", t: "A11–16 · C · D gates", s: "Duty free · Security", d: "-x" }], 12);
+  r9Hang(w, "toAwing", [{ b: "A", t: "A1  A2  A3  A4  A6", s: "Hlið · Gates", d: "+x" }], 72, L2 + 4.4, -38, "x", 5.4, [{ b: "plane", t: "All gates · Öll hlið", s: "Shops · Food", d: "-x" }], 12);
+  r9Hang(w, "toPier", [{ b: "A,C,D", t: "Gates A11–A16 · C · D", s: "Hlið · Passport control (D)", d: "-z" }], -40.5, L2 + 4.2, -40, "z", 6.4, [{ b: "plane", t: "Gates A1–A6 · Food hall", s: "Hlið · Mathöll", d: "+z" }], 12);
+  // A gate east wing: individual gate signs + detail
+  for (const [g, x] of [["A1", 100], ["A2", 140], ["A3", 180], ["A4", 220]]                      ) {
+    r9Hang(w, "gA" + g, [{ b: "A", t: "Gate " + g, s: "Hlið " + g, d: "" }], x + 6.5, L2 + 4.3, -31, "z", 3.6, null, 12);
+    for (let k = 0; k < 3; k++) seatRow(w, x + 1 + k * 4.5, L2 + 0.02, -28.2, 6, Math.PI, hex("#c7b79a"));
+  }
+  for (let x = 84; x < 248; x += 0.3) mb.box(x, L2, -25.35, x + 0.14, L2 + 1.0, -25.22, hex("#b48a5a"), IN + 1);
+  for (const x of [90, 130, 170, 210]) { mb.cylY(x, -27, L2, L2 + 0.7, 0.45, 10, hex("#2f3236"), IN + 1); mb.cb(x, L2 + 1.1, -27, 0.8, 0.8, 0.8, hex("#3e7f3a"), IN); w.col(x - 0.45, -27.45, x + 0.45, -26.55, L2, L2 + 1.4); }
+
+  // ---------- Level 1 fill: arrivals crowd, trolleys, info, lifts ----------
+  { const rq = rnd(3131);
+    const spots                                             = [[-75, -45, -5, 35, 60], [-2, -45, 20, 35, 26], [-130, 14, -82, 38, 26]];
+    for (const [x0, z0, x1, z1, n] of spots) for (let i = 0; i < n; i++) { const x = x0 + rq() * (x1 - x0), z = z0 + rq() * (z1 - z0); if (x > -31 && x < -19 && z > 2 && z < 27) continue; if (x > -92 && x < -82 && z > 12 && z < 33) continue; const ry = rq() * 6.28; if (rq() < 0.35) { const fx = -Math.sin(ry), fz = -Math.cos(ry); r8Trolley(w, x + fx * 0.9, z + fz * 0.9, ry, 1 + Math.floor(rq() * 3)); R8.trol.push([x, z, ry]); } else { R9.q.push([x, 0, z, ry, rq() < 0.6 ? 1 : 0]); if (rq() < 0.4) R9.q.push([x + 0.6, 0, z + 0.3, ry + 0.4, 0]); } }
+    for (let i = 0; i < 10; i++) r8Trolley(w, -126 + i * 0.32, 38.6, Math.PI / 2, 0);
+    for (let i = 0; i < 10; i++) r8Trolley(w, -40 + i * 0.32, 38.6, Math.PI / 2, 0);
+    kiosk(-104, 37, 4, 2, "Information", "#13204a", "#ffffff", "n"); R9.s.push([-104, 0, 37.6, Math.PI, 1]);
+    kiosk(-120, 31.5, 5, 2.2, "Joe & the Juice", "#1a1a1a", "#ff8fb1", "s");
+    for (let i = 0; i < 6; i++) R9.q.push([-130 + i * 6.2 + 2.7, 0, 12.6, Math.PI, 1]);
+  }
+
+  // ---------- ÍSLAND Duty Free (Level 2, right after security) — matched to Dominik's photo ----------
+  { const DX0 = X0 + 0.2, DX1 = -36, DZ0 = -32, FZ = -6, y = L2, CX = -58; const rd = rnd(5150);
+    const box = (x0        , y0        , z0        , x1        , y1        , z1        , c        , m = IN + 1) => mb.box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), hex(c), m);
+    // floors: light grey speckled outside + inside, dark band down the middle of the approach
+    w.flat(DX0, DZ0, DX1, 8, y + 0.04, hex("#c3c4c3"), IN + 2, "-");
+    mb.quad([CX - 1.6, y + 0.05, 8], [CX + 1.6, y + 0.05, 8], [CX + 1.1, y + 0.05, FZ + 0.6], [CX - 1.1, y + 0.05, FZ + 0.6], hex("#3a3c41"), IN + 2);
+    for (let z = FZ; z < 8; z += 1.6) box(DX0, y + 0.045, z - 0.01, DX1, y + 0.05, z + 0.01, "#a9aaa9", IN);
+    // facade: grey walls either side of the open front, grey bulkhead above
+    const OX0 = CX - 8.5, OX1 = CX + 8.5;
+    w.solid(DX0, y, FZ - 0.4, OX0, y + 3.7, FZ, hex("#9a9b9c"), IN + 12); w.solid(OX1, y, FZ - 0.4, DX1, y + 3.7, FZ, hex("#9a9b9c"), IN + 12);
+    box(DX0, y + 3.7, FZ - 0.4, DX1, 12, FZ, "#8e8f90", IN + 12); box(DX0, y + 3.6, FZ - 0.5, DX1, y + 3.72, FZ + 0.05, "#cfd0cf", IN + 1);
+    // gradient lightbox sign (fully in frame from the approach)
+    box(CX - 3.85, y + 4.02, FZ + 0.0, CX + 3.85, y + 5.08, FZ + 0.12, "#0c0d10", 1);
+    w.panel("r9dfsign", () => r9DFSign(), CX, y + 4.55, FZ + 0.13, 7.5, 0.94, "s");
+    // the front wall of the plaza east side stays closed (walk-through duty free)
+    w.glassWall(DX1, FZ, DX1, 8, y, y + 3.6, C.dark, 3);
+    // dark open ceiling with track lights inside the store
+    mb.quad([DX0, y + 3.9, DZ0], [DX1, y + 3.9, DZ0], [DX1, y + 3.9, FZ - 0.4], [DX0, y + 3.9, FZ - 0.4], hex("#17181b"), IN);
+    for (let x = DX0 + 2; x < DX1; x += 3.2) { box(x - 0.04, y + 3.55, DZ0 + 1, x + 0.04, y + 3.62, FZ - 0.6, "#0a0a0b", 1); for (let z = DZ0 + 2; z < FZ - 0.5; z += 2.4) { mb.cb(x, y + 3.45, z, 0.13, 0.2, 0.13, hex("#2a2a2c"), 19); mb.cb(x, y + 3.34, z, 0.1, 0.03, 0.1, hex("#fff3d6"), 8); } }
+    for (const z of [-26, -18, -10]) { box(DX0, y + 3.25, z - 0.03, DX1, y + 3.3, z + 0.03, "#fffbea", 8); }
+    for (const z of [-22, -14]) mb.tube([DX0, y + 3.75, z], [DX1, y + 3.75, z], 0.22, 8, hex("#5a5e63"), IN + 19);
+    // two tall promo pillars + red stepped islands in front
+    for (const [px, isl] of [[CX - 2.35, false], [CX + 2.35, true]]                       ) {
+      w.solid(px - 0.62, y, FZ + 1.0, px + 0.62, y + 2.75, FZ + 1.3, hex("#e6e8ea"), IN + 1); box(px - 0.66, y + 2.75, FZ + 0.96, px + 0.66, y + 2.82, FZ + 1.34, "#c9ccd0", IN + 19);
+      w.panel("r9pil" + (isl ? "i" : "e"), () => r9DFPillar(isl), px, y + 1.45, FZ + 1.31, 1.18, 2.36, "s"); w.panel("r9pilb" + (isl ? "i" : "e"), () => r9DFPillar(!isl), px, y + 1.45, FZ + 0.99, 1.18, 2.36, "n");
+      const sx = isl ? -1 : 1; const cx = px + sx * 0.55;
+      w.solid(cx - 0.85, y, FZ + 1.4, cx + 0.85, y + 0.62, FZ + 2.4, hex("#d4141f"), IN + 1); w.solid(cx - 0.6, y, FZ + 2.4, cx + 0.6, y + 0.32, FZ + 3.0, hex("#d4141f"), IN + 1); box(cx - 0.75, y + 0.62, FZ + 1.45, cx + 0.75, y + 0.9, FZ + 1.8, "#d4141f");
+      for (let k = 0; k < 6; k++) mb.cb(cx - 0.62 + k * 0.25, y + 0.72, FZ + 2.15, 0.2, 0.18 + rd() * 0.1, 0.26, hex(["#f2c200", "#ffd84a", "#e9b200"][k % 3]), IN + 1);
+      for (let k = 0; k < 6; k++) mb.cb(cx - 0.6 + k * 0.24, y + 1.02, FZ + 1.62, 0.18, 0.24, 0.18, hex(["#1f4f9a", "#ffffff", "#c8102e", "#7fb2d6", "#2a2a2a", "#e8e0c8"][k % 6]), IN + 1);
+      for (let k = 0; k < 4; k++) mb.cb(cx - 0.4 + k * 0.27, y + 0.4, FZ + 2.75, 0.2, 0.16, 0.24, hex(["#7fd0e6", "#f2c200", "#ffffff", "#c8102e"][k % 4]), IN + 1);
+      mb.cb(cx + sx * 0.35, y + 1.25, FZ + 1.62, 0.35, 0.5, 0.05, hex("#c8102e"), 8);
+    }
+    // inside left: Dior counter wall with lit shelves; inside right: chocolate & confectionery
+    box(CX - 8.4, y, FZ - 9, CX - 7.6, y + 3.0, FZ - 0.5, "#f4f2ee"); box(CX - 7.62, y + 2.4, FZ - 9, CX - 7.58, y + 2.95, FZ - 0.5, "#111111", 1);
+    w.panel("r9dior", () => r9Txt("DIOR", "#111111", "#ffffff", 512, 128, 92, "400"), CX - 7.57, y + 2.68, FZ - 3.2, 1.8, 0.45, "e");
+    for (let sh = 0; sh < 4; sh++) { box(CX - 7.6, y + 0.5 + sh * 0.5, FZ - 8.8, CX - 7.3, y + 0.53 + sh * 0.5, FZ - 0.7, "#fff8e8", 8); for (let z = FZ - 8.6; z < FZ - 0.8; z += 0.25) mb.cb(CX - 7.45, y + 0.62 + sh * 0.5, z, 0.1, 0.18 + rd() * 0.06, 0.1, hex(["#e7c9d6", "#ffffff", "#d8b070", "#1f1f1f", "#c8102e"][Math.floor(rd() * 5)]), IN + 7); }
+    w.solid(CX - 7.0, y, FZ - 5, CX - 5.6, y + 0.9, FZ - 2.2, hex("#f7f6f3"), IN + 1); for (let k = 0; k < 8; k++) mb.cb(CX - 6.9 + (k % 2) * 0.7, y + 1.0, FZ - 4.6 + Math.floor(k / 2) * 0.65, 0.14, 0.2, 0.14, hex(["#e7c9d6", "#ffffff", "#1f1f1f"][k % 3]), IN + 7);
+    box(CX + 7.6, y, FZ - 10, CX + 8.4, y + 2.9, FZ - 0.5, "#2a2420");
+    for (let sh = 0; sh < 5; sh++) { box(CX + 7.3, y + 0.3 + sh * 0.5, FZ - 10, CX + 7.6, y + 0.33 + sh * 0.5, FZ - 0.5, "#d8d2c8", IN + 19); for (let z = FZ - 9.8; z < FZ - 0.7; z += 0.3) mb.cb(CX + 7.45, y + 0.46 + sh * 0.5, z, 0.22, 0.22, 0.24, hex(["#6b2a12", "#c8102e", "#f2c200", "#1f4f9a", "#d9a05b", "#ffffff", "#3e7f3a", "#7a4a22", "#8a1f6a"][Math.floor(rd() * 9)]), IN + 1); }
+    box(CX + 7.55, y + 2.9, FZ - 10, CX + 8.4, y + 3.35, FZ - 0.5, "#7a1f12"); w.panel("r9lindt", () => r9Txt("Lindt  ·  Sælgæti / Confectionery", "#7a1f12", "#f2e6cf", 1024, 96, 56), CX + 7.53, y + 3.12, FZ - 5.2, 8.6, 0.42, "w");
+    // floor gondolas & tables deeper inside
+    for (const gx of [CX - 5.2, CX - 3.0, CX + 3.0, CX + 5.2]) for (const [za, zb] of [[-30, -24], [-21, -14]]) {
+      w.solid(gx - 0.4, y, za, gx + 0.4, y + 1.5, zb, hex("#efeeeb"), IN + 1); box(gx - 0.45, y + 1.5, za, gx + 0.45, y + 1.56, zb, "#c9c4bc", IN + 19);
+      const liquor = za < -25;
+      for (const s of [-1, 1]) for (let sh = 0; sh < 3; sh++) for (let z = za + 0.2; z < zb - 0.15; z += liquor ? 0.2 : 0.28) { const hgt = liquor ? 0.3 + rd() * 0.06 : 0.15 + rd() * 0.1; mb.cb(gx + s * 0.33, y + 0.18 + sh * 0.45 + hgt / 2, z, 0.12, hgt, liquor ? 0.09 : 0.2, hex(liquor ? ["#2f5a2a", "#6b3a1a", "#dfe8ee", "#1b1b1b", "#a8742a"][Math.floor(rd() * 5)] : ["#ffffff", "#e7c9d6", "#1f1f1f", "#c8102e", "#7fb2d6", "#f2c200", "#d6b98c"][Math.floor(rd() * 7)]), IN + (liquor ? 7 : 1)); }
+    }
+    for (const [x, z] of [[CX - 1.5, -11], [CX + 1.5, -11]]) { w.solid(x - 0.7, y, z - 0.5, x + 0.7, y + 0.8, z + 0.5, hex("#d4141f"), IN + 1); for (let k = 0; k < 6; k++) mb.cb(x - 0.5 + (k % 3) * 0.5, y + 0.9, z - 0.25 + Math.floor(k / 3) * 0.5, 0.25, 0.2, 0.25, hex(["#f2c200", "#ffffff", "#1f4f9a"][k % 3]), IN + 1); }
+    // wider store beyond the facade (both sides): more shelving, liquor wall at the back
+    for (const gx of [-77, -73, -43, -39]) { w.solid(gx - 0.4, y, -30, gx + 0.4, y + 1.6, -9, hex("#efeeeb"), IN + 1); for (const s of [-1, 1]) for (let sh = 0; sh < 3; sh++) for (let z = -29.8; z < -9.2; z += 0.3) mb.cb(gx + s * 0.33, y + 0.3 + sh * 0.45, z, 0.12, 0.2, 0.2, hex(["#ffffff", "#e7c9d6", "#1f1f1f", "#c8102e", "#7fb2d6", "#f2c200", "#2f5a2a"][Math.floor(rd() * 7)]), IN + 1); }
+    w.solid(DX0 + 4, y, DZ0, DX1 - 2, y + 3.0, DZ0 + 0.7, hex("#2b2d31"), IN + 1);
+    for (let x = DX0 + 4.3; x < DX1 - 2.3; x += 0.2) for (let sh = 0; sh < 4; sh++) mb.cb(x, y + 0.32 + sh * 0.66, DZ0 + 0.85, 0.11, 0.3 + rd() * 0.06, 0.11, hex(["#2f5a2a", "#6b3a1a", "#dfe8ee", "#a8742a", "#1b3f94"][Math.floor(rd() * 5)]), IN + 7);
+    for (let sh = 0; sh < 4; sh++) box(DX0 + 4, y + 0.14 + sh * 0.66, DZ0 + 0.7, DX1 - 2, y + 0.17 + sh * 0.66, DZ0 + 1.0, "#fffbea", 8);
+    // the dark hanging "Öll hlið / All gates  ACD" sign from the photo
+    box(CX - 1.5, y + 2.72, -13.06, CX + 1.5, y + 3.18, -12.94, "#101113", 1); mb.cb(CX, y + 3.5, -13, 0.04, 0.6, 0.04, C.steel, 19);
+    w.panel("r9allg", () => r9AllGates(), CX, y + 2.9, -12.93, 4.4, 0.64, "s"); w.panel("r9allg", () => r9AllGates(), CX, y + 2.9, -13.07, 4.4, 0.64, "n");
+    r9Hang(w, "dfexit", [{ b: "A,C,D", t: "Öll hlið · All gates", s: "Exit duty free", d: "+x" }], -38.5, y + 2.9, -19, "x", 3.4, null, y + 3.9);
+    // east side: exit to the lounge (z -28..-10)
+    w.glassWall(DX1, -9.6, DX1, FZ, y, y + 3.6, C.dark, 3); w.glassWall(DX1, DZ0, DX1, -28, y, y + 3.6, C.dark, 3);
+    box(DX1 - 0.3, y + 3.6, DZ0, DX1 + 0.3, 12, FZ, "#1d1f22", IN);
+    // west side: Dior boutique (a real shop with a shutter)
+    buildShop(w, "Dior", "dior", DX0, -24, DX0 + 6, -10, "e", y, "DIOR|#ffffff|#111111");
+    R9.s.push([CX - 6.3, y, -3.8, -Math.PI / 2, 2], [CX + 6.6, y, -6, Math.PI / 2, 2], [CX, y, -26, 0, 2]);
+    for (let i = 0; i < 30; i++) { const x = -77 + rd() * 38, z = -30 + rd() * 22; if (Math.abs(x - CX) < 1.6) continue; R9.q.push([x, y, z, rd() * 6.28, rd() < 0.5 ? 1 : 0]); }
+  }
+
 }
 
 
@@ -1347,7 +1670,7 @@ function buildOutside(w       , rng              ) {
   for (let i = 0; i < 3; i++) buildVehicle(mb, "plow", mC(mT(380 + i * 10, 0, -310), mRY(Math.PI)));
   buildVehicle(mb, "follow", mC(mT(270, 0, -60), mRY(0.6))); buildVehicle(mb, "bus", mC(mT(265, 0, -30), mRY(Math.PI / 2))); buildVehicle(mb, "bus", mC(mT(-120, 0, -230), mRY(0)));
   // fence
-  for (let x = -290; x < 310; x += 4) mb.box(x, 0, 8, x + 0.08, 2.4, 8.08, hex("#888"), 19);
+  for (let x = -290; x < 310; x += 4) if (x < -138 || x > 252) mb.box(x, 0, 8, x + 0.08, 2.4, 8.08, hex("#888"), 19);
   // ---------- terminal exterior shell ----------
   const X0 = -80, X1 = 80, T0 = -50, T1 = 40;
   mb.box(X0, 12, T0, -14, 12.6, T1 - 12, hex("#6f7174"), 16); mb.box(40, 12, T0, X1, 12.6, T1 - 12, hex("#6f7174"), 16); mb.box(-14, 12, T0, 40, 12.6, -34, hex("#6f7174"), 16); mb.box(-14, 12, 25, 40, 12.6, T1 - 12, hex("#6f7174"), 16);
@@ -1514,6 +1837,18 @@ function startGame(host                )             {
     ".kef .side{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 2px);display:flex;flex-direction:row;gap:6px}",
     ".kef button{font-family:inherit;color:#fff;cursor:pointer}",
     ".kef .ib{width:40px;height:40px;font-size:18px;opacity:.92;display:flex;align-items:center;justify-content:center;padding:0;border-radius:14px}",
+    ".kef .pabanner{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 64px);width:min(88vw,360px);padding:10px 14px;z-index:30;border:1px solid rgba(255,216,74,.7);pointer-events:none;animation:pa 1.2s ease-in-out infinite alternate}",
+    ".kef .pabanner b{display:block;font-size:15px;color:#ffd84a}.kef .pabanner span{display:block;font-size:14px;font-weight:600;margin-top:3px}",
+    "@keyframes pa{from{box-shadow:0 0 0 rgba(255,216,74,0)}to{box-shadow:0 0 22px rgba(255,216,74,.55)}}",
+    ".kef .papanel{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 58px);width:min(92vw,360px);max-height:calc(100% - 190px);overflow:auto;padding:12px;z-index:31;pointer-events:auto}",
+    ".kef .pahead{display:flex;justify-content:space-between;align-items:center;font-size:17px}.kef .pax{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;width:32px;height:32px;font-size:15px}",
+    ".kef .pastatus{font-size:13px;line-height:1.35;margin:8px 0;color:#dfe6ff}.kef .parow{display:flex;gap:8px}",
+    ".kef .pabtn{flex:1;display:block;width:100%;margin-top:8px;padding:11px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font-size:15px;font-weight:700}",
+    ".kef .pabtn.rec{background:#c8102e}.kef .pabtn.rec.on{background:#ff3b30;animation:pa .6s infinite alternate}.kef .pabtn.go{background:linear-gradient(135deg,#1b3f94,#e0218a)}.kef .pabtn:disabled{opacity:.4}",
+    ".kef .pasub{font-size:12px;color:#b9c4e8;margin-top:10px}.kef .patxt{width:100%;box-sizing:border-box;margin-top:6px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;padding:8px;font-size:15px;font-family:inherit}",
+    ".kef .papre{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.kef .pachip{border:0;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;padding:6px 10px}",
+    ".kef .ib{width:38px;height:40px;font-size:17px;opacity:.92;display:flex;align-items:center;justify-content:center;padding:0;border-radius:14px}",
+    ".kef .side{gap:5px}",
     ".kef .ib.on{background:linear-gradient(135deg,#1b3f94,#e0218a)}",
     ".kef .act{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 52px);padding:14px 22px;font-size:16px;font-weight:800;border-radius:999px;border:none;background:linear-gradient(135deg,#2453d6,#e0218a);box-shadow:0 10px 30px rgba(224,33,138,.45),0 0 0 3px rgba(255,255,255,.18) inset;max-width:78vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none;animation:kpulse 1.6s ease-in-out infinite}",
     "@keyframes kpulse{0%,100%{box-shadow:0 10px 30px rgba(224,33,138,.45),0 0 0 3px rgba(255,255,255,.18) inset}50%{box-shadow:0 10px 40px rgba(36,83,214,.7),0 0 0 3px rgba(255,255,255,.35) inset}}",
@@ -1599,13 +1934,13 @@ function startGame(host                )             {
   // ---------- navigation graph & people ----------
   const NODES       = [
     [-55, 0, 30], [-55, 0, 5], [-40, 0, -10], [-30, 0, -12], [-30, 0, -30], [-42, 0, -29], [-10, 0, -5], [8, 0, 12], [32, 0, 2], [60, 0, 22], [48, 0, -6], [48, 0, -28], [-72, 0, 0], [49, 0, 34],
-    [-56, L2, 4], [-50, L2, -12], [-38, L2, -14], [-12, L2, -32], [10, L2, -31], [30, L2, -22], [12, L2, 0], [-6, L2, 20], [26, L2, 20], [52, L2, 0], [76, L2, -38], [120, L2, -38], [165, L2, -38], [205, L2, -38], [238, L2, -38],
+    [-58, L2, -18], [-50, L2, -12], [-38, L2, -14], [-12, L2, -32], [10, L2, -31], [30, L2, -22], [12, L2, 0], [-6, L2, 20], [26, L2, 20], [52, L2, 0], [76, L2, -38], [120, L2, -38], [165, L2, -38], [205, L2, -38], [238, L2, -38],
     [-40, L2, -42], [-40, L2, -80], [-40, L2, -120], [-40, L2, -160], [-40, L2, -175], [-80, L2, -191], [-130, L2, -191], [-190, L2, -191], [0, L2, -191], [50, L2, -191], [95, L2, -191],
-    [-60, 0, -190], [-120, 0, -190], [-190, 0, -190], [10, 0, -190], [80, 0, -190], [-40, 0, -176],
+    [-60, 0, -190], [-120, 0, -190], [-190, 0, -190], [10, 0, -190], [80, 0, -190], [-40, 0, -176], [-126, L2, 38], [-100, L2, 38.5], [-86, L2, 36], [-127, L2, 11.5], [-100, L2, 11.5], [-120, 0, 31], [-100, 0, 25], [-86, 0, 24], [-70, 0, 24], [-110, L2, 43], [-60, L2, 4], [-40, L2, -2], [-62, 0, -26], [-30, 0, -40], [5, 0, -20],
   ];
   const EDGES             = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [1, 12], [2, 6], [6, 7], [7, 8], [8, 9], [8, 10], [10, 11], [9, 13], [6, 3], [12, 2], [7, 13],
     [14, 15], [15, 16], [16, 17], [17, 18], [18, 19], [19, 20], [20, 17], [20, 21], [21, 22], [22, 23], [20, 22], [23, 19], [19, 24], [24, 25], [25, 26], [26, 27], [27, 28], [16, 29], [17, 29], [29, 30], [30, 31], [31, 32], [32, 33], [33, 34], [34, 35], [35, 36], [33, 37], [37, 38], [38, 39],
-    [40, 41], [41, 42], [40, 43], [43, 44], [40, 45], [45, 43]];
+    [40, 41], [41, 42], [40, 43], [43, 44], [40, 45], [45, 43], [46, 47], [47, 48], [49, 50], [51, 52], [52, 53], [53, 54], [54, 0], [55, 47], [55, 46], [56, 57], [56, 14], [57, 16], [58, 59], [59, 60], [60, 6], [58, 5], [58, 2]];
   const ADJ             = NODES.map(() => []); for (const [a, b] of EDGES) { ADJ[a].push(b); ADJ[b].push(a); }
   const people           = []; const pr = rnd(77); (window       ).__P = people;
   const pick =     (a     )    => a[Math.floor(pr() * a.length)];
@@ -1615,11 +1950,12 @@ function startGame(host                )             {
   for (let i = 0; i < 230; i++) { const n = Math.floor(pr() * NODES.length); const nd = NODES[n]; mkP(nd[0] + (pr() - 0.5) * 4, nd[1], nd[2] + (pr() - 0.5) * 4, 0, n); }
   const seats = w.seats.slice(); for (const s of seats) if (pr() < ((s.y < 1 && (s.z < -180 || (s.x > 22 && s.z > -12))) ? 0.5 : 0.42)) { const p = mkP(s.x, s.y, s.z, 1); p.ry = s.ry; p.bag = pr() < 0.3 ? p.bag : null; }
   const queue = (pts            , y        , n        ) => { for (let i = 0; i < n; i++) { const t = i / n * (pts.length - 1); const k = Math.floor(t), f = t - k; const a = pts[k], b = pts[Math.min(k + 1, pts.length - 1)]; const p = mkP(a[0] + (b[0] - a[0]) * f, y, a[1] + (b[1] - a[1]) * f + 0.0, 2); p.ry = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])) + Math.PI; } };
-  queue([[-48, -36], [-37, -36], [-37, -34], [-48, -34], [-48, -32], [-37, -32]], 0, 16); queue([[-31, 37], [-17, 37], [-17, 35], [-31, 35], [-31, 33], [-17, 33], [-17, 31]], L2, 22);
+  queue([[-31, 37], [-17, 37], [-17, 35], [-31, 35], [-31, 33], [-17, 33], [-17, 31]], L2, 22);
   queue([[-43, -173], [-19, -173], [-19, -175], [-43, -175]], L2, 12); for (let i = 0; i < 4; i++) queue([[-74 + i * 10, 36], [-74 + i * 10, 32.3]], L2, 3);
   const staff = (x        , y        , z        , ry        , vest           , jacket    ) => { const p = mkP(x, y, z, 3); p.ry = ry; p.vest = vest; p.jacket = jacket; p.pants = hex("#1a1f2e"); p.bag = null; p.coat = false; p.pack = false; p.hat = vest ? 2 : 0; p.hatC = jacket; return p; };
-  for (let i = 0; i < 12; i++) { const num = 13 + i; if (num % 3 === 0 && !(num >= 21 && num <= 24)) continue; staff(-76 + i * 3.6, 0, -41.3, Math.PI, null, hex("#1b2a5a")); }
-  for (let i = 0; i < 12; i++) if ((i + 1) % 3 !== 0) staff(-76 + i * 3.6, 0, -21.3, Math.PI, null, hex(i < 4 ? "#c4124f" : "#26324a"));
+  for (const q of R9.q) { const p = mkP(q[0], q[1], q[2], 2); p.ry = q[3]; p.bag = q[4] ? pick(bags) : null; if (!q[4] && pr() < 0.5) p.pack = true; }
+  for (const t of R9.t) { const p = mkP(t[0], t[1], t[2], 2); p.ry = t[3]; p.bag = null; }
+  for (const s of R9.s) staff(s[0], s[1], s[2], s[3], null, hex(s[4] === 0 ? "#1b2a5a" : s[4] === 2 ? "#c8102e" : "#26324a"));
   for (let i = 0; i < 4; i++) { const lx = -74 + i * 10; staff(lx + 1.2, L2, 22.5, -Math.PI / 2, hex("#d7ff1f"), hex("#141a2a")); staff(lx + 4.9, L2, 20, Math.PI / 2, null, hex("#141a2a")); staff(lx - 2.3, L2, 31.5, 0.3, hex("#d7ff1f"), hex("#141a2a")); }
   for (let i = 0; i < 4; i++) { const bx = -40 + i * 6; if (Math.abs(bx + 24) < 5) continue; staff(bx, L2, -181.8, Math.PI, null, hex("#0d1a33")); }
   for (const g of w.gates) { const fx = g.door[0] - g.x, fz = g.door[2] - g.z; const L = Math.hypot(fx, fz) || 1; staff(g.x - fx / L * 3.2 + (Math.abs(fz) > Math.abs(fx) ? 0.6 : 0), g.y, g.z - fz / L * 3.2, Math.atan2(fx, fz), null, hex("#1b3f94")); }
@@ -1644,7 +1980,7 @@ function startGame(host                )             {
   const toast = (s        , dur = 2.6) => { toastEl.textContent = s; toastEl.classList.add("show"); toastT = dur; };
   for (const it of w.inter) {
     if (it.kind === "checkin") { it.label = () => S.checkedIn ? "Desk " + it.id.slice(4) + " · You're checked in ✓" : "Check in & drop bag · Desk " + it.id.slice(4); it.act = () => { if (S.checkedIn) { toast("You're already checked in ✓"); return; } S.checkedIn = true; S.score += 200; chime(); toast("✅ Bag dropped! Boarding pass for " + S.myCode + " printed"); }; }
-    if (it.kind === "security") { it.label = () => S.secDone ? "Security cleared ✓" : S.checkedIn ? "Walk through the scanner" : "Check in first (desks 21–24)"; it.act = () => { if (!S.checkedIn) toast("You need a boarding pass first — check in at desks 21–24 downstairs."); }; }
+    if (it.kind === "security") { it.label = () => S.secDone ? "Security cleared ✓" : S.checkedIn ? "Walk through the scanner" : "Check in first (desks 21–24)"; it.act = () => { if (!S.checkedIn) toast("You need a boarding pass first — check in at desks 21–24 in the check-in hall (Level 2)."); }; }
     if (it.kind === "passport") { it.label = () => S.passDone ? "Passport checked ✓" : "Show passport · Departures only"; it.act = () => { if (!S.secDone) { toast("Go through security first"); return; } if (!S.passDone) { S.passDone = true; S.score += 150; chime(); toast("🛂 Passport stamped! Down the escalator to the D gates"); } }; }
     if (it.kind === "buy") { const names                         = { bakad: "Kanilsnúður from Bakað 🥐", elda: "Burger from Elda 🍔" }; it.act = () => { if (S.bought.indexOf(it.id) >= 0) { toast("Yum, you already got one!"); return; } S.bought.push(it.id); S.score += 50; toast("😋 " + (names[it.id] || it.id) + "  +50"); }; }
   }
@@ -1695,6 +2031,59 @@ function startGame(host                )             {
   const bEdit = mkIB("🪧", "Edit flight boards", () => openEditor());
   const bShut = mkIB("🛍️", "Open / close all shop shutters", () => { const anyOpen = w.shops.some(s => s.target > 0.5); for (const s of w.shops) s.target = anyOpen ? 0 : 1; toast(anyOpen ? "Shutters coming down on every shop" : "Shops open again"); });
   const bAlarm = mkIB("🚨", "Fire alarm", () => setAlarm(!S.alarm));
+
+  // ---------- r9: PA announcements in Dominik's own voice ----------
+  const paBanner = el("div", "pabanner glass"); paBanner.style.display = "none"; root.appendChild(paBanner);
+  const paPanel = el("div", "papanel glass"); paPanel.style.display = "none"; root.appendChild(paPanel);
+  for (const ev of ["pointerdown", "touchstart", "mousedown", "click", "keydown"]) paPanel.addEventListener(ev, (e       ) => e.stopPropagation());
+  let paRec                       = null, paChunks         = [], paBlob              = null, paUrl = "", paStream                     = null, paT0 = 0, paTimer = 0, paBusy = false;
+  const paHead = el("div", "pahead"); const paTitle = el("b", "", "📢 PA announcement"); const paX = el("button", "pax", "✕")                     ; paHead.appendChild(paTitle); paHead.appendChild(paX); paPanel.appendChild(paHead);
+  const paStatus = el("div", "pastatus", "Record your own announcement with the microphone. It stays on this phone only."); paPanel.appendChild(paStatus);
+  const paRow = el("div", "parow"); paPanel.appendChild(paRow);
+  const pbRec = el("button", "pabtn rec", "⏺ Record")                     ; const pbPlay = el("button", "pabtn", "▶ Listen")                     ; const pbGo = el("button", "pabtn go", "📢 Make announcement")                     ;
+  paRow.appendChild(pbRec); paRow.appendChild(pbPlay); paPanel.appendChild(pbGo); pbPlay.disabled = true; pbGo.disabled = true;
+  const paSub = el("div", "pasub", "Caption (optional, or use it instead of your voice)"); paPanel.appendChild(paSub);
+  const paTxt = document.createElement("textarea"); paTxt.className = "patxt"; paTxt.rows = 2; paTxt.maxLength = 160; paTxt.placeholder = "e.g. Final call for flight FI544 to Paris at gate A1"; paPanel.appendChild(paTxt);
+  const paPre = el("div", "papre"); paPanel.appendChild(paPre);
+  for (const t of ["Final call for flight FI544 to Paris, please go to gate A1 now.", "Icelandair flight FI450 to London is now boarding at gate A11.", "Please do not leave your baggage unattended.", "Welcome to Keflavík Airport · Velkomin til Íslands!"]) { const b = el("button", "pachip", t.length > 34 ? t.slice(0, 32) + "…" : t)                     ; b.addEventListener("click", () => { paTxt.value = t; pbCap.disabled = false; }); paPre.appendChild(b); }
+  const pbCap = el("button", "pabtn", "🔔 Chime + caption only")                     ; paPanel.appendChild(pbCap);
+  paTxt.addEventListener("input", () => { pbCap.disabled = !paTxt.value.trim(); }); pbCap.disabled = true;
+  const paSay = (s        ) => { paStatus.textContent = s; };
+  const paShow = (txt        ) => { paBanner.replaceChildren(el("b", "", "📢 PA announcement"), el("span", "", txt || "Listen to the announcement…")); paBanner.style.display = "block"; };
+  const paHide = () => { paBanner.style.display = "none"; paBusy = false; };
+  const paChime = (a              , t        ) => { for (const [f, d] of [[784, 0], [659, 0.42], [523, 0.84]]              ) { const o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(); o.type = "sine"; o2.type = "triangle"; o.frequency.value = f; o2.frequency.value = f * 2; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.28, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + d + 1.3); const g2 = a.createGain(); g2.gain.value = 0.12; o.connect(g); o2.connect(g2); g2.connect(g); g.connect(a.destination); o.start(t + d); o2.start(t + d); o.stop(t + d + 1.4); o2.stop(t + d + 1.4); } return 2.0; };
+  const paImpulse = (a              ) => { const n = Math.floor(a.sampleRate * 1.6); const b = a.createBuffer(2, n, a.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); } return b; };
+  async function paAnnounce(useVoice         ) {
+    if (paBusy) return; const a = audio(); paBusy = true; const cap = paTxt.value.trim(); paShow(cap); paPanel.style.display = "none";
+    if (!a) { setTimeout(paHide, 6000); return; }
+    const lead = paChime(a, a.currentTime + 0.05);
+    if (!useVoice || !paBlob) { setTimeout(paHide, Math.max(5000, cap.length * 70)); return; }
+    try {
+      const buf = await a.decodeAudioData(await paBlob.arrayBuffer());
+      const src = a.createBufferSource(); src.buffer = buf; const hp = a.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 280; const lp = a.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3600; const comp = a.createDynamicsCompressor(); const dry = a.createGain(); dry.gain.value = 1.0; const wet = a.createGain(); wet.gain.value = 0.32; const cv2 = a.createConvolver(); cv2.buffer = paImpulse(a);
+      src.connect(hp); hp.connect(lp); lp.connect(comp); comp.connect(dry); dry.connect(a.destination); comp.connect(cv2); cv2.connect(wet); wet.connect(a.destination);
+      src.start(a.currentTime + lead); src.onended = () => setTimeout(paHide, 1200);
+    } catch (e) { const au = new Audio(paUrl); setTimeout(() => { void au.play().catch(() => paHide()); }, lead * 1000); au.onended = () => setTimeout(paHide, 800); }
+  }
+  async function paStart() {
+    const md = navigator.mediaDevices; const MR = (window                                                       ).MediaRecorder;
+    if (!md || !md.getUserMedia || !MR) { paSay("🎙️ This browser can't record here. You can still type an announcement and play it with the chime."); return; }
+    try { paStream = await md.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) { paSay("🚫 Microphone blocked. In Safari tap aA → Website Settings → Microphone → Allow, then try again. You can still type an announcement below."); return; }
+    const types = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/aac"]; const mt = types.find(t => MR.isTypeSupported && MR.isTypeSupported(t));
+    paChunks = []; paRec = mt ? new MR(paStream, { mimeType: mt }) : new MR(paStream);
+    paRec.ondataavailable = (e           ) => { if (e.data && e.data.size) paChunks.push(e.data); };
+    paRec.onstop = () => { if (paStream) paStream.getTracks().forEach(t => t.stop()); paStream = null; paBlob = new Blob(paChunks, { type: (paRec && paRec.mimeType) || mt || "audio/mp4" }); if (paUrl) URL.revokeObjectURL(paUrl); paUrl = URL.createObjectURL(paBlob); pbPlay.disabled = false; pbGo.disabled = false; pbRec.textContent = "⏺ Record again"; pbRec.classList.remove("on"); clearInterval(paTimer); paSay("✅ Recorded " + Math.round((performance.now() - paT0) / 1000) + " s. Tap Listen, or Make announcement to play it over the PA."); };
+    paRec.start(); paT0 = performance.now(); pbRec.textContent = "⏹ Stop"; pbRec.classList.add("on");
+    paTimer = setInterval(() => { const s = (performance.now() - paT0) / 1000; paSay("🔴 Recording… " + s.toFixed(0) + " s (max 60 s)"); if (s > 60 && paRec && paRec.state === "recording") paRec.stop(); }, 250);
+  }
+  pbRec.addEventListener("click", () => { audio(); if (paRec && paRec.state === "recording") paRec.stop(); else void paStart(); });
+  pbPlay.addEventListener("click", () => { if (paUrl) void new Audio(paUrl).play(); });
+  pbGo.addEventListener("click", () => { void paAnnounce(true); });
+  pbCap.addEventListener("click", () => { void paAnnounce(false); });
+  paX.addEventListener("click", () => { paPanel.style.display = "none"; });
+  const bPA = mkIB("📢", "PA announcement (your voice)", () => { paPanel.style.display = paPanel.style.display === "none" ? "block" : "none"; });
+  void bPA;
   void bMenu; void bEdit; void bShut;
   const act = el("button", "act")                     ; root.appendChild(act);
   const joy = (() => { const j = el("div", "joy"); j.appendChild(document.createElement("i")); return j; })(); root.appendChild(joy); const knob = joy.firstChild               ;
@@ -1724,22 +2113,47 @@ function startGame(host                )             {
     if (big) { c.font = "bold 6px sans-serif"; for (const s of w.shops) if ((s.y > 3 ? 1 : 0) === lvl) { c.fillStyle = "#111"; c.fillText(s.name, (s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2 + 2); } }
     const tg = target(); if (tg) { c.strokeStyle = "#ffe27a"; c.lineWidth = 2.5 / sc * 2; c.beginPath(); c.arc(tg[0], tg[2], 6, 0, 7); c.stroke(); }
     c.translate(S.x, S.z); c.rotate(-S.yaw); c.fillStyle = "#ffe27a"; c.strokeStyle = "#000"; c.lineWidth = 1 / sc; const k = big ? 7 : 6; c.beginPath(); c.moveTo(0, -k * 1.4); c.lineTo(k, k); c.lineTo(0, k * 0.5); c.lineTo(-k, k); c.closePath(); c.fill(); c.stroke();
-    c.restore(); if (big) { c.fillStyle = "#fff"; c.font = "bold 26px sans-serif"; c.textAlign = "left"; c.fillText(lvl ? "Level 2 · Departures & gates" : "Level 1 · Check-in, arrivals & D gates", 24, 44); c.font = "18px sans-serif"; c.fillText("Tap to close · N ↑", 24, 72); }
+    c.restore(); if (big) { c.fillStyle = "#fff"; c.font = "bold 26px sans-serif"; c.textAlign = "left"; c.fillText(lvl ? "Level 2 · Check-in, security, shops & gates" : "Level 1 · Arrivals, baggage reclaim & D gates", 24, 44); c.font = "18px sans-serif"; c.fillText("Tap to close · N ↑", 24, 72); }
   }
   // ---------- objectives ----------
-  const deskPos     = [-42, 0, -37];
+  const deskPos     = [-103.4, L2, 25];
   function target()            {
     if (S.phase !== "play" || S.mode !== "mission") return null; const f = myFlight(); const g = w.gates.find(gg => gg.id === f.gate);
-    if (!S.checkedIn) return deskPos; if (!S.secDone) return [-56, L2, 30]; if (!S.gateFound) return [13, L2, -4];
+    if (!S.checkedIn) return deskPos; if (!S.secDone) return [-54, L2, 34]; if (!S.gateFound) return [13, L2, -4];
     if (g && g.id.charAt(0) === "D" && !S.passDone) return [-24, L2, -180]; if (!S.scanned) return g ? [g.x, g.y, g.z] : null; return g ? g.door : null;
   }
+  let r9WpLbl = "";
   function waypoint(tg    )     {
-    const pl = S.y > 3 ? 2 : 1; const tl = tg[1] > 3 ? 2 : 1; const inSouth = (z        ) => z < -165;
-    if (pl === tl) { if (pl === 1 && inSouth(S.z) !== inSouth(tg[2])) return inSouth(S.z) ? [-24, 0, -198] : [-25, 0, 6]; return tg; }
-    if (pl === 1) return inSouth(S.z) ? [-24, 0, -198] : [-25, 0, 6];
-    return inSouth(tg[2]) ? [-24, L2, -183.5] : [-25, L2, 24];
+    const zone = (x        , y        , z        )         => {
+      if (z > 40.3) return y > 3 ? "deck" : "out";
+      if (x < -80.2) return y > 3 ? "wingU" : "wingL";
+      if (z < -165) return y > 3 ? "southU" : "southL";
+      if (y > 3 && x > 80.2) return "east";
+      if (y > 3 && z < -50.2) return "pier";
+      if (y > 3 && x < -36 && z < 8.2 && z > -32) return "duty";
+      if (y > 3 && ((x < -34 && z >= 8.2) || (x < -14 && z > 25))) return "sec";
+      return y > 3 ? "mainU" : "mainL";
+    };
+    const E                                     = [
+      ["out", "deck", [-62, 0, 43], [-82, L2, 43], "Stairs"], ["deck", "wingU", [-109.5, L2, 42.5], [-109.5, L2, 37], "Doors"],
+      ["out", "wingL", [-122.5, 0, 42.5], [-122.5, 0, 37], "Doors"], ["out", "mainL", [-55, 0, 42.5], [-55, 0, 37], "Doors"], ["out", "mainL", [49, 0, 42.5], [49, 0, 37], "Doors"],
+      ["wingL", "wingU", [-87, 0, 31.8], [-87, L2, 12.2], "Escalator"], ["wingL", "mainL", [-83, 0, 24], [-77, 0, 24], ""],
+      ["wingU", "sec", [-83, L2, 35], [-76, L2, 35], "Security"], ["mainL", "sec", [-25, 0, 3.4], [-25, L2, 27], "Escalator"],
+      ["sec", "duty", [-56, L2, 11], [-58, L2, 5], "Duty Free"], ["duty", "mainU", [-39, L2, -19], [-32, L2, -19], "All gates"],
+      ["mainU", "east", [76, L2, -38], [84, L2, -38], "Gates A1–A6"], ["mainU", "pier", [-40, L2, -44], [-40, L2, -55], "Gates A11–16 · C · D"],
+      ["pier", "southU", [-40, L2, -162], [-40, L2, -170], ""], ["southU", "southL", [-24, L2, -183.5], [-24, 0, -198], "Escalator"],
+    ];
+    const za = zone(S.x, S.y, S.z), zb = zone(tg[0], tg[1], tg[2]); r9WpLbl = "";
+    if (za === zb) return tg;
+    const prev                         = {}; const seen                          = { [za]: true }; const qq = [za];
+    while (qq.length) { const z = qq.shift()          ; if (z === zb) break; E.forEach((e, k) => { const o = e[0] === z ? e[1] : e[1] === z ? e[0] : ""; if (o && !seen[o]) { seen[o] = true; prev[o] = k; qq.push(o); } }); }
+    if (!seen[zb]) return tg;
+    let cur = zb; let ek = prev[cur]; while (true) { const e = E[ek]; const from = e[0] === cur ? e[1] : e[0]; if (from === za) break; cur = from; ek = prev[cur]; }
+    const e = E[ek]; const mine = e[0] === za ? e[2] : e[3], other = e[0] === za ? e[3] : e[2];
+    const lv = other[1] - mine[1]; const nm = e[0] === za ? e[4] : ({ "Security": "Check-in", "Duty Free": "Security", "All gates": "Duty Free", "Gates A1–A6": "All gates", "Gates A11–16 · C · D": "Main lounge" }                          )[e[4]] ?? e[4]; r9WpLbl = Math.abs(lv) > 2 ? nm + (lv > 0 ? " ↑" : " ↓") : nm;
+    return Math.hypot(S.x - mine[0], S.z - mine[2]) < 2.2 ? other : mine;
   }
-  const STEPS = ["Check in at desks 21–24 (Level 1)", "Go up the escalator & clear security", "Find your gate on a flight board", "Passport control (D gates)", "Scan your boarding pass at the gate", "Walk the jet bridge & board"];
+  const STEPS = ["Check in at desks 21–24 (Level 2, west hall)", "Clear security (Level 2)", "Find your gate on a flight board", "Passport control (D gates)", "Scan your boarding pass at the gate", "Walk the jet bridge & board"];
   let hudCache = "";
   function updHud(force = false) {
     const f = myFlight(); const st = fStatus(f, S.clock); const isD = f.gate.charAt(0) === "D";
@@ -1810,7 +2224,7 @@ function startGame(host                )             {
     on(o, "#go", () => start("mission")); on(o, "#ex", () => start("explore")); on(o, "#hp", () => help());
   }
   function start(mode        ) {
-    closeOvl(); S.mode = mode; S.phase = "play"; S.secPerMin = [10, 6, 3.5][S.diff]; S.clock = 340; S.startClock = 340; S.x = -55; S.y = 0; S.z = 33; S.yaw = 0; S.pitch = -0.05; S.fly = false; bFly.classList.remove("on");
+    closeOvl(); S.mode = mode; S.phase = "play"; S.secPerMin = [10, 6, 3.5][S.diff]; S.clock = 340; S.startClock = 340; S.x = -58; S.y = 0; S.z = 43; S.yaw = Math.PI / 2; S.pitch = -0.05; S.fly = false; bFly.classList.remove("on");
     S.checkedIn = mode !== "mission"; S.secDone = mode !== "mission"; S.gateFound = false; S.passDone = mode !== "mission"; S.scanned = false; S.boarded = false; S.score = 0; S.bought = []; S.missed = 0;
     const cands = flights.filter(f => f.airline === "Icelandair" && f.time >= 385 && f.time <= 420 && gateIds.indexOf(f.gate) >= 0); const f = cands.length ? cands[Math.floor(Math.random() * cands.length)] : flights[0]; if (f.status !== "Auto" && mode === "mission") f.status = "Auto"; S.myCode = f.code;
     setHudVisible(true); updHud(true); refresh(true); audio();
@@ -1830,7 +2244,7 @@ function startGame(host                )             {
     const o = showOvl(h("h2", {}, "😬 The gate closed!"), h("p", {}, old.code + " left without you — but don't worry, Icelandair rebooked you on ", h("b", {}, myFlight().code), " to " + myFlight().dest + " at " + hm(myFlight().time) + "."), h("p", {}, "Check a flight board to find the new gate."), h("button", { cls: "bt", id: "ok" }, "Let's go"));
     on(o, "#ok", closeOvl);
   }
-  function toggleFly() { S.fly = !S.fly; bFly.classList.toggle("on", S.fly); flyBox.style.display = S.fly ? "flex" : "none"; if (S.fly) { S.y = Math.max(S.y, 60); S.pitch = -0.35; toast("🚁 Fly mode: see the runways 01/19 & 10/28, the lava fields and ships"); } else { S.x = -55; S.y = 0; S.z = 33; S.pitch = 0; toast("🚶 Back on foot at the departures entrance"); } }
+  function toggleFly() { S.fly = !S.fly; bFly.classList.toggle("on", S.fly); flyBox.style.display = S.fly ? "flex" : "none"; if (S.fly) { S.y = Math.max(S.y, 60); S.pitch = -0.35; toast("🚁 Fly mode: see the runways 01/19 & 10/28, the lava fields and ships"); } else { S.x = -58; S.y = 0; S.z = 43; S.yaw = Math.PI / 2; S.pitch = 0; toast("🚶 Back on foot by the departures stairs"); } }
   // ---------- input ----------
   const keys                          = {};
   const isTyping = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "SELECT" || a.tagName === "TEXTAREA"); };
@@ -1871,7 +2285,7 @@ function startGame(host                )             {
   // ---------- physics ----------
   const floorAt = (x        , z        , y        )                => { let best                = null; for (const f of w.floors) { if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue; let fy = f.y0; if (f.ax === 1) fy = f.y0 + (f.y1 - f.y0) * (f.z1 - z) / (f.z1 - f.z0); else if (f.ax === 3) fy = f.y0 + (f.y1 - f.y0) * (z - f.z0) / (f.z1 - f.z0); else if (f.ax === 2) fy = f.y0 + (f.y1 - f.y0) * (x - f.x0) / (f.x1 - f.x0); else if (f.ax === 4) fy = f.y0 + (f.y1 - f.y0) * (f.x1 - x) / (f.x1 - f.x0); if (fy <= y + 0.7 && (best === null || fy > best)) best = fy; } return best; };
   const blocked = (x        , z        , y        )          => { const r = 0.32; for (const c of w.cols) { if (y + 1.75 < c.y0 || y + 0.35 > c.y1) continue; if (x + r < c.x0 || x - r > c.x1 || z + r < c.z0 || z - r > c.z1) continue; const cc = c                                                                ; if (cc.shop && cc.shop.open > 0.6) continue; if (cc.secGate && S.checkedIn) continue; if (cc.passGate && S.passDone) continue; return true; } return false; };
-  let shotLock = 0;
+  (window       ).__nav = { floorAt, blocked }; let shotLock = 0;
   function movePlayer(dt        ) {
     if (shotLock > 0) { shotLock -= dt; return; }
     let fx = 0, fz = 0; if (keys.KeyW || keys.ArrowUp) fz += 1; if (keys.KeyS || keys.ArrowDown) fz -= 1; if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
@@ -1907,7 +2321,7 @@ function startGame(host                )             {
   resize(); const ro = new ResizeObserver(() => resize()); ro.observe(root);
   let last = performance.now(); let raf = 0; let texT = 2.5; let pageT = 0; let mmT = 1;
   const lerpP = (a        , k              ) => a[k]      ;
-  let r8DetR = 38;
+  let r8DetR = 46;
   function frame(now        ) {
     if (!alive) return; raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now; S.t += dt;
@@ -1933,7 +2347,7 @@ function startGame(host                )             {
     curInter = null; if (S.phase === "play" && !ovl && !S.fly) { let bd = 1e9; const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw); for (const it of w.inter) { if (Math.abs(it.y - S.y) > 2.2) continue; const dx = it.x - S.x, dz = it.z - S.z; const d = Math.hypot(dx, dz); if (d > it.r) continue; const facing = d < 1.2 ? 1 : (dx * fx + dz * fz) / d; if (facing < 0.2) continue; const sc = d - facing * 1.5 - (it.kind === "gate" || it.kind === "door" || it.kind === "checkin" ? 1 : 0); if (sc < bd) { bd = sc; curInter = it; } } }
     if (curInter) { const t = curInter.label(); if (act.textContent !== t) act.textContent = t; act.style.display = "block"; } else act.style.display = "none";
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.classList.remove("show"); }
-    if (S.phase === "play") { updHud(); mmT += dt; if (mmT > 0.1) { mmT = 0; drawMap(mmc, 236, 236, false); } const tg = target(); if (tg && !S.fly) { const wp = waypoint(tg); const d = Math.hypot(wp[0] - S.x, wp[2] - S.z); const ang = Math.atan2(wp[0] - S.x, -(wp[2] - S.z)); const rel = ang + S.yaw; const lvlTxt = wp !== tg ? (wp[1] > 3 || (tg[1] > 3 && S.y < 3) ? "Escalator ↑" : "Escalator") : ""; compass.style.display = ""; compass.replaceChildren(h("span", { cls: "ar", css: "transform:rotate(" + rel + "rad)" }, "⬆️"), (lvlTxt ? lvlTxt + " · " : "") + Math.round(d) + " m"); } else compass.style.display = "none"; }
+    if (S.phase === "play") { updHud(); mmT += dt; if (mmT > 0.1) { mmT = 0; drawMap(mmc, 236, 236, false); } const tg = target(); if (tg && !S.fly) { const wp = waypoint(tg); const d = Math.hypot(wp[0] - S.x, wp[2] - S.z); const ang = Math.atan2(wp[0] - S.x, -(wp[2] - S.z)); const rel = ang + S.yaw; const lvlTxt = wp !== tg ? r9WpLbl : ""; compass.style.display = ""; compass.replaceChildren(h("span", { cls: "ar", css: "transform:rotate(" + rel + "rad)" }, "⬆️"), (lvlTxt ? lvlTxt + " · " : "") + Math.round(d) + " m"); } else compass.style.display = "none"; }
     // camera
     const eyeY = S.fly ? S.y : S.y + 1.62 + (S.phase === "play" && (Math.abs(jvx) + Math.abs(jvy) > 0.1 || keys.KeyW || keys.KeyS) ? Math.sin(S.t * 9) * 0.03 : 0);
     const asp = W / H; const fov = asp < 1 ? 1.25 : 1.05;
@@ -1965,7 +2379,7 @@ function startGame(host                )             {
       if (p.bag && p.mode !== 1) draw(PM.bag, mC(base, mT(0.36, 0, 0.42), mRX(p.mode === 0 ? 0.35 : 0)), [p.bag[0], p.bag[1], p.bag[2], 0]);
     }
     // ships
-    r8DetR = r8Det > 60 ? Math.max(14, r8DetR * 0.92) : Math.min(38, r8DetR * 1.03);
+    r8DetR = r8Det > 170 ? Math.max(24, r8DetR * 0.94) : Math.min(46, r8DetR * 1.03);
     for (const s of ships) { s.x += s.dir * s.v * dt; if (s.x > 4500) s.x = -4500; if (s.x < -4500) s.x = 4500; const by = -1.4 + Math.sin(S.t * 0.6 + s.ph) * 0.35; const m = mC(mT(s.x, by, s.z), mRY(s.dir > 0 ? Math.PI / 2 : -Math.PI / 2), mRZ(Math.sin(S.t * 0.5 + s.ph) * 0.03), mRX(Math.sin(S.t * 0.4 + s.ph) * 0.015)); draw(s.mesh, m); }
     // dynamic planes: landing & takeoff on 01/19, taxi on apron
     const dyn                          = [];
@@ -1993,9 +2407,9 @@ function startGame(host                )             {
   }
   const hash = (typeof location !== "undefined" ? location.hash : "") || "";
   if (hash.indexOf("shot=") >= 0) { const m = /shot=([a-z0-9]+)/.exec(hash); const k = m ? m[1] : ""; start(k === "explore" || k === "front" || k === "night" || k === "fly" || k === "snow" ? "explore" : "mission"); toastT = 0.01;
-    const spots                           = { checkin: [-44, 0, -24, 0.05, 0.05], security: [-28, L2, 37, 1.1, -0.05], hall: [32, L2, 21, 0.58, 0.16], pier: [-38, L2, -55, 0, 0.2], front: [-48.2, 0, 84, 0, 0.07], gate: [118, L2, -34, 0.2, 0.0], dgates: [-60, 0, -186, -1.4, 0.0], explore: [-55, 0, 70, 0, 0.08], night: [-18, 2.2, 122, -0.12, 0.12], sculpt: [-62, 2.2, 122, 0.55, 0.1], fly: [-420, 330, -380, -2.415, -0.3], snow: [250, L2, -28, 0.6, -0.05], bridge: [107, 4.6, -56, 0.4, -0.05], arrivals: [60, 0, 8, 0.585, 0.08], reclaim: [44, 0, -25, 0.33, 0.04], arrsigns: [40, 0, -24, -2.677, 0.12], arrsigns2: [48, 0, 10.5, 0.0, 0.17], dgates2: [10, 0, -184.6, 1.5708, 0.05], shops: [6, L2, 14, 3.0, 0.0], elda: [-23, L2, -27, 0.25, 0.04], lagoon: [-7.9, L2, 12.5, 3.1416, 0.05], tratt: [43, L2, -13, -1.5708, 0.06], shops2: [-8, L2, -24, 0.0, 0.02], advert: [36, 0, 24, -1.57, 0.07], tower: [380, 25, 60, -0.6, 0.0] };
+    const spots                           = { checkin: [-96.5, L2, 36.5, 0.62, 0.02], checkin2: [-111, L2, 39.2, 0.15, 0.06], checkin3: [-96.5, L2, 29, 0.85, 0.03], dutyfree: [-58, L2, 9.6, 0.0, 0.1], papanel: [-111, L2, 39.2, 0.15, 0.06], pabanner: [-58, L2, 9.6, 0.0, 0.1], patch: [-44, 0, 4, -1.5708, 0.02], patch2: [-10, 0, -10, 2.4, 0.0], deck: [-60, 0, 52, 1.2, 0.12], stack: [-112, 0, 78, 0.0, 0.16], wingl1: [-83, 0, 38.5, 0.75, 0.05], westl1: [-18, 0, 32, 2.2, 0.04], centl1: [16, 0, 30, -0.35, 0.04], toa1: [52, L2, -34, -1.75, 0.03], a1: [96, L2, -36, 0.5, 0.05], awing: [86, L2, -38, -1.5708, 0.04], security: [-28, L2, 37, 1.1, -0.05], hall: [32, L2, 21, 0.58, 0.16], pier: [-38, L2, -55, 0, 0.2], front: [-48.2, 0, 84, 0, 0.07], gate: [118, L2, -34, 0.2, 0.0], dgates: [-60, 0, -186, -1.4, 0.0], explore: [-55, 0, 70, 0, 0.08], night: [-18, 2.2, 122, -0.12, 0.12], sculpt: [-62, 2.2, 122, 0.55, 0.1], fly: [-420, 330, -380, -2.415, -0.3], snow: [250, L2, -28, 0.6, -0.05], bridge: [107, 4.6, -56, 0.4, -0.05], arrivals: [60, 0, 8, 0.585, 0.08], reclaim: [44, 0, -25, 0.33, 0.04], arrsigns: [40, 0, -24, -2.677, 0.12], arrsigns2: [48, 0, 10.5, 0.0, 0.17], dgates2: [10, 0, -184.6, 1.5708, 0.05], shops: [6, L2, 14, 3.0, 0.0], elda: [-23, L2, -27, 0.25, 0.04], lagoon: [-7.9, L2, 12.5, 3.1416, 0.05], tratt: [43, L2, -13, -1.5708, 0.06], shops2: [-8, L2, -24, 0.0, 0.02], advert: [36, 0, 24, -1.57, 0.07], tower: [380, 25, 60, -0.6, 0.0] };
     toastEl.classList.remove("show"); shotLock = 30; const r8GS = (kk        )                       => { if (kk.indexOf("gs") !== 0) return undefined; const gg = w.gates.find(q => q.id === kk.slice(2).toUpperCase()); if (!gg) return undefined; let fx = gg.door[0] - gg.x, fz = gg.door[2] - gg.z; if (Math.abs(fz) > Math.abs(fx)) { fx = 0; fz = Math.sign(fz); } else { fz = 0; fx = Math.sign(fx); } return [gg.x - fx * 9.0, gg.y, gg.z - fz * 9.0, Math.atan2(-fx, -fz), 0.2]; }; const sp = spots[k] || r8GS(k); if (sp) { S.x = sp[0]; S.y = sp[1]; S.z = sp[2]; S.yaw = sp[3]; S.pitch = sp[4]; } if (k === "night") S.preset = 2; if (k === "snow") S.preset = 3; if (k === "fly") { S.fly = true; S.preset = 0; } if (k === "hall") S.preset = 0;
-    if (k === "title") title(); (window       ).__S = S; (window       ).__w = w;
+    if (k === "title") title(); (window       ).__S = S; (window       ).__w = w; if (k === "papanel") { paPanel.style.display = "block"; paTxt.value = "Final call for flight FI544 to Paris, please go to gate A1 now."; pbCap.disabled = false; } if (k === "pabanner") { paTxt.value = "Final call for flight FI544 to Paris, please go to gate A1 now."; paShow(paTxt.value); }
   } else title();
   raf = requestAnimationFrame(frame);
   return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); if (siren) { try { siren.stop(); } catch (e) { /* */ } } try { if (ac) void ac.close(); } catch (e) { /* */ } host.replaceChildren(); };
