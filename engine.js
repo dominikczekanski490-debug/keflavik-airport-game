@@ -1110,8 +1110,8 @@ function r9Welcome()                    { const [cv, c] = cnv(512, 288); const g
 
 function r9AllGates()                    { const [cv, c] = cnv(1024, 148); c.fillStyle = "#121315"; c.fillRect(0, 0, 1024, 148); r9Arrow(c, 70, 74, 92, "u"); c.fillStyle = "#fff"; font(c, 44, 600); c.fillText("Öll hlið", 140, 62); font(c, 44, 400); c.fillText("All gates", 140, 116); font(c, 104, 800); c.fillText("A C D", 560, 112); return cv; }
 
-const r9PotC = new WeakMap                                      ();
-function r9Pot(cv                   )                    { const p2 = (n        ) => { let p = 1; while (p < n) p *= 2; return Math.min(2048, p); }; const W = p2(cv.width), H = p2(cv.height); if (W === cv.width && H === cv.height) return cv; let t = r9PotC.get(cv); if (!t) { t = document.createElement("canvas"); t.width = W; t.height = H; r9PotC.set(cv, t); } const c = t.getContext("2d")                            ; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.clearRect(0, 0, W, H); c.drawImage(cv, 0, 0, W, H); return t; }
+let r9PotS = null;
+function r9Pot(cv) { const p2 = (n) => { let p = 1; while (p < n) p *= 2; return Math.min(2048, p); }; if (!cv.width || !cv.height) return cv; const W = p2(cv.width), H = p2(cv.height); if (W === cv.width && H === cv.height) return cv; if (!r9PotS) r9PotS = document.createElement("canvas"); const t = r9PotS; if (t.width !== W || t.height !== H) { t.width = W; t.height = H; } const c = t.getContext("2d"); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.clearRect(0, 0, W, H); c.drawImage(cv, 0, 0, W, H); return t; }
 function r9Checkin(c                          , num        , al        , open         ) {
   const W = 512, H = 256; const a = AIRLINES[al] || AIRLINES.Icelandair; const brand                         = { Icelandair: "#0b2a6f", PLAY: "#e4235a", easyJet: "#ff6600", "Wizz Air": "#c6007e", Finnair: "#0b1560", SAS: "#000a52", Neos: "#1d3f8f", Delta: "#0b1f4b" };
   c.fillStyle = open ? (brand[al] || "#0b2a6f") : "#161a24"; c.fillRect(0, 0, W, H);
@@ -2213,6 +2213,10 @@ function startGame(host                )             {
   for (const id of gateIds) { const e = texE("gate_" + id); if (e) e.dyn = (c                          ) => { const now = S.clock; const f = sorted().find(fl => fl.gate === id && fTime(fl) - now > -10 && fStatus(fl, now).gateShown) || r8Synth(id, now); drawGateR8(c, id, f, now); }; }
   const refresh = (all         ) => { for (const e of texs) { if (!e.dyn || !e.mesh || !e.mesh.tex) continue; if (!all && e.key.indexOf("ci_") === 0) continue; const c = e.cv.getContext("2d")                            ; c.clearRect(0, 0, e.cv.width, e.cv.height); e.dyn(c); updTex(gl, e.mesh.tex, e.cv); } };
   refresh(true);
+  // v14: free the 2D canvas memory of static sign/screen textures (already uploaded to the GPU).
+  // Keeping hundreds of MB of canvases alive can make iPhone Safari run out of memory.
+  for (const e of texs) { if (!e.dyn && e.cv) { e.cv.width = 0; e.cv.height = 0; } }
+  w.tex.forEach(e => { if (!e.dyn && e.cv && !texs.includes(e)) { e.cv.width = 0; e.cv.height = 0; } });
   // ---------- navigation graph & people ----------
   const NODES       = [
     [-55, 0, 30], [-55, 0, 5], [-40, 0, -10], [-30, 0, -12], [-30, 0, -30], [-42, 0, -29], [-10, 0, -5], [8, 0, 12], [32, 0, 2], [60, 0, 22], [48, 0, -6], [48, 0, -28], [-72, 0, 0], [49, 0, 34],
