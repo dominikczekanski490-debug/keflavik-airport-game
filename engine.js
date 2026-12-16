@@ -112,8 +112,8 @@ const FS = [
   "  vec3 N=normalize(vN); vec3 V=normalize(uCam-vP); float dist=length(uCam-vP); if(dot(N,V)<0.0) N=-N;",
   "  if(m<0.5){ }",
   "  else if(m<1.5){ gloss=0.55; }",
-  "  else if(m<2.5){ float s=h(floor(vP.xz*38.0)); float fd=smoothstep(0.03,0.01,dist*0.0013/max(abs(dot(N,V)),0.02)); float fg2=smoothstep(0.12,0.04,dist*0.0013/max(abs(dot(N,V)),0.02)); base*=0.9+0.16*n(vP.xz*2.5)+0.06*n(vP.xz*0.4); if(s>0.97) base+=vec3(0.08)*fd; else if(s>0.9) base+=vec3(0.03,0.027,0.02)*fd; base+=vec3(0.03)*(1.0-fd)*0.0; vec2 g=abs(fract(vP.xz/1.2)-0.5); if(max(g.x,g.y)>0.492) base*=mix(0.93,0.72,fg2); gloss=0.75; }",
-  "  else if(m<3.5){ float row=floor(vP.z/0.22); float off=h(vec2(row,3.0))*1.8; float col=floor((vP.x+off)/1.8); float r=h(vec2(row,col)); float fd=smoothstep(0.07,0.025,dist*0.0013/max(abs(dot(N,V)),0.02)); base*=0.92+0.16*n(vP.xz*vec2(0.35,1.2)); base*=0.8+0.3*mix(0.5,r,fd*fd); base*=1.0-0.05*fd+0.05*fd*sin(vP.z*95.0+r*20.0+n(vP.xz*vec2(0.9,5.0))*3.0); float e=fract(vP.z/0.22); if(e<0.05) base*=mix(0.9,0.62,fd); gloss=0.4; }",
+  "  else if(m<2.5){ float s=h(floor(vP.xz*38.0)); float fd=(1.0-smoothstep(0.01,0.03,dist*0.0013/max(abs(dot(N,V)),0.02))); float fg2=(1.0-smoothstep(0.04,0.12,dist*0.0013/max(abs(dot(N,V)),0.02))); base*=0.9+0.16*n(vP.xz*2.5)+0.06*n(vP.xz*0.4); if(s>0.97) base+=vec3(0.08)*fd; else if(s>0.9) base+=vec3(0.03,0.027,0.02)*fd; base+=vec3(0.03)*(1.0-fd)*0.0; vec2 g=abs(fract(vP.xz/1.2)-0.5); if(max(g.x,g.y)>0.492) base*=mix(0.93,0.72,fg2); gloss=0.75; }",
+  "  else if(m<3.5){ float row=floor(vP.z/0.22); float off=h(vec2(row,3.0))*1.8; float col=floor((vP.x+off)/1.8); float r=h(vec2(row,col)); float fd=(1.0-smoothstep(0.025,0.07,dist*0.0013/max(abs(dot(N,V)),0.02))); base*=0.92+0.16*n(vP.xz*vec2(0.35,1.2)); base*=0.8+0.3*mix(0.5,r,fd*fd); base*=1.0-0.05*fd+0.05*fd*sin(vP.z*95.0+r*20.0+n(vP.xz*vec2(0.9,5.0))*3.0); float e=fract(vP.z/0.22); if(e<0.05) base*=mix(0.9,0.62,fd); gloss=0.4; }",
   "  else if(m<4.5){ float k=fbm(vP.xz*0.35); base*=0.72+0.5*k+0.18*(h(floor(vP.xz*25.0))-0.5); float wp=smoothstep(0.45,0.7,n(vP.xz*0.06)); base*=1.0-wp*uWet*0.35; gloss=uWet*(0.25+0.75*wp); }",
   "  else if(m<5.5){ float k=fbm(vP.xz*0.03); float mo=smoothstep(0.42,0.68,fbm(vP.xz*0.006+3.0)); base=mix(vec3(0.2,0.19,0.18),vec3(0.42,0.46,0.27),mo)*(0.6+0.8*k); base=mix(base,vec3(0.92,0.94,0.97),uSnow*smoothstep(0.3,0.9,N.y)*(0.6+0.4*k)); }",
   "  else if(m<6.5){ vec2 w=vP.xz*0.04; float a1=n(w+vec2(uTime*0.08,0.0)); float a2=n(w*2.7-vec2(0.0,uTime*0.11)); N=normalize(vec3((a1-0.5)*0.25,1.0,(a2-0.5)*0.25)); base=vec3(0.03,0.09,0.13); gloss=1.0; }",
@@ -123,7 +123,7 @@ const FS = [
   "  else if(m<10.5){ float s=fract((vP.x+vP.z)*7.0); base*=s<0.55?1.0:0.5; }",
   "  else if(m<11.5){ float u=vU.x; float v=vU.y; float av=abs(v); float L=3060.0; float mk=0.0;",
   "    float k=fbm(vP.xz*0.3); base=vec3(0.2,0.2,0.21)*(0.75+0.5*k);",
-  "    float tire=smoothstep(14.0,2.0,av)*(smoothstep(250.0,450.0,u)*smoothstep(1100.0,800.0,u)+smoothstep(L-250.0,L-450.0,u)*smoothstep(L-1100.0,L-800.0,u)); base*=1.0-tire*0.55*n(vP.xz*vec2(0.05,0.8));",
+  "    float tire=(1.0-smoothstep(2.0,14.0,av))*(smoothstep(250.0,450.0,u)*(1.0-smoothstep(800.0,1100.0,u))+smoothstep(L-250.0,L-450.0,u)*smoothstep(L-1100.0,L-800.0,u)); base*=1.0-tire*0.55*n(vP.xz*vec2(0.05,0.8));",
   "    if(av<0.5 && fract(u/50.0)<0.6 && u>70.0 && u<L-70.0) mk=1.0;",
   "    if(av>28.0 && av<29.0) mk=1.0;",
   "    float uu=min(u,L-u); if(uu>6.0 && uu<36.0 && av>3.0 && av<27.5 && fract((av-3.0)/3.6)<0.5) mk=1.0;",
@@ -158,7 +158,7 @@ const FS = [
   "      float sp=pow(max(dot(R,L),0.0),60.0);",
   "      vec3 env=skyCol(normalize(vec3(R.x,abs(R.y),R.z)));",
   "      col=mix(col,env*0.9,gloss*(0.08+fr*0.6))+uSunCol*sp*gloss*1.2;",
-  "      float tb=length(max(abs(vP.xz-vec2(10.0,-80.0))-vec2(230.0,140.0),0.0)); col+=vec3(1.0,0.75,0.45)*uNight*exp(-tb/45.0)*0.35*(m>3.5&&m<4.5?1.0:0.4); float fz=length(max(abs(vP.xz-vec2(25.0,105.0))-vec2(175.0,100.0),0.0)); col+=base*vec3(1.0,0.86,0.68)*uNight*exp(-fz/30.0)*smoothstep(45.0,0.0,vP.y)*(m>15.5&&m<16.5?1.3:0.85);",
+  "      float tb=length(max(abs(vP.xz-vec2(10.0,-80.0))-vec2(230.0,140.0),0.0)); col+=vec3(1.0,0.75,0.45)*uNight*exp(-tb/45.0)*0.35*(m>3.5&&m<4.5?1.0:0.4); float fz=length(max(abs(vP.xz-vec2(25.0,105.0))-vec2(175.0,100.0),0.0)); col+=base*vec3(1.0,0.86,0.68)*uNight*exp(-fz/30.0)*(1.0-smoothstep(0.0,45.0,vP.y))*(m>15.5&&m<16.5?1.3:0.85);",
   "    }",
   "    if(m>6.5&&m<7.5){ col=mix(base*0.35,col,0.6)+vec3(1.0,0.82,0.55)*uNight*0.6*ind; alpha=uAlpha*(0.25+fr*0.5+uNight*0.25*ind); }",
   "  }",
@@ -172,8 +172,8 @@ const PVS = [
   "void main(){ vC=aC; gl_Position=uVP*vec4(aP,1.0); float d=length(uCam-aP); gl_PointSize=clamp(aS*uScale/max(d,0.5),1.5,64.0); }"
 ].join("\n");
 const PFS = [
-  "precision mediump float; varying vec4 vC;",
-  "void main(){ vec2 q=gl_PointCoord-0.5; float r=length(q)*2.0; float a=exp(-r*r*4.0)+0.6*smoothstep(0.35,0.0,r); gl_FragColor=vec4(vC.rgb*a*vC.a,1.0); }"
+  "precision highp float; varying vec4 vC;",
+  "void main(){ vec2 q=gl_PointCoord-0.5; float r=length(q)*2.0; float a=exp(-r*r*4.0)+0.6*(1.0-smoothstep(0.0,0.35,r)); gl_FragColor=vec4(vC.rgb*a*vC.a,1.0); }"
 ].join("\n");
 
                                                                              
@@ -454,7 +454,9 @@ function drawLivery(airline        , starboard         )                    {
   c.strokeStyle = "rgba(60,70,90,0.6)"; c.lineWidth = 2; for (const u of [0.115, 0.445, 0.88]) { c.strokeRect(X(u) - 14, 22, 28, 70); }
   c.fillStyle = "#24304a"; c.fillRect(X(0.045) - (starboard ? 50 : 0), 20, 50, 16);
   const t = airline === "Icelandair" ? "ICELANDAIR" : airline === "easyJet" ? "easyJet" : airline === "Wizz Air" ? "WIZZ" : airline === "PLAY" ? "PLAY" : airline.toUpperCase();
-  c.fillStyle = airline === "Icelandair" ? "#1b3f94" : airline === "Finnair" ? "#0b1560" : a.tail; font(c, 66, 800); c.textAlign = "center"; c.fillText(t, X(0.36), 104); return cv;
+  c.fillStyle = airline === "Icelandair" ? "#1b3f94" : airline === "Finnair" ? "#0b1560" : a.tail; font(c, 66, 800); c.textAlign = "center"; c.save(); c.translate(X(0.36), 104); if (starboard) c.scale(-1, 1); c.fillText(t, 0, 0); c.restore(); if (airline === "Icelandair") { c.fillStyle = "#f2b705"; c.fillRect(0, 2, W, 7); c.fillStyle = "#1b3f94"; c.fillRect(0, 11, W, 5); }
+  const reg                         = { Icelandair: "TF-ICE", PLAY: "TF-PLY", easyJet: "G-UZHA", "Wizz Air": "HA-LZA", Finnair: "OH-LZE", SAS: "SE-ROA" }; c.fillStyle = "#2a3550"; font(c, 24, 700); c.save(); c.translate(X(0.93), 72); if (starboard) c.scale(-1, 1); c.fillText(reg[airline] || "TF-KEF", 0, 0); c.restore();
+  c.strokeStyle = "rgba(40,50,70,0.8)"; c.lineWidth = 2.5; for (const u of [0.115, 0.88]) c.strokeRect(X(u) - 15, 20, 30, 74); c.fillStyle = "rgba(40,50,70,0.8)"; for (const u of [0.115, 0.88]) c.fillRect(X(u) + 6, 56, 6, 3); return cv;
 }
 
 
@@ -519,11 +521,11 @@ function buildPlane(mb    , w       , airline        , xf     ) {
   const eng = airline === "Icelandair" ? hex("#1d47b0") : airline === "easyJet" ? hex("#ff6a00") : airline === "Wizz Air" ? hex("#c6007e") : hex("#d9dde2");
   const W = hex("#f4f5f7"), belly = hex("#dfe2e6"), grey = hex("#8c9198"), dk = hex("#24262b");
   mb.withT(xf, () => {
-    const cy = 3.9, R = 1.98;
+    const cy = 3.9, R = 1.98; const q2 = (a    , b    , c2    , d    , col    , m        ) => { mb.quad(a, b, c2, d, col, m); mb.quad(d, c2, b, a, col, m); };
     const prof             = [[-22.3, 0.0], [-22.1, 0.55], [-21.6, 1.05], [-20.8, 1.48], [-19.6, 1.8], [-18.0, 1.96], [-16, R], [12, R], [14.5, 1.85], [17, 1.55], [19.5, 1.1], [21.6, 0.55], [22.2, 0.25]];
-    mb.lathe(prof, 20, (t        ) => Math.sin(t) < -0.35 ? belly : W, 1, cy, 1.0);
+    slathe(mb, prof, 48, (t        ) => Math.sin(t) < -0.35 ? belly : W, 1, cy, 1.0);
     // cockpit windows
-    for (const s of [-1, 1]) { mb.quad([s * 0.95, cy + 0.75, -20.75], [s * 1.25, cy + 0.6, -20.2], [s * 1.05, cy + 1.05, -20.0], [s * 0.6, cy + 1.2, -20.55], dk, 1); mb.quad([s * 0.05, cy + 1.02, -21.0], [s * 0.9, cy + 0.78, -20.8], [s * 0.6, cy + 1.22, -20.55], [s * 0.05, cy + 1.35, -20.75], dk, 1); }
+    { const rz = (z        ) => { for (let i = 0; i < prof.length - 1; i++) { const [a0, r0] = prof[i], [a1, r1] = prof[i + 1]; if (z >= a0 && z <= a1) return r0 + (r1 - r0) * (z - a0) / (a1 - a0); } return R; }; const SP = (z        , t        )     => { const r = rz(z) + 0.025; return [Math.cos(t) * r, cy + Math.sin(t) * r, z]; }; const pane = (za        , zb        , ta        , tb        ) => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const z0 = za + (zb - za) * i / 3, z1 = za + (zb - za) * (i + 1) / 3, t0 = ta + (tb - ta) * j / 3, t1 = ta + (tb - ta) * (j + 1) / 3; const p = [SP(z0, t0), SP(z1, t0), SP(z1, t1), SP(z0, t1)]; mb.quad(p[0], p[1], p[2], p[3], dk, 1); mb.quad(p[3], p[2], p[1], p[0], dk, 1); } }; const H = Math.PI / 2; for (const s of [-1, 1]) { pane(-21.25, -20.65, H + s * 0.06, H + s * 0.5); pane(-20.6, -20.05, H + s * 0.58, H + s * 0.92); pane(-19.95, -19.45, H + s * 0.62, H + s * 0.9); } }
     // wings
     for (const s of [-1, 1]) {
       const root       = [[s * 1.6, cy - 1.1, -6.5], [s * 1.6, cy - 1.0, 1.8]]; const tip       = [[s * 17.6, cy - 0.1, 5.2], [s * 17.6, cy - 0.05, 7.0]];
@@ -532,11 +534,11 @@ function buildPlane(mb    , w       , airline        , xf     ) {
       // flap track fairings
       for (const f of [0.3, 0.5, 0.7]) { const x = s * (1.6 + 16 * f), z = -6.5 + 11.7 * f + 6.5; mb.cb(x, cy - 1.15 + 0.9 * f, z + 1.2, 0.3, 0.35, 2.2, grey, 1); }
       // sharklet
-      mb.quad([s * 17.6, cy - 0.1, 5.2], [s * 17.6, cy - 0.05, 7.0], [s * 18.0, cy + 2.3, 8.0], [s * 18.0, cy + 2.4, 7.0], tail, 1);
+      { const pts = [[17.6, -0.1, 5.2, 7.0], [17.92, 0.45, 5.75, 7.35], [18.12, 1.35, 6.5, 7.7], [18.2, 2.45, 7.25, 7.95]]; for (let i = 0; i < 3; i++) { const [xa, ya, za0, za1] = pts[i], [xb, yb, zb0, zb1] = pts[i + 1]; q2([s * xa, cy + ya, za0], [s * xa, cy + ya, za1], [s * xb, cy + yb, zb1], [s * xb, cy + yb, zb0], i === 0 ? W : tail, 1); } }
       // engine (big neo nacelle)
       mb.withT(mT(s * 5.9, cy - 2.05, -5.2), () => {
-        mb.lathe([[-2.4, 0.0], [-2.35, 0.95], [-2.0, 1.12], [0.5, 1.12], [1.6, 0.85], [2.3, 0.55], [2.9, 0.3], [3.2, 0.0]], 18, () => eng, 1, 0, 1);
-        mb.lathe([[-2.36, 0.92], [-2.3, 0.0]], 16, () => dk, 0, 0, 1); mb.lathe([[-2.25, 0.25], [-1.9, 0.0]], 10, () => hex("#c9ccd0"), 1, 0, 1);
+        slathe(mb, [[-2.3, 0.9], [-2.4, 0.95], [-2.42, 1.0], [-2.38, 1.08], [-2.3, 1.12], [-2.0, 1.17], [-0.5, 1.2], [0.8, 1.16], [1.8, 1.0], [2.5, 0.8], [2.62, 0.0]], 36, () => eng, 1, 0, 1);
+        slathe(mb, [[-2.42, 0.99], [-2.43, 1.03], [-2.4, 1.07]], 36, () => hex("#d4d8dd"), 19, 0, 1); slathe(mb, [[-2.3, 0.9], [-1.9, 0.9], [-1.9, 0.0]], 36, () => hex("#2b2e33"), 19, 0, 1); slathe(mb, [[-2.55, 0.0], [-2.4, 0.14], [-2.2, 0.24], [-2.1, 0.25]], 16, () => hex("#c9ccd0"), 19, 0, 1);
         mb.cb(0, 1.1, 0.6, 0.35, 1.2, 3.8, W, 1);
       });
       w.light([s * 17.7, cy + 0.1, 6.0], s < 0 ? [1, 0.1, 0.1] : [0.1, 1, 0.2], 40, 2); w.light([s * 17.8, cy, 7.2], [1, 1, 1], 30, 3);
@@ -547,12 +549,14 @@ function buildPlane(mb    , w       , airline        , xf     ) {
     mb.quad([-0.12, cy + 7.9, 19.6], [0.12, cy + 7.9, 19.6], [0.12, cy + 7.9, 22.4], [-0.12, cy + 7.9, 22.4], tail, 1);
     for (const s of [-0.14, 0.14]) mb.quad([s, cy + 1.6, 14.8], [s, cy + 1.6, 15.6], [s, cy + 7.9, 20.3], [s, cy + 7.9, 19.6], stripe, 1);
     mb.quad([-0.12, cy + 1.6, 14.8], [0.12, cy + 1.6, 14.8], [0.12, cy + 7.9, 19.6], [-0.12, cy + 7.9, 19.6], stripe, 1);
-    if (airline === "Icelandair") for (const s of [-1, 1]) { const e = w.addTex("tailI", () => drawSign("tailI"), true); const x = s * 0.16; const z0 = 17.6, z1 = 21.2, y0 = cy + 3.0, y1 = cy + 6.4; if (s > 0) e.mb.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], [1, 1, 1], 14); else e.mb.quad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], [1, 1, 1], 14); }
+    if (airline === "Icelandair") for (const s of [-1, 1]) { const e = w.addTex("tailI", () => drawSign("tailI"), true); const x = s * 0.16; const z0 = 17.6, z1 = 21.2, y0 = cy + 3.0, y1 = cy + 6.4; e.mb.withT(xf, () => { if (s > 0) e.mb.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], [1, 1, 1], 14); else e.mb.quad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], [1, 1, 1], 14); }); }
     // stabilizers
     for (const s of [-1, 1]) { mb.quad([s * 0.8, cy + 0.6, 17.0], [s * 6.4, cy + 1.0, 20.8], [s * 6.4, cy + 1.0, 22.0], [s * 0.8, cy + 0.6, 21.4], W, 1); }
     // gear
-    mb.cb(0, 1.2, -17.0, 0.25, 2.4, 0.25, grey, 19); mb.withT(mT(0, 0.42, -17.0), () => { mb.withT(mRZ(Math.PI / 2), () => mb.lathe([[-0.35, 0.42], [0.35, 0.42]], 12, () => dk, 0)); });
-    for (const s of [-1, 1]) { mb.cb(s * 3.8, 1.3, 1.2, 0.35, 2.4, 0.35, grey, 19); for (const zz of [0.6, 1.8]) mb.withT(mT(s * 3.8, 0.58, zz), () => mb.withT(mRY(Math.PI / 2), () => mb.lathe([[-0.45, 0.58], [0.45, 0.58]], 14, () => dk, 0))); }
+    const wheel2 = (x        , y0        , z        , r        , wd        ) => mb.withT(mT(x, y0, z), () => mb.withT(mRY(Math.PI / 2), () => { mb.lathe([[-wd, 0.0], [-wd, r * 0.9], [-wd * 0.75, r], [wd * 0.75, r], [wd, r * 0.9], [wd, 0.0]], 16, () => dk, 0); mb.lathe([[wd + 0.01, r * 0.55], [wd + 0.02, 0.0]], 12, () => hex("#b8bcc2"), 19); mb.lathe([[-wd - 0.02, 0.0], [-wd - 0.01, r * 0.55]], 12, () => hex("#b8bcc2"), 19); }));
+    mb.cb(0, 1.6, -17.0, 0.2, 2.5, 0.2, grey, 19); mb.cb(0, 1.0, -16.82, 0.1, 0.5, 0.25, grey, 19); mb.cb(0, 0.42, -17.0, 0.62, 0.08, 0.08, grey, 19); wheel2(-0.24, 0.42, -17.0, 0.42, 0.12); wheel2(0.24, 0.42, -17.0, 0.42, 0.12);
+    for (const s of [-1, 1]) q2([s * 0.42, cy - 1.8, -18.2], [s * 0.42, cy - 1.8, -16.0], [s * 0.48, cy - 2.7, -16.0], [s * 0.48, cy - 2.7, -18.2], W, 1);
+    for (const s of [-1, 1]) { mb.cb(s * 3.8, 1.8, 1.2, 0.3, 2.6, 0.3, grey, 19); mb.cb(s * 3.8, 3.05, 1.2, 0.5, 0.45, 0.5, grey, 19); mb.withT(mC(mT(s * 3.0, 2.3, 1.2), mRZ(s * 0.75)), () => mb.cb(0, 0, 0, 0.12, 2.1, 0.12, grey, 19)); mb.cb(s * 3.8, 0.58, 1.2, 1.2, 0.12, 0.12, grey, 19); wheel2(s * 3.8 - 0.4, 0.58, 1.2, 0.58, 0.19); wheel2(s * 3.8 + 0.4, 0.58, 1.2, 0.58, 0.19); q2([s * 4.3, cy - 1.0, 0.3], [s * 4.3, cy - 1.0, 2.1], [s * 4.34, 1.2, 2.1], [s * 4.34, 1.2, 0.3], W, 1); }
     mb.cb(0, cy + 2.0, 2, 0.4, 0.15, 0.6, hex("#c02020"), 8); w.light([0, cy + 2.1, 2], [1, 0.1, 0.05], 30, 4); w.light([0, cy - 2.1, -2], [1, 0.1, 0.05], 30, 4);
     // livery decal strips (curved)
     for (const sb of [false, true]) {
@@ -562,10 +566,24 @@ function buildPlane(mb    , w       , airline        , xf     ) {
         const za = z0 + (z1 - z0) * i / segs, zb = z0 + (z1 - z0) * (i + 1) / segs; const ta = ang0 + (ang1 - ang0) * j / nA, tb = ang0 + (ang1 - ang0) * (j + 1) / nA;
         const P = (z        , t        )     => [sgn * Math.cos(t) * r, cy + Math.sin(t) * r, z];
         const ua = sb ? 1 - i / segs : i / segs, ub = sb ? 1 - (i + 1) / segs : (i + 1) / segs; const va = j / nA, vb = (j + 1) / nA;
-        e.mb.tri(P(za, ta), P(zb, ta), P(zb, tb), [1, 1, 1], 14, [ua, va], [ub, va], [ub, vb]); e.mb.tri(P(za, ta), P(zb, tb), P(za, tb), [1, 1, 1], 14, [ua, va], [ub, vb], [ua, vb]);
+        e.mb.withT(xf, () => { e.mb.tri(P(za, ta), P(zb, ta), P(zb, tb), [1, 1, 1], 14, [ua, va], [ub, va], [ub, vb]); e.mb.tri(P(za, ta), P(zb, tb), P(za, tb), [1, 1, 1], 14, [ua, va], [ub, vb], [ua, vb]); });
       }
     }
-    const bl = w.addTex("blob", () => drawSign("blob"), true); bl.mb.quad([-18, 0.06, -20], [18, 0.06, -20], [18, 0.06, 22], [-18, 0.06, 22], [1, 1, 1], 14);
+    mb.withT(mT(0, cy - 1.15, 0), () => mb.lathe([[-8.5, 0.0], [-7.6, 0.8], [-5.5, 1.4], [1.5, 1.5], [4.5, 1.15], [6.5, 0.0]], 16, () => belly, 1, 0, 0.5, Math.PI, Math.PI * 2));
+    for (const s of [-1, 1]) {
+      q2([s * 1.6, cy - 1.0, 1.8], [s * 17.6, cy - 0.05, 7.0], [s * 17.6, cy - 0.17, 7.0], [s * 1.6, cy - 1.35, 1.8], grey, 1);
+      q2([s * 2.4, cy - 0.94, 0.95], [s * 16.4, cy - 0.1, 5.95], [s * 16.4, cy - 0.095, 6.1], [s * 2.4, cy - 0.935, 1.1], hex("#a9aeb5"), 1);
+      q2([s * 2.4, cy - 1.07, -5.6], [s * 16.6, cy - 0.15, 4.8], [s * 16.6, cy - 0.145, 4.95], [s * 2.4, cy - 1.065, -5.45], hex("#c2c6cc"), 1);
+      q2([s * 5.9, cy - 1.0, -6.2], [s * 5.9, cy - 1.0, 0.4], [s * 5.9, cy - 1.25, -1.2], [s * 5.9, cy - 1.25, -7.0], W, 1);
+      mb.withT(mT(s * 5.9, cy - 2.05, -7.38), () => { for (let b = 0; b < 20; b++) { const a = b / 20 * 6.283; q2([0.24 * Math.cos(a), 0.24 * Math.sin(a), 0], [0.9 * Math.cos(a), 0.9 * Math.sin(a), 0.06], [0.9 * Math.cos(a + 0.22), 0.9 * Math.sin(a + 0.22), 0.16], [0.24 * Math.cos(a + 0.22), 0.24 * Math.sin(a + 0.22), 0.08], hex("#6a7078"), 19); } mb.lathe([[-0.25, 0.0], [0.0, 0.24], [0.1, 0.24]], 12, () => hex("#d0d3d8"), 19, 0, 1); });
+      mb.withT(mT(s * 5.9, cy - 2.05, -5.2), () => slathe(mb, [[2.5, 0.55], [3.1, 0.4], [3.85, 0.0]], 24, () => hex("#70747a"), 19, 0, 1));
+      q2([s * 0.8, cy + 0.45, 17.0], [s * 6.4, cy + 0.9, 20.8], [s * 6.4, cy + 0.9, 22.0], [s * 0.8, cy + 0.45, 21.4], grey, 1);
+      q2([s * 1.2, cy + 0.63, 20.6], [s * 6.2, cy + 1.02, 21.5], [s * 6.2, cy + 1.02, 21.62], [s * 1.2, cy + 0.63, 20.75], hex("#b8bdc3"), 1);
+    }
+    const tdk     = [tail[0] * 0.55, tail[1] * 0.55, tail[2] * 0.55]; for (const x of [-0.145, 0.145]) q2([x, cy + 1.7, 20.0], [x, cy + 1.7, 20.16], [x, cy + 7.8, 21.6], [x, cy + 7.8, 21.44], tdk, 1);
+    mb.withT(mT(0, cy + 0.15, 22.15), () => mb.lathe([[0.0, 0.22], [0.14, 0.0]], 10, () => dk, 1, 0, 1));
+    mb.cb(0, cy + R + 0.12, -6, 0.05, 0.26, 0.42, W, 1); mb.cb(0, cy + R + 0.1, 5, 0.05, 0.2, 0.35, W, 1); mb.cb(0, cy - R - 0.1, -9, 0.05, 0.22, 0.35, W, 1);
+    const bl = w.addTex("blob", () => drawSign("blob"), true); bl.mb.withT(xf, () => bl.mb.quad([-18, 0.06, -20], [18, 0.06, -20], [18, 0.06, 22], [-18, 0.06, 22], [1, 1, 1], 14));
   });
 }
 function buildVehicle(mb    , kind        , xf     ) {
@@ -1044,19 +1062,45 @@ function r9DFSign()                    {
   return cv;
 }
 function r9DFPillar(isl         )                    {
-  const [cv, c] = cnv(512, 1024); const g = c.createLinearGradient(0, 0, 0, 1024); g.addColorStop(0, "#1e63e8"); g.addColorStop(0.6, "#5aa3f5"); g.addColorStop(1, "#bfe0ff"); c.fillStyle = g; c.fillRect(0, 0, 512, 1024);
-  c.fillStyle = "rgba(255,255,255,0.92)"; for (const [x, y, r] of [[60, 820, 90], [150, 860, 110], [300, 880, 120], [440, 840, 100], [100, 950, 120], [380, 960, 130], [420, 520, 60], [470, 560, 70], [40, 600, 50]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
-  c.fillStyle = "#ff3d55"; c.beginPath(); c.moveTo(0, 760); c.lineTo(150, 700); c.lineTo(170, 1024); c.lineTo(0, 1024); c.fill();
-  c.fillStyle = "#fff"; font(c, 30, 700); c.fillText("◆ ÍSLAND Duty Free", 34, 70);
-  font(c, 54, 600); const L = isl ? ["Gríptu smá", "góðgæti", "í leiðinni"] : ["Pick up", "something", "delicious"]; L.forEach((t, i) => c.fillText(t, 34, 160 + i * 60));
-  // man holding products
-  const mx = 330; c.fillStyle = "#3b5a2e"; c.beginPath(); c.moveTo(mx - 95, 1024); c.lineTo(mx - 85, 560); c.quadraticCurveTo(mx, 500, mx + 85, 560); c.lineTo(mx + 95, 1024); c.fill();
-  c.fillStyle = "#e7b58f"; c.fillRect(mx - 18, 470, 36, 50); c.beginPath(); c.ellipse(mx, 430, 46, 56, 0, 0, 7); c.fill(); c.fillStyle = "#6b4a2a"; c.beginPath(); c.ellipse(mx, 392, 48, 28, 0, Math.PI, 0); c.fill();
-  c.fillStyle = "#1d1d1d"; c.fillRect(mx - 22, 425, 14, 6); c.fillRect(mx + 8, 425, 14, 6); c.fillStyle = "#b55a4a"; c.fillRect(mx - 14, 470, 28, 5);
-  c.fillStyle = "#efe7d6"; c.beginPath(); c.moveTo(mx - 20, 520); c.lineTo(mx, 600); c.lineTo(mx + 20, 520); c.fill();
-  c.fillStyle = "#c8c2b2"; c.save(); c.translate(mx - 10, 640); c.rotate(-0.25); c.beginPath(); c.ellipse(0, 0, 120, 34, 0, 0, 7); c.fill(); c.fillStyle = "#8d887c"; c.fillRect(100, -30, 30, 60); c.restore();
-  c.fillStyle = "#e7b58f"; c.beginPath(); c.arc(mx - 110, 660, 22, 0, 7); c.arc(mx + 90, 615, 22, 0, 7); c.fill();
+  const [cv, c] = cnv(512, 1024);
+  const g = c.createLinearGradient(0, 0, 0, 1024); g.addColorStop(0, "#1450d8"); g.addColorStop(0.45, "#4f96f2"); g.addColorStop(0.8, "#a8d4ff"); g.addColorStop(1, "#e6f3ff"); c.fillStyle = g; c.fillRect(0, 0, 512, 1024);
+  const cloud = (x        , y        , s        ) => { for (const [dx, dy, r] of [[0, 0, 1], [0.9, 0.15, 0.8], [-0.9, 0.2, 0.75], [0.4, -0.45, 0.7], [-0.4, -0.35, 0.65]]) { const gg = c.createRadialGradient(x + dx * s, y + dy * s - r * s * 0.3, r * s * 0.1, x + dx * s, y + dy * s, r * s); gg.addColorStop(0, "rgba(255,255,255,1)"); gg.addColorStop(0.7, "rgba(240,247,255,0.95)"); gg.addColorStop(1, "rgba(215,232,250,0)"); c.fillStyle = gg; c.beginPath(); c.arc(x + dx * s, y + dy * s, r * s, 0, 7); c.fill(); } };
+  cloud(80, 640, 70); cloud(450, 600, 60); cloud(110, 900, 110); cloud(400, 930, 120); cloud(260, 990, 100);
+  c.fillStyle = "#ff2d4a"; c.beginPath(); c.moveTo(0, 720); c.quadraticCurveTo(110, 650, 190, 700); c.lineTo(150, 1024); c.lineTo(0, 1024); c.fill();
+  c.fillStyle = "#fff"; c.beginPath(); c.moveTo(34, 44); c.lineTo(58, 56); c.lineTo(58, 84); c.lineTo(34, 72); c.fill(); c.beginPath(); c.moveTo(62, 58); c.lineTo(86, 46); c.lineTo(86, 74); c.lineTo(62, 86); c.fill();
+  font(c, 30, 800); c.fillText("ÍSLAND", 98, 76); font(c, 30, 400); c.fillText("Duty Free", 214, 76);
+  const L = isl ? ["Smá gjöf", "fyrir", "ferðina"] : ["A little treat", "for the", "journey"]; font(c, 50, 600); L.forEach((t, i) => c.fillText(t, 34, 170 + i * 58));
+  const mx = 320;
+  const jg = c.createLinearGradient(mx - 130, 0, mx + 130, 0); jg.addColorStop(0, "#2f4a3a"); jg.addColorStop(0.5, "#4a7560"); jg.addColorStop(1, "#2a4234"); c.fillStyle = jg; c.beginPath(); c.moveTo(mx - 130, 1024); c.lineTo(mx - 120, 620); c.quadraticCurveTo(mx - 110, 560, mx - 40, 545); c.lineTo(mx + 40, 545); c.quadraticCurveTo(mx + 110, 560, mx + 120, 620); c.lineTo(mx + 130, 1024); c.fill();
+  c.fillStyle = "#efe6d2"; c.beginPath(); c.ellipse(mx, 556, 112, 72, 0, 0, Math.PI); c.fill(); c.fillStyle = "#4a7560"; c.beginPath(); c.ellipse(mx, 556, 66, 36, 0, 0, Math.PI); c.fill();
+  c.fillStyle = "#7a4b2a"; for (let i = 0; i < 14; i++) { const a = Math.PI * (i + 0.5) / 14; const x = mx + Math.cos(a) * 90, yy = 556 + Math.sin(a) * 54; c.beginPath(); c.moveTo(x, yy - 9); c.lineTo(x + 7, yy); c.lineTo(x, yy + 9); c.lineTo(x - 7, yy); c.fill(); }
+  c.fillStyle = "#e3ae8a"; c.fillRect(mx - 20, 500, 40, 52); c.beginPath(); c.ellipse(mx, 450, 50, 62, 0, 0, 7); c.fill();
+  c.fillStyle = "#d39a76"; c.beginPath(); c.ellipse(mx - 49, 455, 9, 16, 0, 0, 7); c.ellipse(mx + 49, 455, 9, 16, 0, 0, 7); c.fill();
+  c.fillStyle = "#7a4f2c"; c.beginPath(); c.ellipse(mx, 408, 54, 34, 0, Math.PI, 0); c.fill(); c.fillRect(mx - 54, 404, 10, 36); c.fillRect(mx + 44, 404, 10, 36);
+  c.fillStyle = "#8a5a33"; c.beginPath(); c.moveTo(mx - 46, 462); c.quadraticCurveTo(mx, 545, mx + 46, 462); c.quadraticCurveTo(mx, 500, mx - 46, 462); c.fill();
+  c.fillStyle = "#2a2018"; c.beginPath(); c.arc(mx - 18, 446, 5, 0, 7); c.arc(mx + 18, 446, 5, 0, 7); c.fill(); c.fillRect(mx - 28, 430, 20, 4); c.fillRect(mx + 8, 430, 20, 4);
+  c.strokeStyle = "#9a3b2e"; c.lineWidth = 4; c.beginPath(); c.arc(mx, 476, 14, 0.25, Math.PI - 0.25); c.stroke();
+  c.fillStyle = "#3c5f4b"; c.beginPath(); c.moveTo(mx - 115, 600); c.quadraticCurveTo(mx - 150, 700, mx - 90, 735); c.lineTo(mx - 60, 700); c.quadraticCurveTo(mx - 100, 670, mx - 85, 610); c.fill();
+  c.beginPath(); c.moveTo(mx + 115, 600); c.quadraticCurveTo(mx + 150, 700, mx + 90, 735); c.lineTo(mx + 60, 700); c.quadraticCurveTo(mx + 100, 670, mx + 85, 610); c.fill();
+  c.fillStyle = "#c8102e"; c.fillRect(mx - 100, 680, 130, 110); c.fillStyle = "#a50c25"; c.fillRect(mx - 100, 770, 130, 20); c.fillStyle = "#f2c200"; c.fillRect(mx - 41, 680, 14, 110); c.fillRect(mx - 100, 728, 130, 14); c.beginPath(); c.ellipse(mx - 46, 674, 22, 12, -0.5, 0, 7); c.ellipse(mx - 22, 674, 22, 12, 0.5, 0, 7); c.fill();
+  c.fillStyle = "#ffd84a"; c.beginPath(); c.moveTo(mx + 30, 660); c.lineTo(mx + 122, 650); c.lineTo(mx + 130, 800); c.lineTo(mx + 38, 808); c.fill(); c.fillStyle = "#1f4f9a"; font(c, 24, 800); c.save(); c.translate(mx + 80, 735); c.rotate(-0.08); c.textAlign = "center"; c.fillText("NAMMI", 0, 0); c.restore();
+  c.fillStyle = "#e3ae8a"; c.beginPath(); c.arc(mx - 80, 738, 20, 0, 7); c.arc(mx + 86, 744, 20, 0, 7); c.fill();
   return cv;
+}
+function r10GateScr(id        , fl        , dest        , tm        , st        )                    {
+  const [cv, c] = cnv(1024, 256); c.fillStyle = "#0b1638"; c.fillRect(0, 0, 1024, 256); c.fillStyle = "#ffd84a"; c.fillRect(0, 0, 230, 256); c.fillStyle = "#0b1638"; font(c, 44, 700); c.textAlign = "center"; c.fillText("Hlið · Gate", 115, 70); font(c, 120, 800); c.fillText(id, 115, 200);
+  c.textAlign = "left"; c.fillStyle = "#ffffff"; font(c, 74, 800); c.fillText(dest, 262, 96); font(c, 50, 600); c.fillStyle = "#c9d6ff"; c.fillText(fl + "   ·   " + tm, 262, 168);
+  const col = st === "Boarding" ? "#3ddc84" : st === "Go to gate" ? "#ffd84a" : "#7fc4ff"; c.fillStyle = col; c.fillRect(262, 192, 420, 50); c.fillStyle = "#0b1638"; font(c, 38, 800); c.fillText(st + (st === "Boarding" ? " · Um borð" : ""), 276, 230); return cv;
+}
+function r10GateTower(id        )                    {
+  const [cv, c] = cnv(256, 512); c.fillStyle = "#141517"; c.fillRect(0, 0, 256, 512); c.fillStyle = "#ffd84a"; c.fillRect(24, 24, 208, 208); c.fillStyle = "#141517"; font(c, 120, 800); c.textAlign = "center"; c.fillText(id, 128, 172);
+  c.fillStyle = "#ffffff"; font(c, 34, 600); c.fillText("Hlið", 128, 300); c.fillText("Gate", 128, 344); font(c, 26, 400); c.fillStyle = "#9fb0d8"; c.fillText("KEF · Keflavík", 128, 450); return cv;
+}
+function r10Ad()                    {
+  const [cv, c] = cnv(1024, 512); const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, "#04101f"); g.addColorStop(1, "#0d2a3a"); c.fillStyle = g; c.fillRect(0, 0, 1024, 512);
+  for (let b = 0; b < 3; b++) { c.beginPath(); c.moveTo(0, 260 - b * 40); for (let x = 0; x <= 1024; x += 32) c.lineTo(x, 200 - b * 40 + Math.sin(x / 120 + b) * 50); c.lineTo(1024, 0); c.lineTo(0, 0); c.closePath(); const ag = c.createLinearGradient(0, 0, 0, 300); ag.addColorStop(0, "rgba(60,255,170,0)"); ag.addColorStop(1, ["rgba(60,255,170,0.35)", "rgba(120,220,255,0.3)", "rgba(200,120,255,0.22)"][b]); c.fillStyle = ag; c.fill(); }
+  c.fillStyle = "#0a0f14"; c.beginPath(); c.moveTo(0, 512); c.lineTo(0, 400); c.lineTo(180, 330); c.lineTo(330, 380); c.lineTo(520, 300); c.lineTo(760, 390); c.lineTo(1024, 350); c.lineTo(1024, 512); c.fill();
+  c.fillStyle = "#ffffff"; font(c, 76, 800); c.fillText("Velkomin til Íslands", 50, 110); font(c, 44, 500); c.fillStyle = "#bfefff"; c.fillText("Welcome to Iceland · see the Northern Lights", 52, 170); return cv;
 }
 function r9Txt(t        , bg        , fg        , wpx = 1024, hpx = 256, fs = 150, f = "700", sub = "")                    { const [cv, c] = cnv(wpx, hpx); c.fillStyle = bg; c.fillRect(0, 0, wpx, hpx); c.fillStyle = fg; font(c, fs, Number(f)); c.textAlign = "center"; fitText(c, t, wpx / 2, sub ? hpx * 0.56 : hpx * 0.5 + fs * 0.36, wpx * 0.9); c.textAlign = "left"; if (sub) { font(c, fs * 0.36, 500); c.textAlign = "center"; c.fillText(sub, wpx / 2, hpx * 0.86); c.textAlign = "left"; } return cv; }
 function r9Pair(a        , b        )                    { const [cv, c] = cnv(256, 256); c.fillStyle = "#101113"; c.fillRect(0, 0, 256, 256); c.fillStyle = "#fff"; font(c, 92, 500); c.textAlign = "center"; c.fillText(String(a), 128, 112); c.fillRect(70, 130, 116, 4); c.fillText(String(b), 128, 224); c.textAlign = "left"; return cv; }
@@ -1082,6 +1126,29 @@ function r9Belt(num        )                    { const [cv, c] = cnv(1024, 512)
   c.fillStyle = "#cfe0ff"; font(c, 30, 700); c.fillText("Flight", 40, 170); c.fillText("From", 260, 170); c.fillText("Status", 640, 170);
   R.forEach((r, i) => { const y = 250 + i * 90; c.fillStyle = i ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.13)"; c.fillRect(20, y - 58, 984, 80); tailMark(c, r[0].indexOf("OG") === 0 ? "PLAY" : "Icelandair", 40, y - 44, 48); c.fillStyle = "#fff"; font(c, 46, 800); c.fillText(r[0], 100, y); fitText(c, r[1], 300, y, 320); c.fillStyle = r[2] === "Bags arriving" ? "#7dffb0" : "#ffffff"; fitText(c, r[2], 640, y, 360); });
   c.fillStyle = "#13204a"; c.fillRect(0, 452, 1024, 60); c.fillStyle = "#fff"; font(c, 28, 600); c.fillText("Velkomin til Íslands · Welcome to Iceland", 40, 492); return cv; }
+
+function r11Ad()                    {
+  const [cv, c] = cnv(1024, 512); const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, "#1a0b06"); g.addColorStop(0.6, "#5a1a08"); g.addColorStop(1, "#ff6a1a"); c.fillStyle = g; c.fillRect(0, 0, 1024, 512);
+  c.fillStyle = "#120806"; c.beginPath(); c.moveTo(0, 512); c.lineTo(300, 230); c.lineTo(390, 250); c.lineTo(470, 200); c.lineTo(820, 512); c.fill();
+  for (let i = 0; i < 40; i++) { c.fillStyle = "rgba(255," + (120 + (i * 37) % 120) + ",30,0.8)"; c.beginPath(); c.arc(400 + Math.sin(i * 1.7) * 60, 200 - (i * 13) % 160, 4 + (i % 5), 0, 7); c.fill(); }
+  c.fillStyle = "#ffffff"; font(c, 74, 800); c.fillText("Feel the fire", 560, 130); font(c, 40, 500); c.fillStyle = "#ffd9b0"; c.fillText("Volcano exhibition · Reykjanes", 562, 190); return cv;
+}
+function r11CarAd(n        , bg        )                    {
+  const [cv, c] = cnv(1024, 256); c.fillStyle = "#f4f3f0"; c.fillRect(0, 0, 1024, 256); c.fillStyle = bg; c.fillRect(0, 0, 1024, 20); c.fillRect(0, 236, 1024, 20);
+  c.fillStyle = "#1d2a3a"; font(c, 54, 800); c.fillText(n, 40, 100); font(c, 32, 500); c.fillStyle = "#4a5560"; c.fillText("Car rental · Bílaleiga", 40, 150); c.fillText("Pick-up here · Afhending hér", 40, 196);
+  const cx = 720; c.fillStyle = "#3a4a5a"; c.beginPath(); c.moveTo(cx - 190, 190); c.lineTo(cx - 170, 140); c.lineTo(cx - 90, 130); c.lineTo(cx - 40, 90); c.lineTo(cx + 90, 90); c.lineTo(cx + 150, 132); c.lineTo(cx + 200, 142); c.lineTo(cx + 210, 190); c.fill();
+  c.fillStyle = "#9fc3e6"; c.beginPath(); c.moveTo(cx - 30, 98); c.lineTo(cx + 20, 98); c.lineTo(cx + 20, 130); c.lineTo(cx - 70, 130); c.fill(); c.beginPath(); c.moveTo(cx + 32, 98); c.lineTo(cx + 85, 98); c.lineTo(cx + 130, 130); c.lineTo(cx + 32, 130); c.fill();
+  c.fillStyle = "#111"; for (const wx of [cx - 110, cx + 120]) { c.beginPath(); c.arc(wx, 192, 30, 0, 7); c.fill(); } c.fillStyle = "#bbb"; for (const wx of [cx - 110, cx + 120]) { c.beginPath(); c.arc(wx, 192, 13, 0, 7); c.fill(); }
+  return cv;
+}
+
+function slathe(mb    , prof            , seg        , colf                                , mat        , cy = 0, ys = 1, a0 = 0, a1 = Math.PI * 2) {
+  for (let i = 0; i < prof.length - 1; i++) { const [z0, r0] = prof[i], [z1, r1] = prof[i + 1]; if (r0 < 1e-4 && r1 < 1e-4) continue; const dz = z1 - z0, dr = r1 - r0, L = Math.hypot(dz, dr) || 1; const rad = Math.abs(dz) / L, ax = -dr / L * Math.sign(dz || 1);
+    for (let j = 0; j < seg; j++) { const t0 = a0 + (a1 - a0) * j / seg, t1 = a0 + (a1 - a0) * (j + 1) / seg; const col = colf((t0 + t1) / 2, (z0 + z1) / 2);
+      const P = (z        , r        , t        )     => [Math.cos(t) * r, cy + Math.sin(t) * r * ys, z]; const Nn = (t        )     => dz === 0 ? [0, 0, dr > 0 ? -1 : 1] : [Math.cos(t) * rad, Math.sin(t) * rad, ax];
+      const V = (p    , n    ) => mb.v(p[0], p[1], p[2], n[0], n[1], n[2], col, 0, 0, mat);
+      const A = P(z0, r0, t0), B = P(z0, r0, t1), C2 = P(z1, r1, t1), D = P(z1, r1, t0), na = Nn(t0), nb = Nn(t1); V(A, na); V(B, nb); V(C2, nb); V(A, na); V(C2, nb); V(D, na); } }
+}
 
 function buildWorld(w       , rng              ) {
   const mb = w.mb; const T0 = -50, T1 = 40, X0 = -80, X1 = 80;
@@ -1427,6 +1494,13 @@ function buildWorld(w       , rng              ) {
           mb.box(Math.min(dB - s * 0.12, dB), L2 + 1.1, z - 0.75, Math.max(dB - s * 0.12, dB), L2 + 1.32, z + 0.75, DESKC, IN + 1);
           mb.box(Math.min(ix + s * 1.3, ix + s * 1.36), L2 + 1.1, z - 0.3, Math.max(ix + s * 1.3, ix + s * 1.36), L2 + 1.5, z + 0.25, C.black, IN);
           mb.box(Math.min(ix + s * 1.36, ix + s * 1.38), L2 + 1.14, z - 0.27, Math.max(ix + s * 1.36, ix + s * 1.38), L2 + 1.46, z + 0.22, hex(open ? "#6fb7ff" : "#1a2340"), 8);
+          // r10 desk detail: passenger display on a stalk, bag-tag printer, keyboard, glass divider, stand-here marker
+          { const xa = (o        ) => ix + s * o; const bx = (o0        , y0        , z0        , o1        , y1        , z1        , col    , m        ) => mb.box(Math.min(xa(o0), xa(o1)), y0, z0, Math.max(xa(o0), xa(o1)), y1, z1, col, m);
+            mb.cb(xa(1.86), L2 + 1.45, z + 0.45, 0.04, 0.34, 0.04, STL, IN + 19); bx(1.82, L2 + 1.52, z + 0.2, 1.9, L2 + 1.84, z + 0.7, C.black, IN); bx(1.9, L2 + 1.55, z + 0.23, 1.915, L2 + 1.81, z + 0.67, hex(open ? (ice ? "#2b5cc8" : "#3d7be0") : "#1a2340"), 8);
+            bx(1.42, L2 + 1.1, z - 0.64, 1.68, L2 + 1.3, z - 0.38, hex("#2a2c30"), IN + 1); bx(1.43, L2 + 1.3, z - 0.6, 1.5, L2 + 1.31, z - 0.42, hex("#f4f4f4"), IN + 1);
+            bx(1.38, L2 + 1.1, z - 0.22, 1.58, L2 + 1.125, z + 0.2, hex("#1b1b1b"), IN);
+            w.glass.box(Math.min(xa(1.1), xa(2.3)), L2 + 0.6, z + 2.04, Math.max(xa(1.1), xa(2.3)), L2 + 1.8, z + 2.1, C.glass, IN + 7); bx(1.1, L2 + 1.8, z + 2.02, 2.3, L2 + 1.84, z + 2.12, STL, IN + 19); w.col(Math.min(xa(1.1), xa(2.3)), z + 2.0, Math.max(xa(1.1), xa(2.3)), z + 2.14, L2, L2 + 1.8);
+            mb.cylY(xa(3.0), z, L2 + 0.006, L2 + 0.014, 0.26, 16, hex("#e9e9e9"), IN + 1); mb.cylY(xa(3.0), z, L2 + 0.014, L2 + 0.02, 0.2, 16, hex("#2a2c30"), IN + 1); }
           // bag belt + scale between desks
           const bA = ix + s * 0.95, bB = ix + s * 2.25; const z0 = z + 0.8, z1 = z + 1.85;
           w.solid(Math.min(bA, bB), L2, z0, Math.max(bA, bB), L2 + 0.42, z1, STL, IN + 19); mb.box(Math.min(bA, bB) + 0.05, L2 + 0.42, z0 + 0.08, Math.max(bA, bB) - 0.05, L2 + 0.45, z1 - 0.08, BELT, IN + 18);
@@ -1520,6 +1594,106 @@ function buildWorld(w       , rng              ) {
     for (let i = 0; i < 6; i++) R9.q.push([-130 + i * 6.2 + 2.7, 0, 12.6, Math.PI, 1]);
   }
 
+  // ---------- r10: fill the bare East Wing (A1–A6) and the Level 1 west arrivals floor ----------
+  { const mb = w.mb; const rq = rnd(9191);
+    const plantPot = (x        , z        , y        ) => { w.solid(x - 0.35, y, z - 0.35, x + 0.35, y + 0.55, z + 0.35, hex("#3a3633"), IN + 1); for (let i = 0; i < 9; i++) { const a = i * 0.7, r = 0.12 + rq() * 0.2; mb.cb(x + Math.cos(a) * r, y + 0.75 + rq() * 0.6, z + Math.sin(a) * r, 0.26, 0.5 + rq() * 0.4, 0.26, hex(["#3e6b4a", "#4f7d3a", "#2f5a36"][i % 3]), IN + 1); } };
+    const lounge = (x        , z        , y        , n        ) => { seatRow(w, x, y, z, n, 0, hex("#2b3a55")); seatRow(w, x, y, z + 0.82, n, Math.PI, hex("#2b3a55")); mb.box(x - n * 0.3, y + 0.05, z + 0.36, x + n * 0.3, y + 0.62, z + 0.46, hex("#b8875a"), IN + 3); for (const e of [-1, 1]) { mb.cb(x + e * (n * 0.3 + 0.25), y + 0.35, z + 0.41, 0.4, 0.7, 0.4, hex("#e8e6e2"), IN + 1); mb.cb(x + e * (n * 0.3 + 0.25), y + 0.71, z + 0.41, 0.3, 0.02, 0.2, hex("#1b1b1b"), IN); } };
+    // East wing: seating lounges in the bare west end and between gates, all facing the apron windows
+    for (const [x, z] of [[86.5, -44.6], [93.5, -44.6], [86.5, -40.4], [93.5, -40.4], [86.5, -36.2], [93.5, -36.2]]) lounge(x, z, L2, 6);
+    for (const k of [0, 1, 2]) { const gx = 106.5 + k * 40; for (const [dx, z] of [[14, -44.6], [22, -44.6], [14, -40.4], [22, -40.4]]) lounge(gx + dx, z, L2, 6); plantPot(gx + 18, -45.5, L2); plantPot(gx + 26.5, -36, L2); }
+    for (const [x, z] of [[83, -47], [97, -47], [83, -33], [97, -33]]) plantPot(x, z, L2);
+    // gate screens hanging over every A gate desk + a tall gate-number pylon
+    const GL             = [["A1", "FI204", "Copenhagen", "05:55", "Boarding"], ["A2", "FI450", "London Heathrow", "06:35", "Gate open"], ["A3", "FI306", "Stockholm Arlanda", "06:10", "Boarding"], ["A4", "FI532", "Munich", "06:40", "Go to gate"]];
+    for (const [id, fl, dest, tm, st] of GL) { const g = w.gates.find(q => q.id === id); if (!g) continue; const gx = g.x, y = L2;
+      for (const ox of [-0.9, 0.9]) mb.cb(gx + ox, y + 3.9, -42.4, 0.04, 1.4, 0.04, C.steel, 19);
+      mb.box(gx - 1.35, y + 2.6, -42.48, gx + 1.35, y + 3.3, -42.32, hex("#0c0d10"), 1);
+      w.panel("r10gs" + id, () => r10GateScr(id, fl, dest, tm, st), gx, y + 2.95, -42.31, 2.6, 0.65, "s"); w.panel("r10gs" + id, () => r10GateScr(id, fl, dest, tm, st), gx, y + 2.95, -42.49, 2.6, 0.65, "n");
+      w.solid(gx + 2.3, y, -44.6, gx + 3.2, y + 2.7, -44.2, hex("#141517"), 1); w.panel("r10gt" + id, () => r10GateTower(id), gx + 2.75, y + 1.75, -44.19, 0.82, 1.64, "s"); }
+    w.panel("r10ad1", () => r10Ad(), 81.0, L2 + 2.2, -38, 7.5, 2.6, "e");
+    // Level 1 west arrivals floor: seating islands, plants, arrivals screens, big welcome lightbox
+    for (const [x, z] of [[-26, 33.8], [-14, 33.8], [-26, 29.0], [-14, 29.0]]) lounge(x, z, 0, 6);
+    for (const [x, z] of [[-20, 31.6], [-33, 34], [-7, 34], [-20, 37.5]]) plantPot(x, z, 0);
+    boardUnit(w, "boardT", -4.5, 1.55, 31.5, "w"); boardUnit(w, "boardT", -36, 1.55, 31.5, "e");
+    mb.box(-30.2, 0.6, 25.3, -19.8, 4.4, 25.42, hex("#0c0d10"), 1); w.panel("r10ad2", () => r10Ad(), -25, 2.5, 25.43, 10.0, 3.6, "s");
+    for (let i = 0; i < 14; i++) R9.q.push([-30 + rq() * 26, 0, 27 + rq() * 11, rq() * 6.28, rq() < 0.6 ? 1 : 0]);
+  }
+
+  // ---------- r11: arrivals hall, baggage reclaim, car rental, escalator, departure lounge ----------
+  { const mb = w.mb; const rk = rnd(4242);
+    const pot = (x        , z        , y        ) => { w.solid(x - 0.38, y, z - 0.38, x + 0.38, y + 0.55, z + 0.38, hex("#2f3236"), IN + 1); for (let i = 0; i < 10; i++) { const a = i * 0.63, r = 0.1 + rk() * 0.22; mb.cb(x + Math.cos(a) * r, y + 0.8 + rk() * 0.7, z + Math.sin(a) * r, 0.28, 0.55 + rk() * 0.4, 0.28, hex(["#3e6b4a", "#4f7d3a", "#2f5a36"][i % 3]), IN + 1); } };
+    const slat = (x        , z        , y0        , y1        , r        ) => { for (let i = 0; i < 32; i++) { const a = i / 32 * 6.283, b = (i + 0.85) / 32 * 6.283; mb.quad([x + Math.cos(a) * r, y0, z + Math.sin(a) * r], [x + Math.cos(b) * r, y0, z + Math.sin(b) * r], [x + Math.cos(b) * r, y1, z + Math.sin(b) * r], [x + Math.cos(a) * r, y1, z + Math.sin(a) * r], hex(i % 2 ? "#c09366" : "#a87b50"), IN + 1); } mb.cylY(x, z, y0, y1, r - 0.06, 16, hex("#3a2a1c"), IN); };
+    const greet = (x        , z        , ry        ) => { R9.q.push([x, 0, z, ry, 1]); if (rk() < 0.5) mb.box(x - 0.24, 1.12, z - 0.42, x + 0.24, 1.42, z - 0.4, hex("#ffffff"), IN + 1); };
+    // --- Baggage reclaim (x 22..80, z -50..-12): dark open ceiling with light lines + ducts, timber pillar casings, big ad screens, waiting passengers, trolleys
+    mb.quad([22, L1C - 0.25, -50], [80, L1C - 0.25, -50], [80, L1C - 0.25, -12], [22, L1C - 0.25, -12], hex("#1b1d20"), IN);
+    for (let x = 24; x < 80; x += 2.6) mb.box(x - 0.05, L1C - 0.4, -49.5, x + 0.05, L1C - 0.33, -12.5, hex("#fff6e0"), 8);
+    for (const z of [-44, -32, -20]) { mb.tube([22, L1C - 0.9, z], [80, L1C - 0.9, z], 0.35, 10, hex("#5a5e63"), IN + 19); mb.box(22, L1C - 0.6, z + 1.8, 80, L1C - 0.25, z + 2.2, hex("#2a2c30"), IN); }
+    for (const [x, z] of [[28, -44], [28, -32], [28, -20], [48, -44], [48, -32], [70, -44], [70, -32], [70, -20]]) slat(x, z, 0, L1C - 0.25, 1.08);
+    w.panel("r11n1", () => r9Txt("1", "#3a2a1c", "#ffffff", 128, 128, 104), 29.17, 3.6, -32, 0.85, 0.85, "e"); w.panel("r11n2", () => r9Txt("2", "#3a2a1c", "#ffffff", 128, 128, 104), 68.83, 3.6, -32, 0.85, 0.85, "w");
+    for (const [x, k] of [[36, "a"], [60, "b"]]                      ) { mb.box(x - 4.7, 1.15, -49.9, x + 4.7, 4.45, -49.7, hex("#0c0d10"), 1); w.panel("r11ad" + k, () => k === "a" ? r10Ad() : r11Ad(), x, 2.8, -49.68, 9.2, 3.1, "s"); }
+    for (const bx of [36, 60]) { for (const s of [-1, 1]) for (let z = -42.5; z < -23; z += 1.25) { if (rk() < 0.55) R9.q.push([bx + s * (2.55 + rk() * 0.5), 0, z + rk() * 0.4, s > 0 ? Math.PI / 2 : -Math.PI / 2, rk() < 0.7 ? 1 : 0]); } for (const z of [-40, -33, -26]) { r8Trolley(w, bx - 4.6, z, 0, Math.floor(rk() * 3), 0); r8Trolley(w, bx + 4.6, z + 2, Math.PI, Math.floor(rk() * 3), 0); } }
+    for (let i = 0; i < 12; i++) r8Trolley(w, 23 + i * 0.32, -13.3, Math.PI / 2, 0);
+    for (const x of [46, 52]) pot(x, -47.5, 0);
+    // --- Central arrivals hall (x -2..22): beige seat rows like the photos, café, plants, info desk
+    for (const [x, z, ry] of [[4, 13, 0], [4, 13.82, Math.PI], [16, 13, 0], [16, 13.82, Math.PI], [4, 19, 0], [4, 19.82, Math.PI], [16, 19, 0], [16, 19.82, Math.PI]]              ) seatRow(w, x, 0, z, 7, ry);
+    for (const [x, z] of [[10, 16.4], [-0.5, 24], [20.5, 24], [10, 22.5]]) pot(x, z, 0);
+    kiosk(4, 1, 6, 2.6, "KAFFI · CAFÉ", "#3b2a20", "#f2e6cf", "s"); R9.s.push([4, 0, 0.6, 0, 1]);
+    for (const [tx, tz] of [[0, 6], [3, 7], [6, 6], [9, 7], [15, 4], [18, 6]]) { mb.cylY(tx, tz, 0, 0.74, 0.05, 8, C.steel, IN + 19); mb.cylY(tx, tz, 0.72, 0.76, 0.42, 14, hex("#e9e6e0"), IN + 1); for (const s of [-1, 1]) { mb.cb(tx + s * 0.62, 0.45, tz, 0.42, 0.06, 0.42, hex("#2a2c30"), IN + 1); mb.cb(tx + s * 0.82, 0.72, tz, 0.05, 0.55, 0.42, hex("#2a2c30"), IN + 1); } w.col(tx - 0.45, tz - 0.45, tx + 0.45, tz + 0.45, 0, 0.8); if (rk() < 0.6) R9.q.push([tx + 0.62, 0, tz, -Math.PI / 2, 1]); }
+    for (let i = 0; i < 10; i++) R9.q.push([-1 + rk() * 22, 0, 24 + rk() * 12, rk() * 6.28, rk() < 0.7 ? 1 : 0]);
+    // --- Meeting point: greeters with name boards + balloons behind the barrier
+    for (let x = 32.5; x < 52; x += 0.9) { if (rk() < 0.7) greet(x + rk() * 0.3, 21.2 + rk() * 0.4, Math.PI); if (rk() < 0.45) greet(x + rk() * 0.3, 22.4 + rk() * 0.6, Math.PI); }
+    for (const [bx, bz] of [[36, 21.6], [45, 22], [50, 21.4]]) for (let k = 0; k < 3; k++) { const by = 2.3 + k * 0.25; mb.withT(mT(bx + k * 0.25 - 0.25, by, bz), () => mb.lathe([[-0.22, 0.0], [-0.15, 0.17], [0.0, 0.22], [0.15, 0.17], [0.22, 0.0]], 10, () => hex(["#ff8a1f", "#2fb5ff", "#ff4f9a"][k]), IN + 1, 0, 1)); mb.tube([bx + k * 0.25 - 0.25, by - 0.22, bz], [bx, 1.2, bz], 0.006, 4, hex("#dddddd"), IN); }
+    // --- Car rental desks: monitors, terminals, brand back panels, queue posts, customers
+    for (let i = 0; i < 6; i++) { const x = -130 + i * 6.2; const n = ["HERTZ", "AVIS", "EUROPCAR", "BUDGET", "SIXT", "BLUE CAR RENTAL"][i]; const bg = ["#ffd200", "#d4002a", "#00953b", "#ff7a00", "#ff5f00", "#1f4fa0"][i];
+      mb.box(x, 1.2, 9.0, x + 5.4, 2.55, 9.06, hex("#e9e7e3"), IN + 1); w.panel("r11cr" + i, () => r11CarAd(n, bg), x + 2.7, 1.88, 9.07, 5.2, 1.3, "s");
+      for (const xx of [x + 1.4, x + 4.0]) { mb.box(xx - 0.3, 1.16, 9.55, xx + 0.3, 1.6, 9.6, C.black, IN); mb.box(xx - 0.27, 1.19, 9.6, xx + 0.27, 1.57, 9.61, hex("#4a86d8"), 8); mb.box(xx - 0.1, 1.16, 10.1, xx + 0.1, 1.24, 10.25, hex("#1b1b1b"), IN); }
+      mb.box(x + 2.5, 1.16, 9.4, x + 2.9, 1.45, 9.7, hex("#ffffff"), IN + 1); stanchions(w, [[x + 0.7, 12.0], [x + 0.7, 14.6]], 0); stanchions(w, [[x + 4.7, 12.0], [x + 4.7, 14.6]], 0);
+      R9.q.push([x + 1.4, 0, 11.0, Math.PI, 1]); if (i % 2 === 0) R9.q.push([x + 4.0, 0, 11.0, Math.PI, 1]); for (let k = 0; k < 3; k++) if (rk() < 0.6) R9.q.push([x + 2.7, 0, 12.4 + k * 0.9, Math.PI, rk() < 0.7 ? 1 : 0]); }
+    for (let i = 0; i < 3; i++) { const z = 23 + i * 1.6; w.solid(-133.6, 0, z - 0.3, -133.0, 1.5, z + 0.3, hex("#1b3f94"), IN + 1); mb.box(-133.0, 1.0, z - 0.22, -132.98, 1.42, z + 0.22, hex("#6fb7ff"), 8); }
+    // --- Escalator detail: grooved steps, comb plates, yellow edge lines
+    for (let t = 0; t <= 1.0001; t += 1 / 44) { const z = 30 - 16 * t, y = 0.035 + L2 * t; mb.box(-89.5, y, z - 0.03, -84.5, y + 0.02, z + 0.03, hex("#2a2c30"), IN + 19); }
+    for (const x of [-89.45, -84.55]) mb.quad([x - 0.05, 0.04, 30], [x + 0.05, 0.04, 30], [x + 0.05, L2 + 0.04, 14], [x - 0.05, L2 + 0.04, 14], hex("#f5c518"), IN + 1);
+    mb.box(-89.5, 0.02, 30, -84.5, 0.05, 31.2, C.steel, IN + 19); mb.box(-89.5, L2 + 0.02, 12.8, -84.5, L2 + 0.05, 14, C.steel, IN + 19);
+    // --- Departure lounge (Level 2): café island, beige seat rows, plants, boards, signs
+    const y = L2; w.solid(27, y, -13.2, 33, y + 1.05, -10.8, hex("#7b5a3c"), IN + 3); mb.box(26.9, y + 1.05, -13.3, 33.1, y + 1.12, -10.7, hex("#e9e6e0"), IN + 1);
+    mb.box(28, y + 1.12, -12.4, 29, y + 1.6, -11.8, hex("#2a2c30"), IN + 19); mb.box(31, y + 1.12, -12.4, 32.2, y + 1.5, -11.6, hex("#f4f4f4"), IN + 1); for (let k = 0; k < 8; k++) mb.cb(27.5 + k * 0.7, y + 1.2, -10.9, 0.4, 0.14, 0.3, hex(["#d9a05b", "#6b3a1a", "#f2e6cf"][k % 3]), IN + 1);
+    mb.box(26.5, y + 2.6, -12.2, 33.5, y + 3.3, -11.8, hex("#3b2a20"), IN); w.panel("r11cafe", () => r9Txt("KAFFI · Coffee · Bakery", "#3b2a20", "#f2e6cf", 1024, 128, 70), 30, y + 2.95, -11.79, 6.8, 0.68, "s"); w.panel("r11cafe", () => r9Txt("KAFFI · Coffee · Bakery", "#3b2a20", "#f2e6cf", 1024, 128, 70), 30, y + 2.95, -12.21, 6.8, 0.68, "n");
+    for (const px of [27.5, 30, 32.5]) { mb.cb(px, y + 3.6, -12, 0.02, 0.7, 0.02, hex("#111"), IN); mb.cylY(px, -12, y + 3.05, y + 3.25, 0.22, 12, hex("#1d1d1d"), IN + 1); mb.cylY(px, -12, y + 3.03, y + 3.05, 0.18, 12, hex("#fff1cc"), 8); }
+    R9.s.push([30, y, -12, 0, 1]);
+    for (const [tx, tz] of [[24, -6], [28, -5], [32, -6], [36, -5], [24, -18.5], [36, -18.5]]) { mb.cylY(tx, tz, y, y + 0.74, 0.05, 8, C.steel, IN + 19); mb.cylY(tx, tz, y + 0.72, y + 0.76, 0.42, 14, hex("#e9e6e0"), IN + 1); for (const s of [-1, 1]) { mb.cb(tx + s * 0.62, y + 0.45, tz, 0.42, 0.06, 0.42, hex("#b8875a"), IN + 3); mb.cb(tx + s * 0.82, y + 0.72, tz, 0.05, 0.55, 0.42, hex("#b8875a"), IN + 3); } w.col(tx - 0.45, tz - 0.45, tx + 0.45, tz + 0.45, y, y + 0.8); if (rk() < 0.7) R9.q.push([tx - 0.62, y, tz, Math.PI / 2, 1]); }
+    for (const [x, z, ry] of [[4, -12, 0], [4, -11.18, Math.PI], [12.5, -12, 0], [12.5, -11.18, Math.PI], [4, -5.5, 0], [4, -4.68, Math.PI], [12.5, -5.5, 0], [12.5, -4.68, Math.PI]]              ) seatRow(w, x, y, z, 8, ry);
+    for (const [x, z] of [[8.3, -8.4], [-0.5, -8.4], [17, -8.4], [22, -22], [40, -22]]) pot(x, z, y);
+    boardUnit(w, "boardT", 20, y + 1.55, -21.5, "s"); boardUnit(w, "boardT", 0, y + 1.55, -15.5, "s");
+    r9Hang(w, "r11lng", [{ b: "A", t: "Gates A1–A16", s: "Hlið A · Pier", d: "+x" }], 44, y + 3.5, -29, "x", 5.4, [{ b: "C,D", t: "Gates C · D", s: "Hlið C D", d: "-x" }], y + 5.5);
+    for (let i = 0; i < 16; i++) R9.q.push([-2 + rk() * 42, y, -22 + rk() * 22, rk() * 6.28, rk() < 0.6 ? 1 : 0]);
+  }
+
+  // ---------- r12: more belts in reclaim, lounge seating by the apron windows, parked planes outside ----------
+  { const mb = w.mb; const rk = rnd(1212);
+    const belt = (cx        , z0        , z1        , num        ) => { const hw = 1.6;
+      w.solid(cx - hw, 0, z0, cx + hw, 0.45, z1, hex("#b9bec4"), IN + 19); mb.box(cx - hw + 0.08, 0.45, z0 + 0.08, cx + hw - 0.08, 0.5, z1 - 0.08, hex("#2a2b2d"), IN + 18);
+      for (let z = z0 + 0.2; z < z1 - 0.1; z += 0.4) mb.box(cx - hw + 0.1, 0.501, z, cx + hw - 0.1, 0.506, z + 0.03, hex("#45474a"), IN + 19);
+      for (const s of [-1, 1]) mb.box(s > 0 ? cx + hw - 0.08 : cx - hw, 0.45, z0, s > 0 ? cx + hw : cx - hw + 0.08, 0.66, z1, hex("#dfe3e7"), IN + 19);
+      mb.box(cx - hw, 0.45, z0, cx + hw, 0.66, z0 + 0.08, hex("#dfe3e7"), IN + 19); mb.box(cx - hw, 0.45, z1 - 0.08, cx + hw, 0.66, z1, hex("#dfe3e7"), IN + 19);
+      mb.box(cx - 0.32, 0.5, z0 + 0.7, cx + 0.32, 1.05, z1 - 0.7, hex("#c9ced3"), IN + 19);
+      for (let z = z0 + 0.5; z < z1 - 0.5; z += 0.8) for (const s of [-1, 1]) if (rk() < 0.6) { const c = ["#1b1b1b", "#c8102e", "#1f4f9a", "#d8c27a", "#4a4a4a", "#e0218a", "#2f7a3a", "#8a8f96"][Math.floor(rk() * 8)]; const bw = 0.4 + rk() * 0.25; mb.cb(cx + s * 0.95, 0.66, z, 0.38 + rk() * 0.1, 0.3, bw, hex(c), IN + 1); mb.cb(cx + s * 0.95, 0.83, z, 0.06, 0.04, bw * 0.5, hex("#222"), IN); }
+      mb.cb(cx, 1.6, z1 + 0.7, 0.12, 3.2, 0.12, C.steel, IN + 19); mb.box(cx - 1.3, 2.4, z1 + 0.62, cx + 1.3, 3.8, z1 + 0.78, hex("#0c0d10"), 1);
+      w.panel("r12belt" + num, () => r9Belt(num), cx, 3.1, z1 + 0.79, 2.45, 1.3, "s");
+      for (const s of [-1, 1]) for (let z = z0 + 1; z < z1 - 0.5; z += 1.3) if (rk() < 0.55) R9.q.push([cx + s * (2.4 + rk() * 0.5), 0, z + rk() * 0.4, s > 0 ? Math.PI / 2 : -Math.PI / 2, rk() < 0.7 ? 1 : 0]);
+    };
+    belt(42.5, -44, -24, 5); belt(75, -44, -24, 6);
+    // lounge seating by the apron windows (Level 2, x 28..76, z -47..-37)
+    const y = L2;
+    for (const x of [32, 39, 46, 57, 64, 71]) for (const z of [-46.6, -42.4, -38.2]) { seatRow(w, x, y, z, 8, 0); seatRow(w, x, y, z + 0.82, 8, Math.PI); }
+    for (const x of [35.5, 42.5, 60.5, 67.5]) { w.solid(x - 0.3, y, -40.6, x + 0.3, y + 0.7, -40.0, hex("#2a2c30"), IN + 1); mb.box(x - 0.25, y + 0.7, -40.55, x + 0.25, y + 0.72, -40.05, hex("#6fb7ff"), 8); }
+    // gate desk with two gate screens (bus gates D1–D2)
+    w.solid(49.6, y, -44.4, 53.4, y + 1.05, -43.6, hex("#f1f0ed"), IN + 1); mb.box(49.58, y + 0.08, -43.6, 53.42, y + 1.0, -43.55, hex("#4d4540"), IN + 3); mb.box(49.5, y + 1.05, -44.5, 53.5, y + 1.1, -43.5, hex("#8a8d90"), IN + 19);
+    for (const sx of [50.5, 52.5]) { mb.box(sx - 0.28, y + 1.1, -44.3, sx + 0.28, y + 1.45, -44.26, C.black, IN); R9.s.push([sx, y, -44.9, Math.PI, 1]); }
+    for (const [x, id, fl, de, tm, st] of [[50.2, "D1", "FI614", "Boston", "07:40", "Go to gate"], [52.8, "D2", "OG110", "Tenerife", "07:55", "Gate open"]]                                                      ) { mb.cb(x, y + 3.9, -44, 0.04, 1.4, 0.04, C.steel, 19); mb.box(x - 1.3, y + 2.55, -44.08, x + 1.3, y + 3.25, -43.92, hex("#0c0d10"), 1); w.panel("r12gs" + id, () => r10GateScr(id, fl, de, tm, st), x, y + 2.9, -43.91, 2.5, 0.63, "s"); }
+    for (let i = 0; i < 40; i++) { const s = w.seats[w.seats.length - 1 - Math.floor(rk() * 96)]; if (s && rk() < 0.9) R9.q.push([s.x, y, s.z, s.ry, 1]); }
+    // planes parked outside the lounge windows
+    buildPlane(mb, w, "Icelandair", mC(mT(40, 0, -82), mRY(Math.PI))); buildPlane(mb, w, "PLAY", mC(mT(64, 0, -104), mRY(Math.PI)));
+  }
+
   // ---------- ÍSLAND Duty Free (Level 2, right after security) — matched to Dominik's photo ----------
   { const DX0 = X0 + 0.2, DX1 = -36, DZ0 = -32, FZ = -6, y = L2, CX = -58; const rd = rnd(5150);
     const box = (x0        , y0        , z0        , x1        , y1        , z1        , c        , m = IN + 1) => mb.box(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), hex(c), m);
@@ -1542,15 +1716,18 @@ function buildWorld(w       , rng              ) {
     for (const z of [-26, -18, -10]) { box(DX0, y + 3.25, z - 0.03, DX1, y + 3.3, z + 0.03, "#fffbea", 8); }
     for (const z of [-22, -14]) mb.tube([DX0, y + 3.75, z], [DX1, y + 3.75, z], 0.22, 8, hex("#5a5e63"), IN + 19);
     // two tall promo pillars + red stepped islands in front
-    for (const [px, isl] of [[CX - 2.35, false], [CX + 2.35, true]]                       ) {
-      w.solid(px - 0.62, y, FZ + 1.0, px + 0.62, y + 2.75, FZ + 1.3, hex("#e6e8ea"), IN + 1); box(px - 0.66, y + 2.75, FZ + 0.96, px + 0.66, y + 2.82, FZ + 1.34, "#c9ccd0", IN + 19);
-      w.panel("r9pil" + (isl ? "i" : "e"), () => r9DFPillar(isl), px, y + 1.45, FZ + 1.31, 1.18, 2.36, "s"); w.panel("r9pilb" + (isl ? "i" : "e"), () => r9DFPillar(!isl), px, y + 1.45, FZ + 0.99, 1.18, 2.36, "n");
-      const sx = isl ? -1 : 1; const cx = px + sx * 0.55;
-      w.solid(cx - 0.85, y, FZ + 1.4, cx + 0.85, y + 0.62, FZ + 2.4, hex("#d4141f"), IN + 1); w.solid(cx - 0.6, y, FZ + 2.4, cx + 0.6, y + 0.32, FZ + 3.0, hex("#d4141f"), IN + 1); box(cx - 0.75, y + 0.62, FZ + 1.45, cx + 0.75, y + 0.9, FZ + 1.8, "#d4141f");
-      for (let k = 0; k < 6; k++) mb.cb(cx - 0.62 + k * 0.25, y + 0.72, FZ + 2.15, 0.2, 0.18 + rd() * 0.1, 0.26, hex(["#f2c200", "#ffd84a", "#e9b200"][k % 3]), IN + 1);
-      for (let k = 0; k < 6; k++) mb.cb(cx - 0.6 + k * 0.24, y + 1.02, FZ + 1.62, 0.18, 0.24, 0.18, hex(["#1f4f9a", "#ffffff", "#c8102e", "#7fb2d6", "#2a2a2a", "#e8e0c8"][k % 6]), IN + 1);
-      for (let k = 0; k < 4; k++) mb.cb(cx - 0.4 + k * 0.27, y + 0.4, FZ + 2.75, 0.2, 0.16, 0.24, hex(["#7fd0e6", "#f2c200", "#ffffff", "#c8102e"][k % 4]), IN + 1);
-      mb.cb(cx + sx * 0.35, y + 1.25, FZ + 1.62, 0.35, 0.5, 0.05, hex("#c8102e"), 8);
+    for (const [px, isl] of [[CX - 3.0, false], [CX + 3.0, true]]                       ) {
+      w.solid(px - 0.76, y, FZ + 1.0, px + 0.76, y + 3.05, FZ + 1.3, hex("#24262a"), IN + 1); box(px - 0.8, y + 3.05, FZ + 0.96, px + 0.8, y + 3.12, FZ + 1.34, "#c9ccd0", IN + 19); box(px - 0.8, y, FZ + 0.96, px + 0.8, y + 0.12, FZ + 1.34, "#c9ccd0", IN + 19);
+      w.panel("r9pil" + (isl ? "i" : "e"), () => r9DFPillar(isl), px, y + 1.62, FZ + 1.31, 1.4, 2.8, "s"); w.panel("r9pilb" + (isl ? "i" : "e"), () => r9DFPillar(!isl), px, y + 1.62, FZ + 0.99, 1.4, 2.8, "n");
+      const sx = isl ? -1 : 1; const cx = px + sx * 0.85; const RED = hex("#d4141f");
+      const blk = (x0        , z0        , x1        , z1        , h        ) => { w.solid(x0, y, z0, x1, y + h, z1, RED, IN + 1); box(x0 - 0.012, y + h, z0 - 0.012, x1 + 0.012, y + h + 0.025, z1 + 0.012, "#f6f6f6", IN + 1); box(x0 - 0.006, y, z0 - 0.006, x1 + 0.006, y + 0.07, z1 + 0.006, "#7a0c12", IN + 1); };
+      blk(cx - 0.95, FZ + 1.45, cx + 0.95, FZ + 2.25, 0.88); blk(cx - 1.05, FZ + 2.25, cx + 1.05, FZ + 3.2, 0.45); const sbx = px - sx * 0.35; blk(sbx - 0.5, FZ + 1.45, sbx + 0.5, FZ + 2.6, 0.62);
+      for (let k = 0; k < 7; k++) for (let r2 = 0; r2 < 2; r2++) { const hh = 0.16 + rd() * 0.14; mb.cb(cx - 0.78 + k * 0.26, y + 0.905 + hh / 2, FZ + 1.62 + r2 * 0.3, 0.2, hh, 0.2, hex(["#1f4f9a", "#ffffff", "#7fb2d6", "#2a2a2a", "#e8e0c8", "#c8102e", "#f2c200"][Math.floor(rd() * 7)]), IN + 1); }
+      for (let k = 0; k < 6; k++) { const bx = cx - 0.75 + k * 0.3; mb.cylY(bx, FZ + 2.12, y + 0.905, y + 1.2, 0.045, 8, hex(["#2f5a2a", "#dfe8ee", "#6b3a1a"][k % 3]), IN + 7); mb.cylY(bx, FZ + 2.12, y + 1.2, y + 1.3, 0.018, 6, hex("#1b1b1b"), IN + 1); }
+      for (let k = 0; k < 6; k++) mb.withT(mC(mT(cx - 0.82 + k * 0.3, y + 0.62, FZ + 2.55 + (k % 2) * 0.22), mRX(-0.35)), () => mb.cb(0, 0, 0, 0.26, 0.32, 0.08, hex(["#f2c200", "#ffd84a", "#e9b200"][k % 3]), IN + 1));
+      for (let k = 0; k < 4; k++) mb.cb(cx - 0.6 + k * 0.4, y + 0.54, FZ + 3.0, 0.24, 0.17, 0.2, hex(["#7fd0e6", "#ffffff", "#c8102e", "#1f4f9a"][k]), IN + 1);
+      for (let lv = 0; lv < 3; lv++) for (let k = 0; k < 4 - lv; k++) mb.cb(sbx - 0.33 + k * 0.22 + lv * 0.11, y + 0.69 + lv * 0.12, FZ + 2.05, 0.2, 0.11, 0.42, hex(["#6b2a12", "#7a1f6a", "#1f4f9a", "#c8102e"][(k + lv) % 4]), IN + 1);
+      box(cx + sx * 0.55 - 0.18, y + 0.905, FZ + 1.7, cx + sx * 0.55 + 0.18, y + 1.38, FZ + 1.73, "#ffffff", IN + 1); w.panel("r10pct", () => r9Txt("%", "#c8102e", "#ffffff", 128, 128, 90), cx + sx * 0.55, y + 1.14, FZ + 1.735, 0.3, 0.3, "s");
     }
     // inside left: Dior counter wall with lit shelves; inside right: chocolate & confectionery
     box(CX - 8.4, y, FZ - 9, CX - 7.6, y + 3.0, FZ - 0.5, "#f4f2ee"); box(CX - 7.62, y + 2.4, FZ - 9, CX - 7.58, y + 2.95, FZ - 0.5, "#111111", 1);
@@ -1575,6 +1752,7 @@ function buildWorld(w       , rng              ) {
     // the dark hanging "Öll hlið / All gates  ACD" sign from the photo
     box(CX - 1.5, y + 2.72, -13.06, CX + 1.5, y + 3.18, -12.94, "#101113", 1); mb.cb(CX, y + 3.5, -13, 0.04, 0.6, 0.04, C.steel, 19);
     w.panel("r9allg", () => r9AllGates(), CX, y + 2.9, -12.93, 4.4, 0.64, "s"); w.panel("r9allg", () => r9AllGates(), CX, y + 2.9, -13.07, 4.4, 0.64, "n");
+    for (let i = 0; i < 70; i++) { const a = rd() * 6.28, rr = Math.sqrt(rd()) * 2.6; mb.cb(CX + Math.cos(a) * rr * 1.7, y + 3.25 + rd() * 0.45, -21 + Math.sin(a) * rr, 0.5 + rd() * 0.9, 0.12 + rd() * 0.28, 0.5 + rd() * 0.9, hex(["#5d6168", "#4a4e55", "#6c7078", "#7a7e85"][i % 4]), IN + 1); }
     r9Hang(w, "dfexit", [{ b: "A,C,D", t: "Öll hlið · All gates", s: "Exit duty free", d: "+x" }], -38.5, y + 2.9, -19, "x", 3.4, null, y + 3.9);
     // east side: exit to the lounge (z -28..-10)
     w.glassWall(DX1, -9.6, DX1, FZ, y, y + 3.6, C.dark, 3); w.glassWall(DX1, DZ0, DX1, -28, y, y + 3.6, C.dark, 3);
@@ -1752,7 +1930,7 @@ const LVS = [
   " else if(k<5.5){ float f=fract(uTime*0.5); I=(0.3+0.8*uNight)*(0.25+1.6*step(aPh-0.04,f)*step(f,aPh)); } else if(k<6.5) I=uAlarm*step(fract(uTime*1.3+aPh),0.14)*2.5; else I=0.9;",
   " float d=length(uCam-aP); I*=exp(-uFogD*d*0.6); vC=vec4(aC.rgb,I); gl_Position=uVP*vec4(aP,1.0); gl_PointSize=clamp(aS*uScale/max(d,0.5),1.2,48.0); }"
 ].join("\n");
-const LFS = ["precision mediump float; varying vec4 vC;", "void main(){ vec2 q=gl_PointCoord-0.5; float r=length(q)*2.0; float a=exp(-r*r*5.0)+0.5*smoothstep(0.3,0.0,r); if(r>1.0) discard; gl_FragColor=vec4(vC.rgb*a*vC.a,1.0); }"].join("\n");
+const LFS = ["precision highp float; varying vec4 vC;", "void main(){ vec2 q=gl_PointCoord-0.5; float r=length(q)*2.0; float a=exp(-r*r*5.0)+0.5*(1.0-smoothstep(0.0,0.3,r)); if(r>1.0) discard; gl_FragColor=vec4(vC.rgb*a*vC.a,1.0); }"].join("\n");
 
                                                                                                                                                                        
 const PRESETS           = [
@@ -1767,7 +1945,13 @@ const PRESETS           = [
 
 function personParts()                     {
   const P                     = {}; const W     = [1, 1, 1]; const shoe     = [0.1, 0.1, 0.11];
-  const vl = (mb    , pr            , col    , mat        , t0 = 0, t1 = Math.PI * 2, seg = 16) => { for (let i = 0; i < pr.length - 1; i++) { const [r0, y0] = pr[i], [r1, y1] = pr[i + 1]; if (r0 < 1e-4 && r1 < 1e-4) continue; for (let j = 0; j < seg; j++) { const a = t0 + (t1 - t0) * j / seg, b = t0 + (t1 - t0) * (j + 1) / seg; mb.quad([Math.cos(a) * r0, y0, Math.sin(a) * r0], [Math.cos(b) * r0, y0, Math.sin(b) * r0], [Math.cos(b) * r1, y1, Math.sin(b) * r1], [Math.cos(a) * r1, y1, Math.sin(a) * r1], col, mat); } } };
+  const sq = (mb    , a        , b        , r0        , y0        , r1        , y1        , col    , mat        ) => { const A     = [Math.cos(a) * r0, y0, Math.sin(a) * r0], B     = [Math.cos(b) * r0, y0, Math.sin(b) * r0], Q     = [Math.cos(b) * r1, y1, Math.sin(b) * r1], D     = [Math.cos(a) * r1, y1, Math.sin(a) * r1];
+    const fn = (p    , q    , r    ) => { const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2]; return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; };
+    let f = fn(A, B, Q); if (Math.hypot(f[0], f[1], f[2]) < 1e-12) f = fn(A, Q, D); const dy = y1 - y0, dr = r1 - r0, L = Math.hypot(dy, dr) || 1; let nr = dy / L, ny = -dr / L;
+    const t0     = [Math.cos((a + b) / 2) * nr, ny, Math.sin((a + b) / 2) * nr]; if (t0[0] * f[0] + t0[1] * f[1] + t0[2] * f[2] < 0) { nr = -nr; ny = -ny; }
+    const na     = [Math.cos(a) * nr, ny, Math.sin(a) * nr], nb     = [Math.cos(b) * nr, ny, Math.sin(b) * nr]; const V = (p    , n    ) => mb.v(p[0], p[1], p[2], n[0], n[1], n[2], col, 0, 0, mat);
+    V(A, na); V(B, nb); V(Q, nb); V(A, na); V(Q, nb); V(D, na); };
+  const vl = (mb    , pr            , col    , mat        , t0 = 0, t1 = Math.PI * 2, seg = 16) => { for (let i = 0; i < pr.length - 1; i++) { const [r0, y0] = pr[i], [r1, y1] = pr[i + 1]; if (r0 < 1e-4 && r1 < 1e-4) continue; for (let j = 0; j < seg; j++) { const a = t0 + (t1 - t0) * j / seg, b = t0 + (t1 - t0) * (j + 1) / seg; sq(mb, a, b, r0, y0, r1, y1, col, mat); } } };
   const ell = (mb    , cx        , cy        , cz        , r        , sx        , sy        , sz        , col    , mat        , a0 = 0, a1 = Math.PI) => { const pr             = []; for (let i = 0; i <= 10; i++) { const a = a0 + (a1 - a0) * i / 10; pr.push([Math.sin(a) * r, -Math.cos(a) * r]); } mb.withT(mC(mT(cx, cy, cz), mS(sx, sy, sz)), () => vl(mb, pr, col, mat)); };
   const lat = (mb    , pr            , col    , mat        , sz = 1, x = 0, z = 0) => mb.withT(mC(mT(x, 0, z), mS(1, 1, sz)), () => vl(mb, pr, col, mat));
   P.torso = new MB(); lat(P.torso, [[0, 0.86], [0.165, 0.87], [0.175, 0.98], [0.17, 1.12], [0.195, 1.3], [0.2, 1.38], [0.16, 1.45], [0.07, 1.49], [0, 1.49]], W, 1, 0.62);
@@ -2407,9 +2591,9 @@ function startGame(host                )             {
   }
   const hash = (typeof location !== "undefined" ? location.hash : "") || "";
   if (hash.indexOf("shot=") >= 0) { const m = /shot=([a-z0-9]+)/.exec(hash); const k = m ? m[1] : ""; start(k === "explore" || k === "front" || k === "night" || k === "fly" || k === "snow" ? "explore" : "mission"); toastT = 0.01;
-    const spots                           = { checkin: [-96.5, L2, 36.5, 0.62, 0.02], checkin2: [-111, L2, 39.2, 0.15, 0.06], checkin3: [-96.5, L2, 29, 0.85, 0.03], dutyfree: [-58, L2, 9.6, 0.0, 0.1], papanel: [-111, L2, 39.2, 0.15, 0.06], pabanner: [-58, L2, 9.6, 0.0, 0.1], patch: [-44, 0, 4, -1.5708, 0.02], patch2: [-10, 0, -10, 2.4, 0.0], deck: [-60, 0, 52, 1.2, 0.12], stack: [-112, 0, 78, 0.0, 0.16], wingl1: [-83, 0, 38.5, 0.75, 0.05], westl1: [-18, 0, 32, 2.2, 0.04], centl1: [16, 0, 30, -0.35, 0.04], toa1: [52, L2, -34, -1.75, 0.03], a1: [96, L2, -36, 0.5, 0.05], awing: [86, L2, -38, -1.5708, 0.04], security: [-28, L2, 37, 1.1, -0.05], hall: [32, L2, 21, 0.58, 0.16], pier: [-38, L2, -55, 0, 0.2], front: [-48.2, 0, 84, 0, 0.07], gate: [118, L2, -34, 0.2, 0.0], dgates: [-60, 0, -186, -1.4, 0.0], explore: [-55, 0, 70, 0, 0.08], night: [-18, 2.2, 122, -0.12, 0.12], sculpt: [-62, 2.2, 122, 0.55, 0.1], fly: [-420, 330, -380, -2.415, -0.3], snow: [250, L2, -28, 0.6, -0.05], bridge: [107, 4.6, -56, 0.4, -0.05], arrivals: [60, 0, 8, 0.585, 0.08], reclaim: [44, 0, -25, 0.33, 0.04], arrsigns: [40, 0, -24, -2.677, 0.12], arrsigns2: [48, 0, 10.5, 0.0, 0.17], dgates2: [10, 0, -184.6, 1.5708, 0.05], shops: [6, L2, 14, 3.0, 0.0], elda: [-23, L2, -27, 0.25, 0.04], lagoon: [-7.9, L2, 12.5, 3.1416, 0.05], tratt: [43, L2, -13, -1.5708, 0.06], shops2: [-8, L2, -24, 0.0, 0.02], advert: [36, 0, 24, -1.57, 0.07], tower: [380, 25, 60, -0.6, 0.0] };
+    const spots                           = { checkin: [-96.5, L2, 36.5, 0.62, 0.02], checkin2: [-111, L2, 39.2, 0.15, 0.06], checkin3: [-96.5, L2, 29, 0.85, 0.03], dutyfree: [-58, L2, 10.0, 0.0, 0.12], dutyfree2: [-58, L2, 3.5, 0.0, 0.06], plane1: [128, 0, -95, 2.0, 0.08], plane2: [70, 0, -62, -0.98, 0.05], awing2: [81, L2, -28, -0.93, 0.02], cidesk: [-103.2, L2, 34.5, 0.0, 0.0], bpatch: [12, 0, 20, 1.5708, -0.05], bpatch2: [20, 0, 30, 0.9, -0.1], planeside: [330, 5, -150, 1.5708, -0.03], planefront: [275, 4, -200, 2.68, -0.04], planeclose: [232, 3, -192, -2.41, 0.0], planeport: [170, 5, -150, -1.5708, -0.03], loungea: [52, L2, -29, 0.3, 0.02], loungeb: [27, L2, -34, -1.5708, 0.0], reclaim3: [45.6, 0, -48.6, 3.0, -0.06], reclaim4: [78.2, 0, -48.6, 3.04, -0.06], lounge4: [40, L2, -30, -0.35, 0.02], lounge1: [44, L2, -4, 1.5708, 0.0], lounge2: [-2, L2, 2, -1.5708, 0.0], lounge3: [20, L2, -2, 0.0, 0.0], reclaim2: [48, 0, -15, 0.0, 0.05], carrent: [-112, 0, 21, 0.0, 0.05], escal: [-87, 0, 37, 0.0, 0.2], meet: [42, 0, 29, 0.0, 0.0], papanel: [-111, L2, 39.2, 0.15, 0.06], pabanner: [-58, L2, 9.6, 0.0, 0.1], patch: [-44, 0, 4, -1.5708, 0.02], patch2: [-10, 0, -10, 2.4, 0.0], deck: [-60, 0, 52, 1.2, 0.12], stack: [-112, 0, 78, 0.0, 0.16], wingl1: [-81.5, 0, 39.5, 0.57, 0.15], westl1: [-4, 0, 38, 1.25, 0.03], centl1: [16, 0, 30, -0.35, 0.04], toa1: [52, L2, -34, -1.75, 0.03], a1: [96, L2, -36, 0.5, 0.05], awing: [86, L2, -38, -1.5708, 0.04], security: [-28, L2, 37, 1.1, -0.05], hall: [32, L2, 21, 0.58, 0.16], pier: [-38, L2, -55, 0, 0.2], front: [-48.2, 0, 84, 0, 0.07], gate: [118, L2, -34, 0.2, 0.0], dgates: [-60, 0, -186, -1.4, 0.0], explore: [-55, 0, 70, 0, 0.08], night: [-18, 2.2, 122, -0.12, 0.12], sculpt: [-62, 2.2, 122, 0.55, 0.1], fly: [-420, 330, -380, -2.415, -0.3], snow: [250, L2, -28, 0.6, -0.05], bridge: [107, 4.6, -56, 0.4, -0.05], arrivals: [60, 0, 8, 0.585, 0.08], reclaim: [44, 0, -25, 0.33, 0.04], arrsigns: [40, 0, -24, -2.677, 0.12], arrsigns2: [48, 0, 10.5, 0.0, 0.17], dgates2: [10, 0, -184.6, 1.5708, 0.05], shops: [6, L2, 14, 3.0, 0.0], elda: [-23, L2, -27, 0.25, 0.04], lagoon: [-7.9, L2, 12.5, 3.1416, 0.05], tratt: [43, L2, -13, -1.5708, 0.06], shops2: [-8, L2, -24, 0.0, 0.02], advert: [36, 0, 24, -1.57, 0.07], tower: [380, 25, 60, -0.6, 0.0] };
     toastEl.classList.remove("show"); shotLock = 30; const r8GS = (kk        )                       => { if (kk.indexOf("gs") !== 0) return undefined; const gg = w.gates.find(q => q.id === kk.slice(2).toUpperCase()); if (!gg) return undefined; let fx = gg.door[0] - gg.x, fz = gg.door[2] - gg.z; if (Math.abs(fz) > Math.abs(fx)) { fx = 0; fz = Math.sign(fz); } else { fz = 0; fx = Math.sign(fx); } return [gg.x - fx * 9.0, gg.y, gg.z - fz * 9.0, Math.atan2(-fx, -fz), 0.2]; }; const sp = spots[k] || r8GS(k); if (sp) { S.x = sp[0]; S.y = sp[1]; S.z = sp[2]; S.yaw = sp[3]; S.pitch = sp[4]; } if (k === "night") S.preset = 2; if (k === "snow") S.preset = 3; if (k === "fly") { S.fly = true; S.preset = 0; } if (k === "hall") S.preset = 0;
-    if (k === "title") title(); (window       ).__S = S; (window       ).__w = w; if (k === "papanel") { paPanel.style.display = "block"; paTxt.value = "Final call for flight FI544 to Paris, please go to gate A1 now."; pbCap.disabled = false; } if (k === "pabanner") { paTxt.value = "Final call for flight FI544 to Paris, please go to gate A1 now."; paShow(paTxt.value); }
+    if (k === "title") title(); (window       ).__S = S; (window       ).__w = w; if (k === "planeside" || k === "planefront" || k === "planeclose" || k === "planeport") S.fly = true; if (k === "dutyfree" || k === "dutyfree2") { const PP = (window       ).__P         ; for (let i = PP.length - 1; i >= 0; i--) { const p = PP[i]; if (Math.abs(p.y - L2) < 1.5 && p.x > -67 && p.x < -49 && p.z > -16 && p.z < 16) PP.splice(i, 1); else if (p.mode === 0 && Math.hypot(p.x + 58, p.z) < 45) p.mode = 2; } } if (k === "papanel") { paPanel.style.display = "block"; paTxt.value = "Final call for flight FI544 to Paris, please go to gate A1 now."; pbCap.disabled = false; } if (k === "pabanner") { paTxt.value = "Final call for flight FI544 to Paris, please go to gate A1 now."; paShow(paTxt.value); }
   } else title();
   raf = requestAnimationFrame(frame);
   return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); if (siren) { try { siren.stop(); } catch (e) { /* */ } } try { if (ac) void ac.close(); } catch (e) { /* */ } host.replaceChildren(); };
