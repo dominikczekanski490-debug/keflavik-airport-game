@@ -91,7 +91,7 @@ const FS = [
   "precision highp float;",
   "varying vec3 vP; varying vec3 vN; varying vec3 vC; varying vec2 vU; varying float vM;",
   "uniform sampler2D uTex; uniform vec3 uSun; uniform vec3 uSunCol; uniform vec3 uSky; uniform vec3 uSkyTop; uniform vec3 uGround; uniform vec3 uFog; uniform vec3 uCam;",
-  "uniform float uFogD; uniform float uTime; uniform float uNight; uniform float uSnow; uniform float uAlarm; uniform float uWet; uniform vec4 uTint; uniform float uAlpha;",
+  "uniform float uFogD; uniform float uTime; uniform float uNight; uniform float uSnow; uniform float uAlarm; uniform float uWet; uniform vec4 uTint; uniform float uAlpha; uniform float uAur; uniform float uVolc;",
   "float h(vec2 p){ p=mod(p,512.0); return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }",
   "float n(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1.0,0.0)),f.x),mix(h(i+vec2(0.0,1.0)),h(i+vec2(1.0,1.0)),f.x),f.y); }",
   "float fbm(vec2 p){ float s=0.0; float a=0.5; for(int i=0;i<4;i++){ s+=a*n(p); p=p*2.03+vec2(1.7,9.2); a*=0.5; } return s; }",
@@ -99,12 +99,21 @@ const FS = [
   "  float y=max(d.y,0.0); vec3 c=mix(uSky,uSkyTop,pow(y,0.55));",
   "  vec3 L=normalize(uSun); float sd=max(dot(d,L),0.0); c+=uSunCol*(pow(sd,8.0)*0.25+pow(sd,300.0)*1.5)*(1.0-uSnow*0.8);",
   "  vec2 cp=d.xz/(d.y+0.12)*1.6; float cl=fbm(cp+vec2(uTime*0.01,0.0)); cl=smoothstep(0.35,0.85,cl)*smoothstep(0.0,0.15,d.y);",
-  "  c=mix(c,mix(uSky*1.08+0.04,uSkyTop*0.7,0.3)*(1.0-uNight*0.75),cl*0.75);",
+  "  cl*=1.0-uAur*0.8-uVolc*0.3; c=mix(c,mix(uSky*1.08+0.04,uSkyTop*0.7,0.3)*(1.0-uNight*0.75),cl*0.75);",
   "  if(uNight>0.01){ float st=step(0.997,h(floor(d.xz/(d.y+0.3)*300.0))); c+=vec3(st)*uNight*(1.0-cl)*smoothstep(0.05,0.3,d.y);",
   "    float ax=d.x/(d.y+0.25); float az=d.z/(d.y+0.25); float band=sin(ax*2.0+fbm(vec2(az*1.5,uTime*0.05))*4.0+uTime*0.1);",
   "    float cur=exp(-pow((az+1.2+sin(ax*1.3+uTime*0.07)*0.5)*2.2,2.0))*(0.6+0.4*band)*smoothstep(0.05,0.35,d.y);",
   "    float rays=0.6+0.4*sin(ax*40.0+fbm(vec2(ax*6.0,uTime*0.2))*6.0);",
-  "    c+=vec3(0.15,1.0,0.45)*cur*rays*uNight*0.7*(1.0-cl*0.8)+vec3(0.5,0.1,0.6)*cur*cur*0.15*uNight; }",
+  "    c+=(vec3(0.15,1.0,0.45)*cur*rays*uNight*0.7*(1.0-cl*0.8)+vec3(0.5,0.1,0.6)*cur*cur*0.15*uNight)*(1.0-uVolc)*(1.0-uAur*0.6); }",
+  "  if(uAur>0.01){ float bx=d.x/(d.y+0.2); float bz=d.z/(d.y+0.2); vec3 ac=vec3(0.0); float vt=smoothstep(0.02,0.22,d.y)*(1.0-smoothstep(0.85,1.0,d.y));",
+  "    for(int i=0;i<3;i++){ float fi=float(i); float cz=-0.35-fi*0.85+sin(bx*0.8+uTime*0.11+fi*2.1)*0.45+(fbm(vec2(bx*0.6+fi*3.0,uTime*0.05))-0.5)*0.9; float dz=bz-cz;",
+  "      float cu=exp(-dz*dz*6.0); float ry=0.5+0.5*sin(bx*26.0+fbm(vec2(bx*4.0+fi,uTime*0.3))*7.0+uTime*0.5);",
+  "      ac+=mix(vec3(0.1,1.0,0.45),vec3(0.1,0.9,0.85),fi*0.5)*cu*(0.45+0.55*ry)*(1.0-fi*0.18); ac+=vec3(0.7,0.15,0.9)*exp(-(dz+0.32)*(dz+0.32)*5.0)*ry*0.35; }",
+  "    c+=ac*vt*uAur*(1.0-cl*0.85)*1.1; }",
+  "  if(uVolc>0.01){ vec3 vd=normalize(vec3(0.38,0.0,0.92)); vec3 dh=normalize(vec3(d.x,0.0,d.z)+vec3(0.0001)); float hd=max(dot(dh,vd),0.0); float py=max(d.y,0.0);",
+  "    c=mix(c,vec3(0.95,0.3,0.06),uVolc*pow(hd,3.0)*exp(-py*8.0)*0.8); c+=vec3(1.0,0.5,0.12)*uVolc*pow(hd,60.0)*exp(-py*40.0)*1.3;",
+  "    float an=atan(dh.x,dh.z)-atan(vd.x,vd.z); float wd=0.05+py*0.6; float qa=(an-py*0.3-sin(py*7.0+uTime*0.12)*0.03*py)/wd; float pl=exp(-qa*qa)*smoothstep(0.0,0.02,py)*(1.0-smoothstep(0.3,0.65,py));",
+  "    float pn=fbm(vec2(an*9.0,py*12.0-uTime*0.07)); vec3 ash=mix(vec3(0.13,0.1,0.1),vec3(1.0,0.38,0.08),exp(-py*9.0)); c=mix(c,ash*(0.6+0.7*pn),clamp(pl*uVolc*(0.55+0.5*pn),0.0,1.0)); }",
   "  return c; }",
   "void main(){",
   "  float m=vM; float ind=0.0; if(m>19.5){ ind=1.0; m-=20.0; }",
@@ -216,6 +225,8 @@ const AIRLINES                                                                 =
   Neos: { tail: "#00a7a0", stripe: "#ffffff", name: "Neos" },
   SAS: { tail: "#0b1c5c", stripe: "#ffffff", name: "SAS" },
   Delta: { tail: "#0a2b5c", stripe: "#c01933", name: "Delta" },
+  "British Airways": { tail: "#eef1f6", stripe: "#c8102e", name: "British Airways" },
+  Lufthansa: { tail: "#0a1d3d", stripe: "#f9b000", name: "Lufthansa" },
 };
 function hm(m        )         { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mi = m % 60; return (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi; }
 function parseHM(s        )                { const r = /^(\d{1,2}):(\d{2})$/.exec(s.trim()); if (!r) return null; return parseInt(r[1], 10) * 60 + parseInt(r[2], 10); }
@@ -231,7 +242,7 @@ function mkFlights()           {
     ["Icelandair", "FI544", "Paris CDG", "07:15", "A1", "B65644"], ["Icelandair", "FI470", "London Gatwick", "07:20", "D16", "B65670"],
     ["Neos", "NO4924", "Tenerife South", "07:25", "C31", ""], ["Icelandair", "FI500", "Amsterdam", "07:30", "A2", "B65660"],
     ["Icelandair", "FI853", "Chicago", "07:35", "D26", "B65853"], ["Wizz Air", "W68090", "Vilnius", "07:45", "A3", ""],
-    ["Icelandair", "FI596", "Barcelona", "07:50", "A4", ""], ["Icelandair", "FI681", "Seattle", "07:55", "D31", "AS6681"],
+    ["Icelandair", "FI596", "Barcelona", "07:50", "A4", ""], ["British Airways", "BA801", "London Heathrow", "07:40", "A3", ""], ["Lufthansa", "LH859", "Frankfurt", "08:05", "A5", ""], ["SAS", "SK596", "Oslo", "08:15", "C22", ""], ["Delta", "DL239", "New York JFK", "08:20", "D24", ""], ["Icelandair", "FI681", "Seattle", "07:55", "D31", "AS6681"],
     ["Icelandair", "FI342", "Helsinki", "08:00", "A6", "B65650"], ["Icelandair", "FI440", "Manchester", "08:10", "D33", "B65656"],
   ];
   return L.map(r => ({ airline: r[0], code: r[1], dest: r[2], time: parseHM(r[3])          , gate: r[4], est: null, status: "Auto", share: r[5] }));
@@ -453,10 +464,10 @@ function drawLivery(airline        , starboard         )                    {
   c.fillStyle = "#1a2230"; for (let i = 0; i < 46; i++) { const u = 0.17 + i * 0.0145; if (Math.abs(u - 0.42) < 0.012 || Math.abs(u - 0.47) < 0.012) continue; c.beginPath(); c.ellipse(X(u), 40, 6, 9, 0, 0, 7); c.fill(); }
   c.strokeStyle = "rgba(60,70,90,0.6)"; c.lineWidth = 2; for (const u of [0.115, 0.445, 0.88]) { c.strokeRect(X(u) - 14, 22, 28, 70); }
   c.fillStyle = "#24304a"; c.fillRect(X(0.045) - (starboard ? 50 : 0), 20, 50, 16);
-  const t = airline === "Icelandair" ? "ICELANDAIR" : airline === "easyJet" ? "easyJet" : airline === "Wizz Air" ? "WIZZ" : airline === "PLAY" ? "PLAY" : airline.toUpperCase();
-  c.fillStyle = airline === "Icelandair" ? "#1b3f94" : airline === "Finnair" ? "#0b1560" : a.tail; font(c, 66, 800); c.textAlign = "center"; c.save(); c.translate(X(0.36), 104); if (starboard) c.scale(-1, 1); c.fillText(t, 0, 0); c.restore(); if (airline === "Icelandair") { c.fillStyle = "#f2b705"; c.fillRect(0, 2, W, 7); c.fillStyle = "#1b3f94"; c.fillRect(0, 11, W, 5); }
-  const reg                         = { Icelandair: "TF-ICE", PLAY: "TF-PLY", easyJet: "G-UZHA", "Wizz Air": "HA-LZA", Finnair: "OH-LZE", SAS: "SE-ROA" }; c.fillStyle = "#2a3550"; font(c, 24, 700); c.save(); c.translate(X(0.93), 72); if (starboard) c.scale(-1, 1); c.fillText(reg[airline] || "TF-KEF", 0, 0); c.restore();
-  c.strokeStyle = "rgba(40,50,70,0.8)"; c.lineWidth = 2.5; for (const u of [0.115, 0.88]) c.strokeRect(X(u) - 15, 20, 30, 74); c.fillStyle = "rgba(40,50,70,0.8)"; for (const u of [0.115, 0.88]) c.fillRect(X(u) + 6, 56, 6, 3); return cv;
+  const t = airline === "Icelandair" ? "ICELANDAIR" : airline === "easyJet" ? "easyJet" : airline === "Wizz Air" ? "WIZZ" : airline === "PLAY" ? "PLAY" : airline === "Lufthansa" ? "Lufthansa" : airline.toUpperCase();
+  c.fillStyle = airline === "Icelandair" ? "#1b3f94" : airline === "Finnair" ? "#0b1560" : ({ "British Airways": "#1a2a5e", Lufthansa: "#0a1d3d", Delta: "#0a2b5c", SAS: "#0b1c5c" })[airline] || a.tail; font(c, 66, 800); c.textAlign = "center"; c.save(); c.translate(X(0.36), 104); if (starboard) c.scale(-1, 1); c.fillText(t, 0, 0); c.restore(); if (airline === "Icelandair") { c.fillStyle = "#f2b705"; c.fillRect(0, 2, W, 7); c.fillStyle = "#1b3f94"; c.fillRect(0, 11, W, 5); }
+  const reg                         = { Icelandair: "TF-ICE", PLAY: "TF-PLY", easyJet: "G-UZHA", "Wizz Air": "HA-LZA", Finnair: "OH-LZE", SAS: "SE-ROA", "British Airways": "G-EUYB", Lufthansa: "D-AINA", Delta: "N301DN" }; c.fillStyle = "#2a3550"; font(c, 24, 700); c.save(); c.translate(X(0.93), 72); if (starboard) c.scale(-1, 1); c.fillText(reg[airline] || "TF-KEF", 0, 0); c.restore();
+  c.strokeStyle = "rgba(40,50,70,0.8)"; c.lineWidth = 2.5; for (const u of [0.115, 0.88]) c.strokeRect(X(u) - 15, 20, 30, 74); c.fillStyle = "rgba(40,50,70,0.8)"; for (const u of [0.115, 0.88]) c.fillRect(X(u) + 6, 56, 6, 3); lv17(c, airline, starboard, W, H, X); return cv;
 }
 
 
@@ -518,12 +529,12 @@ class World {
 function buildPlane(mb    , w       , airline        , xf     ) {
   // local: nose at -z, length ~44.5 (A321neo), fuselage center y 3.9
   const a = AIRLINES[airline] || AIRLINES.Icelandair; const tail = hex(a.tail); const stripe = hex(a.stripe);
-  const eng = airline === "Icelandair" ? hex("#1d47b0") : airline === "easyJet" ? hex("#ff6a00") : airline === "Wizz Air" ? hex("#c6007e") : hex("#d9dde2");
-  const W = hex("#f4f5f7"), belly = hex("#dfe2e6"), grey = hex("#8c9198"), dk = hex("#24262b");
+  const eng = ({ "British Airways": hex("#c3c8cf"), SAS: hex("#c8102e"), Delta: hex("#0a2b5c"), Lufthansa: hex("#0a1d3d") })[airline] || (airline === "Icelandair" ? hex("#1d47b0") : airline === "easyJet" ? hex("#ff6a00") : airline === "Wizz Air" ? hex("#c6007e") : hex("#d9dde2"));
+  const W = hex("#f4f5f7"), belly = airline === "British Airways" ? hex("#1a2a5e") : airline === "Delta" ? hex("#0a2b5c") : hex("#dfe2e6"), grey = hex("#8c9198"), dk = hex("#24262b");
   mb.withT(xf, () => {
     const cy = 3.9, R = 1.98; const q2 = (a    , b    , c2    , d    , col    , m        ) => { mb.quad(a, b, c2, d, col, m); mb.quad(d, c2, b, a, col, m); };
     const prof             = [[-22.3, 0.0], [-22.1, 0.55], [-21.6, 1.05], [-20.8, 1.48], [-19.6, 1.8], [-18.0, 1.96], [-16, R], [12, R], [14.5, 1.85], [17, 1.55], [19.5, 1.1], [21.6, 0.55], [22.2, 0.25]];
-    slathe(mb, prof, 48, (t        ) => Math.sin(t) < -0.35 ? belly : W, 1, cy, 1.0);
+    slathe(mb, prof, 48, (t        ) => Math.sin(t) < (airline === "British Airways" || airline === "Delta" ? -0.3 : -0.35) ? belly : W, 1, cy, 1.0);
     // cockpit windows
     { const rz = (z        ) => { for (let i = 0; i < prof.length - 1; i++) { const [a0, r0] = prof[i], [a1, r1] = prof[i + 1]; if (z >= a0 && z <= a1) return r0 + (r1 - r0) * (z - a0) / (a1 - a0); } return R; }; const SP = (z        , t        )     => { const r = rz(z) + 0.025; return [Math.cos(t) * r, cy + Math.sin(t) * r, z]; }; const pane = (za        , zb        , ta        , tb        ) => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const z0 = za + (zb - za) * i / 3, z1 = za + (zb - za) * (i + 1) / 3, t0 = ta + (tb - ta) * j / 3, t1 = ta + (tb - ta) * (j + 1) / 3; const p = [SP(z0, t0), SP(z1, t0), SP(z1, t1), SP(z0, t1)]; mb.quad(p[0], p[1], p[2], p[3], dk, 1); mb.quad(p[3], p[2], p[1], p[0], dk, 1); } }; const H = Math.PI / 2; for (const s of [-1, 1]) { pane(-21.25, -20.65, H + s * 0.06, H + s * 0.5); pane(-20.6, -20.05, H + s * 0.58, H + s * 0.92); pane(-19.95, -19.45, H + s * 0.62, H + s * 0.9); } }
     // wings
@@ -551,6 +562,7 @@ function buildPlane(mb    , w       , airline        , xf     ) {
     mb.quad([-0.12, cy + 1.6, 14.8], [0.12, cy + 1.6, 14.8], [0.12, cy + 7.9, 19.6], [-0.12, cy + 7.9, 19.6], stripe, 1);
     if (airline === "Icelandair") for (const s of [-1, 1]) { const e = w.addTex("tailI", () => drawSign("tailI"), true); const x = s * 0.16; const z0 = 17.6, z1 = 21.2, y0 = cy + 3.0, y1 = cy + 6.4; e.mb.withT(xf, () => { if (s > 0) e.mb.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], [1, 1, 1], 14); else e.mb.quad([x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1], [1, 1, 1], 14); }); }
     if (airline === "Icelandair") for (const s of [-0.135, 0.135]) { const sw = (a    , b    , c2    , d    ) => { mb.quad(a, b, c2, d, hex("#f2b705"), 1); mb.quad(d, c2, b, a, hex("#f2b705"), 1); }; sw([s, cy + 1.62, 15.2], [s, cy + 1.62, 21.6], [s, cy + 1.95, 21.7], [s, cy + 2.15, 15.4]); }
+    if (["British Airways", "SAS", "Delta", "Lufthansa", "PLAY"].indexOf(airline) >= 0) for (const sb of [false, true]) { const e = w.addTex("t17_" + airline + (sb ? "_s" : "_p"), () => drawTail17(airline, sb), true); const sg = sb ? 1 : -1; const P3 = (z, y) => [sg * 0.15, cy + y, z]; const U3 = (z, y) => { const u = (z - 14.8) / 7.6; return [sb ? 1 - u : u, (y - 1.6) / 6.3]; }; const tr3 = (a, b, c3) => e.mb.withT(xf, () => e.mb.tri(P3(a[0], a[1]), P3(b[0], b[1]), P3(c3[0], c3[1]), [1, 1, 1], 14, U3(a[0], a[1]), U3(b[0], b[1]), U3(c3[0], c3[1]))); tr3([14.8, 1.6], [21.6, 1.6], [22.4, 7.9]); tr3([14.8, 1.6], [22.4, 7.9], [19.6, 7.9]); }
     // stabilizers
     for (const s of [-1, 1]) { mb.quad([s * 0.8, cy + 0.6, 17.0], [s * 6.4, cy + 1.0, 20.8], [s * 6.4, cy + 1.0, 22.0], [s * 0.8, cy + 0.6, 21.4], W, 1); }
     // gear
@@ -595,7 +607,7 @@ function buildVehicle(mb    , kind        , xf     ) {
     else if (kind === "belt") { mb.cb(0, 0.8, 0, 2, 1, 5, hex("#e6e2d6"), 1); mb.withT(mC(mT(0, 2.0, 0.5), mRX(0.32)), () => mb.cb(0, 0, 0, 0.9, 0.2, 8, dk, 0)); wheel(-0.9, -1.8); wheel(0.9, -1.8); wheel(-0.9, 1.8); wheel(0.9, 1.8); }
     else if (kind === "fuel") { mb.cb(0, 1.6, -3.2, 2.4, 2.2, 2, hex("#f0f0f0"), 1); mb.lathe([[-2, 1.15], [3.5, 1.15]], 14, () => hex("#e8e8e8"), 19, 2.1, 1); mb.cb(0, 0.6, 0, 2.2, 0.4, 9, dk, 0); for (const z of [-3, 1.5, 3]) { wheel(-1.1, z, 0.5); wheel(1.1, z, 0.5); } mb.cb(0, 2.1, -3.1, 2.42, 0.3, 2.02, hex("#d62828"), 1); }
     else if (kind === "cater") { mb.cb(0, 1.4, -2.6, 2.3, 1.8, 1.8, hex("#ececec"), 1); mb.cb(0, 3.6, 1, 2.4, 2.6, 5, hex("#f4f4f4"), 1); mb.cb(0, 0.9, 1, 2.2, 0.6, 5.2, hex("#666"), 19); wheel(-1.1, -2.4, 0.5); wheel(1.1, -2.4, 0.5); wheel(-1.1, 2.5, 0.5); wheel(1.1, 2.5, 0.5); }
-    else if (kind === "bus") { mb.cb(0, 1.7, 0, 2.9, 2.6, 12, hex("#f2f4f6"), 1); mb.cb(0, 2.1, 0, 2.95, 1.1, 11, hex("#26323f"), 1); mb.cb(0, 0.65, 0, 2.95, 0.5, 12.05, hex("#1b3f94"), 1); for (const z of [-4, 4]) { wheel(-1.4, z, 0.5); wheel(1.4, z, 0.5); } }
+    else if (kind === "bus") { mb.cb(0, 1.7, 0, 2.9, 2.6, 12, hex("#f2f4f6"), 1); mb.cb(0, 2.1, 0, 2.95, 1.1, 11, hex("#26323f"), 1); mb.cb(0, 0.65, 0, 2.95, 0.5, 12.05, hex("#1b3f94"), 1); mb.cb(0, 2.15, 6.02, 2.3, 1.0, 0.06, hex("#1b2733"), 1); mb.cb(0, 2.2, -6.02, 2.5, 1.2, 0.06, hex("#1b2733"), 1); for (const s of [-1, 1]) { mb.cb(s * 1.2, 1.15, 6.04, 0.32, 0.42, 0.06, hex("#ff1a1a"), 8); mb.cb(s * 1.2, 0.86, 6.04, 0.32, 0.13, 0.06, hex("#ff9a00"), 8); mb.cb(s * 1.0, 0.98, -6.04, 0.42, 0.2, 0.06, hex("#fff6d8"), 8); } mb.cb(0, 0.36, 6.1, 2.96, 0.26, 0.2, hex("#2a2c30"), 1); mb.cb(0, 0.36, -6.1, 2.96, 0.26, 0.2, hex("#2a2c30"), 1); mb.cb(0, 1.5, 6.03, 2.9, 0.16, 0.05, hex("#f5c518"), 1); mb.cb(0, 3.06, 6.0, 1.2, 0.16, 0.05, hex("#ff1a1a"), 8); for (const z of [-4, 4]) { wheel(-1.4, z, 0.5); wheel(1.4, z, 0.5); } }
     else if (kind === "deice") { mb.cb(0, 1.5, -3, 2.5, 2, 2, hex("#f08a00"), 1); mb.cb(0, 1.6, 1, 2.5, 2, 5, hex("#f08a00"), 1); mb.cb(0, 0.6, 0, 2.4, 0.4, 8, dk, 0); mb.withT(mC(mT(0, 2.6, 1), mRX(-0.7)), () => mb.cb(0, 0, -3, 0.4, 0.4, 6, hex("#ddd"), 19)); mb.cb(0, 6.6, -3.6, 1.4, 1.1, 1.4, hex("#f0f0f0"), 1); for (const z of [-3, 2.5]) { wheel(-1.2, z, 0.55); wheel(1.2, z, 0.55); } }
     else if (kind === "plow") { mb.cb(0, 2, 0, 2.6, 2.6, 4, hex("#f07b00"), 1); mb.cb(0, 1.4, 4, 2.6, 1.8, 4, hex("#f07b00"), 1); mb.withT(mC(mT(0, 0.9, -3), mRY(0.3)), () => mb.cb(0, 0, 0, 6, 1.4, 0.3, hex("#f5c518"), 1)); mb.cb(0, 3.45, 0, 1.2, 0.2, 0.6, hex("#ff9a00"), 8); for (const z of [-1, 4.8]) { wheel(-1.3, z, 0.7); wheel(1.3, z, 0.7); } }
     else if (kind === "follow") { mb.cb(0, 0.8, 0, 1.9, 0.8, 4.6, hex("#c9e31a"), 1); mb.cb(0, 1.5, 0.3, 1.7, 0.7, 2.6, hex("#20262e"), 1); mb.cb(0, 1.95, 0.3, 1.2, 0.15, 0.3, hex("#ff9a00"), 8); wheel(-0.85, -1.5, 0.35); wheel(0.85, -1.5, 0.35); wheel(-0.85, 1.5, 0.35); wheel(0.85, 1.5, 0.35); }
@@ -870,26 +882,26 @@ function jetBridge(w       , dir        , gx        , gz        , floorY        
   if (dir === "n") {
     const x0 = gx + 5, x1 = gx + 8, zA = gz - 12, zB = gz;
     w.ramp(x0, zA, x1, zB, doorY, floorY, 3, hex("#555a5f"), IN, "Jet bridge " + gate);
-    w.flat(gx + 2.0, zA - 5, x1, zA, doorY, hex("#555a5f"), IN, "Jet bridge " + gate);
-    side(x0, zA, x0, zB, doorY, floorY + 2.6); side(x1, zA - 5, x1, zB, doorY, floorY + 2.6); w.glassWall(gx + 2.0, zA - 5, x1, zA - 5, doorY, doorY + 2.4, fr, 1.2, true);
-    w.mb.quad([x0, floorY + 2.7, zB], [x1, floorY + 2.7, zB], [x1, doorY + 2.6, zA], [x0, doorY + 2.6, zA], roof, IN); w.mb.box(gx + 2, doorY + 2.5, zA - 5, x1, doorY + 2.7, zA, roof, 0);
+    w.flat(gx + 5.0, zA - 5, x1, zA, doorY, hex("#555a5f"), IN, "Jet bridge " + gate); w.floors.push({ x0: gx + 2.0, z0: zA - 5, x1: gx + 5.0, z1: zA, y0: doorY, y1: doorY, ax: 0, name: "Jet bridge " + gate }); (w.jb17 || (w.jb17 = [])).push({ x: gx + 5.0, y: doorY, z: zA - 2.5, rot: Math.PI / 2, gate });
+    side(x0, zA, x0, zB, doorY, floorY + 2.6); side(x1, zA - 5, x1, zB, doorY, floorY + 2.6); w.glassWall(gx + 5.0, zA - 5, x1, zA - 5, doorY, doorY + 2.4, fr, 1.2, true);
+    w.mb.quad([x0, floorY + 2.7, zB], [x1, floorY + 2.7, zB], [x1, doorY + 2.6, zA], [x0, doorY + 2.6, zA], roof, IN); w.mb.box(gx + 5, doorY + 2.5, zA - 5, x1, doorY + 2.7, zA, roof, 0);
     w.mb.box(x0 - 0.1, floorY + 2.7, zA, x1 + 0.1, floorY + 3.0, zB, roof, 0, "b");
     w.mb.cb(gx + 6.5, doorY / 2, zA - 2, 0.6, doorY, 0.6, fr, 19); w.mb.cb(gx + 6.5, 0.4, zA - 2, 3, 0.8, 1, hex("#333"), 0);
     door = [gx + 2.3, doorY, zA - 2.5];
   } else if (dir === "w") {
     const xA = gx - 13, xB = gx, z0 = gz - 8, z1 = gz - 5;
     w.ramp(xA, z0, xB, z1, floorY, doorY, 4, hex("#555a5f"), IN, "Jet bridge " + gate);
-    w.flat(xA - 4.3, z0, xA, gz - 2.1, doorY, hex("#555a5f"), IN, "Jet bridge " + gate);
-    side(xA, z0, xB, z0, doorY, floorY + 2.6); side(xA, z1, xB, z1, doorY, floorY + 2.6); w.glassWall(xA - 4.3, z0, xA - 4.3, gz - 2.1, doorY, doorY + 2.4, fr, 1.2, true);
-    w.mb.quad([xB, floorY + 2.7, z0], [xB, floorY + 2.7, z1], [xA, doorY + 2.6, z1], [xA, doorY + 2.6, z0], roof, IN); w.mb.box(xA - 4.3, doorY + 2.5, z0, xA, doorY + 2.7, gz - 2.1, roof, 0);
+    w.flat(xA - 4.3, z0, xA, gz - 5.1, doorY, hex("#555a5f"), IN, "Jet bridge " + gate); w.floors.push({ x0: xA - 4.3, z0: gz - 5.1, x1: xA, z1: gz - 2.1, y0: doorY, y1: doorY, ax: 0, name: "Jet bridge " + gate }); (w.jb17 || (w.jb17 = [])).push({ x: xA - 2.15, y: doorY, z: gz - 5.1, rot: Math.PI, gate });
+    side(xA, z0, xB, z0, doorY, floorY + 2.6); side(xA, z1, xB, z1, doorY, floorY + 2.6); w.glassWall(xA - 4.3, z0, xA - 4.3, gz - 5.1, doorY, doorY + 2.4, fr, 1.2, true);
+    w.mb.quad([xB, floorY + 2.7, z0], [xB, floorY + 2.7, z1], [xA, doorY + 2.6, z1], [xA, doorY + 2.6, z0], roof, IN); w.mb.box(xA - 4.3, doorY + 2.5, z0, xA, doorY + 2.7, gz - 5.1, roof, 0);
     w.mb.cb(xA - 2, doorY / 2, z0 + 1.5, 0.6, doorY, 0.6, fr, 19); w.mb.cb(xA - 2, 0.4, z0 + 1.5, 1, 0.8, 3, hex("#333"), 0);
     door = [xA - 2.0, doorY, gz - 2.4];
   } else {
     const xA = gx, xB = gx + 13, z0 = gz + 5, z1 = gz + 8;
     w.ramp(xA, z0, xB, z1, floorY, doorY, 2, hex("#555a5f"), IN, "Jet bridge " + gate);
-    w.flat(xB, gz + 2.1, xB + 4.3, z1, doorY, hex("#555a5f"), IN, "Jet bridge " + gate);
-    side(xA, z0, xB, z0, doorY, floorY + 2.6); side(xA, z1, xB, z1, doorY, floorY + 2.6); w.glassWall(xB + 4.3, gz + 2.1, xB + 4.3, z1, doorY, doorY + 2.4, fr, 1.2, true);
-    w.mb.quad([xA, floorY + 2.7, z0], [xA, floorY + 2.7, z1], [xB, doorY + 2.6, z1], [xB, doorY + 2.6, z0], roof, IN); w.mb.box(xB, doorY + 2.5, gz + 2.1, xB + 4.3, doorY + 2.7, z1, roof, 0);
+    w.flat(xB, gz + 5.1, xB + 4.3, z1, doorY, hex("#555a5f"), IN, "Jet bridge " + gate); w.floors.push({ x0: xB, z0: gz + 2.1, x1: xB + 4.3, z1: gz + 5.1, y0: doorY, y1: doorY, ax: 0, name: "Jet bridge " + gate }); (w.jb17 || (w.jb17 = [])).push({ x: xB + 2.15, y: doorY, z: gz + 5.1, rot: 0, gate });
+    side(xA, z0, xB, z0, doorY, floorY + 2.6); side(xA, z1, xB, z1, doorY, floorY + 2.6); w.glassWall(xB + 4.3, gz + 5.1, xB + 4.3, z1, doorY, doorY + 2.4, fr, 1.2, true);
+    w.mb.quad([xA, floorY + 2.7, z0], [xA, floorY + 2.7, z1], [xB, doorY + 2.6, z1], [xB, doorY + 2.6, z0], roof, IN); w.mb.box(xB, doorY + 2.5, gz + 5.1, xB + 4.3, doorY + 2.7, z1, roof, 0);
     w.mb.cb(xB + 2, doorY / 2, z1 - 1.5, 0.6, doorY, 0.6, fr, 19); w.mb.cb(xB + 2, 0.4, z1 - 1.5, 1, 0.8, 3, hex("#333"), 0);
     door = [xB + 2.0, doorY, gz + 2.4];
   }
@@ -1895,6 +1907,181 @@ const RW1 = { x: 900, zN: -327, zS: 2727 }; // 01/19 (3054 m)
 const RW2 = { z: 1200, xW: -632, xE: 2433 }; // 10/28 (3065 m)
 
 // ---------- v16: arrivals entrance + bus drop-off, customs guide lines, pier arrivals signs, apron ground equipment, more detail ----------
+
+// ---------- v17: Saga lounge detail, Fast Track lane, walk-through airliner cabin, baggage belt loader, tail art ----------
+const CAB17 = { x: -1800, y: -60, z: 1600 };
+function drawTail17(al, sb) {
+  const S2 = 256; const [cv, c] = cnv(S2, S2); c.clearRect(0, 0, S2, S2); c.save(); if (sb) { c.translate(S2, 0); c.scale(-1, 1); }
+  c.beginPath(); c.moveTo(0, S2); c.lineTo(0.895 * S2, S2); c.lineTo(S2, 0); c.lineTo(0.632 * S2, 0); c.closePath(); c.clip();
+  const T = (txt, x, y, size, col) => { c.save(); c.translate(x, y); if (sb) c.scale(-1, 1); c.fillStyle = col; font(c, size, 900); c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, 0, 0); c.restore(); };
+  if (al === "British Airways") {
+    c.fillStyle = "#f4f6fa"; c.fillRect(0, 0, S2, S2);
+    c.fillStyle = "#1a2a5e"; c.beginPath(); c.moveTo(0.5 * S2, 0); c.lineTo(S2, 0); c.lineTo(S2, 0.62 * S2); c.bezierCurveTo(0.86 * S2, 0.5 * S2, 0.72 * S2, 0.22 * S2, 0.5 * S2, 0); c.fill();
+    c.fillStyle = "#c8102e"; c.beginPath(); c.moveTo(0.18 * S2, S2); c.bezierCurveTo(0.42 * S2, 0.62 * S2, 0.6 * S2, 0.42 * S2, S2, 0.66 * S2); c.lineTo(S2, 0.8 * S2); c.bezierCurveTo(0.62 * S2, 0.58 * S2, 0.46 * S2, 0.78 * S2, 0.34 * S2, S2); c.fill();
+    c.fillStyle = "#1a2a5e"; c.beginPath(); c.moveTo(0.5 * S2, S2); c.bezierCurveTo(0.62 * S2, 0.86 * S2, 0.78 * S2, 0.82 * S2, S2, 0.9 * S2); c.lineTo(S2, S2); c.fill();
+    c.strokeStyle = "#c8102e"; c.lineWidth = 6; c.beginPath(); c.moveTo(0.06 * S2, 0.74 * S2); c.bezierCurveTo(0.3 * S2, 0.4 * S2, 0.55 * S2, 0.22 * S2, 0.78 * S2, 0.3 * S2); c.stroke();
+  } else if (al === "SAS") {
+    const g = c.createLinearGradient(0, 0, 0, S2); g.addColorStop(0, "#0b1c5c"); g.addColorStop(1, "#16307a"); c.fillStyle = g; c.fillRect(0, 0, S2, S2); T("SAS", 0.62 * S2, 0.56 * S2, 78, "#ffffff");
+  } else if (al === "Delta") {
+    c.fillStyle = "#0a2b5c"; c.fillRect(0, 0, S2, S2);
+    c.fillStyle = "#e01933"; c.beginPath(); c.moveTo(0.66 * S2, 0.2 * S2); c.lineTo(0.42 * S2, 0.8 * S2); c.lineTo(0.66 * S2, 0.8 * S2); c.fill(); c.fillStyle = "#98101f"; c.beginPath(); c.moveTo(0.66 * S2, 0.2 * S2); c.lineTo(0.66 * S2, 0.8 * S2); c.lineTo(0.92 * S2, 0.8 * S2); c.fill();
+  } else if (al === "Lufthansa") {
+    c.fillStyle = "#0a1d3d"; c.fillRect(0, 0, S2, S2); const cx = 0.64 * S2, cy = 0.5 * S2, r = 0.24 * S2;
+    c.fillStyle = "#f9b000"; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill(); c.strokeStyle = "#0a1d3d"; c.lineWidth = 7; c.beginPath(); c.arc(cx, cy, r - 7, 0, 7); c.stroke();
+    c.lineCap = "round"; c.lineWidth = 8; c.beginPath(); c.moveTo(cx - r * 0.55, cy + r * 0.05); c.quadraticCurveTo(cx - r * 0.1, cy - r * 0.1, cx + r * 0.35, cy + r * 0.25); c.stroke();
+    c.beginPath(); c.moveTo(cx - r * 0.15, cy); c.lineTo(cx + r * 0.1, cy - r * 0.55); c.lineTo(cx + r * 0.45, cy - r * 0.35); c.stroke(); c.lineWidth = 5; c.beginPath(); c.moveTo(cx - r * 0.55, cy + r * 0.05); c.lineTo(cx - r * 0.7, cy - r * 0.15); c.stroke(); c.beginPath(); c.moveTo(cx + r * 0.05, cy + r * 0.12); c.lineTo(cx - r * 0.05, cy + r * 0.6); c.moveTo(cx + r * 0.2, cy + r * 0.18); c.lineTo(cx + r * 0.2, cy + r * 0.62); c.stroke();
+  } else if (al === "PLAY") {
+    c.fillStyle = "#f0145a"; c.fillRect(0, 0, S2, S2); T("PLAY", 0.62 * S2, 0.58 * S2, 56, "#ffffff");
+  }
+  c.restore(); return cv;
+}
+function lv17(c, al, sb, W, H, X) {
+  if (al === "British Airways" || al === "Delta") { c.fillStyle = al === "Delta" ? "#0a2b5c" : "#1a2a5e"; c.fillRect(0, H - 14, W, 14); }
+  if (al === "British Airways") { c.fillStyle = "#c8102e"; c.fillRect(0, H - 18, W, 3); c.save(); c.translate(X(0.6), 100); if (sb) c.scale(-1, 1); c.beginPath(); c.moveTo(-38, 4); c.quadraticCurveTo(0, -20, 44, -10); c.quadraticCurveTo(4, -11, -38, 4); c.fill(); c.restore(); }
+  if (al === "Delta") { c.save(); c.translate(X(0.54), 88); if (sb) c.scale(-1, 1); c.fillStyle = "#e01933"; c.beginPath(); c.moveTo(0, -18); c.lineTo(-16, 14); c.lineTo(0, 14); c.fill(); c.fillStyle = "#98101f"; c.beginPath(); c.moveTo(0, -18); c.lineTo(0, 14); c.lineTo(16, 14); c.fill(); c.restore(); }
+  if (al === "SAS") { c.save(); c.translate(X(0.56), 100); if (sb) c.scale(-1, 1); c.fillStyle = "#0b1c5c"; font(c, 28, 700); c.textAlign = "center"; c.fillText("Scandinavian", 0, 0); c.restore(); }
+}
+function v17Win() { const [cv, c] = cnv(64, 128); const g = c.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, "#5f9bd6"); g.addColorStop(0.65, "#bcd9f2"); g.addColorStop(0.66, "#e9eef3"); g.addColorStop(1, "#8c96a0"); c.fillStyle = "#e9e5dc"; c.fillRect(0, 0, 64, 128); c.save(); c.beginPath(); c.ellipse(32, 64, 24, 50, 0, 0, 7); c.clip(); c.fillStyle = g; c.fillRect(0, 0, 64, 128); c.fillStyle = "rgba(255,255,255,0.85)"; c.beginPath(); c.ellipse(24, 76, 16, 5, 0, 0, 7); c.ellipse(40, 80, 12, 4, 0, 0, 7); c.fill(); c.fillStyle = "rgba(120,128,138,0.9)"; c.fillRect(0, 14, 64, 14); c.restore(); c.strokeStyle = "#c9c3b6"; c.lineWidth = 4; c.beginPath(); c.ellipse(32, 64, 25, 51, 0, 0, 7); c.stroke(); return cv; }
+function v17Cockpit() {
+  const [cv, c] = cnv(1024, 512); c.fillStyle = "#0b0c0e"; c.fillRect(0, 0, 1024, 512);
+  const pfd = (x) => { c.save(); c.beginPath(); c.rect(x, 13, 192, 230); c.clip(); c.fillStyle = "#06080a"; c.fillRect(x, 13, 192, 230);
+    c.save(); c.beginPath(); c.rect(x + 34, 40, 124, 150); c.clip(); c.translate(x + 96, 115); c.rotate(-0.06); c.fillStyle = "#2c7fe0"; c.fillRect(-140, -140, 280, 140); c.fillStyle = "#8a5428"; c.fillRect(-140, 0, 280, 140); c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.moveTo(-140, 0); c.lineTo(140, 0); c.stroke(); for (let i = -3; i <= 3; i++) { if (!i) continue; const L = i % 2 ? 14 : 26; c.beginPath(); c.moveTo(-L, i * 18); c.lineTo(L, i * 18); c.stroke(); } c.restore();
+    c.fillStyle = "#ffd23a"; c.fillRect(x + 62, 113, 22, 5); c.fillRect(x + 108, 113, 22, 5); c.fillRect(x + 93, 112, 6, 7);
+    c.fillStyle = "#3a3f48"; c.fillRect(x + 4, 40, 28, 150); c.fillRect(x + 160, 40, 28, 150); c.fillStyle = "#fff"; font(c, 13, 700); c.textAlign = "center"; for (let i = 0; i < 6; i++) { c.fillText(String(120 + i * 10), x + 18, 186 - i * 28); c.fillText(String(4500 + i * 100), x + 174, 186 - i * 28); }
+    c.fillStyle = "#000"; c.fillRect(x + 2, 104, 34, 22); c.fillRect(x + 156, 104, 36, 22); c.strokeStyle = "#fff"; c.strokeRect(x + 2, 104, 34, 22); c.strokeRect(x + 156, 104, 36, 22); c.fillStyle = "#fff"; font(c, 15, 800); c.fillText("142", x + 19, 121); c.fillText("4900", x + 174, 121);
+    c.fillStyle = "#2ee07a"; font(c, 12, 700); c.fillText("SPD   LNAV   VNAV", x + 96, 30); c.fillStyle = "#fff"; c.fillText("190", x + 96, 214); c.strokeStyle = "#fff"; c.beginPath(); c.arc(x + 96, 300, 92, -2.1, -1.04); c.stroke(); c.fillStyle = "#e040fb"; c.fillText("FD", x + 20, 232); c.restore(); };
+  const nd = (x) => { c.save(); c.beginPath(); c.rect(x, 13, 192, 230); c.clip(); c.fillStyle = "#020304"; c.fillRect(x, 13, 192, 230); const cx = x + 96, cy = 215; c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, 160, -2.6, -0.54); c.stroke(); c.fillStyle = "#fff"; font(c, 12, 700); c.textAlign = "center"; for (let i = -4; i <= 4; i++) { const a = -Math.PI / 2 + i * 0.25; c.beginPath(); c.moveTo(cx + Math.cos(a) * 160, cy + Math.sin(a) * 160); c.lineTo(cx + Math.cos(a) * 150, cy + Math.sin(a) * 150); c.stroke(); if (i % 2 === 0) c.fillText(String(((19 + i) % 36 + 36) % 36 || 36).padStart(2, "0"), cx + Math.cos(a) * 138, cy + Math.sin(a) * 138 + 4); }
+    c.strokeStyle = "#2ee07a"; c.setLineDash([4, 5]); c.beginPath(); c.arc(cx, cy, 80, -2.6, -0.54); c.stroke(); c.setLineDash([]); c.strokeStyle = "#e040fb"; c.lineWidth = 3; c.beginPath(); c.moveTo(cx, cy - 8); c.lineTo(cx + 20, cy - 110); c.lineTo(cx - 30, cy - 175); c.stroke(); c.fillStyle = "#e040fb"; font(c, 11, 700); c.fillText("KEF", cx + 34, cy - 110); c.fillText("REYKJ", cx - 50, cy - 170);
+    c.fillStyle = "#2ee0e0"; c.fillText("GS 142  TAS 140", x + 52, 30); c.fillStyle = "#fff"; c.beginPath(); c.moveTo(cx, cy - 14); c.lineTo(cx - 9, cy + 6); c.lineTo(cx + 9, cy + 6); c.closePath(); c.fill(); c.restore(); };
+  const eicas = (x) => { c.save(); c.beginPath(); c.rect(x, 13, 192, 230); c.clip(); c.fillStyle = "#030405"; c.fillRect(x, 13, 192, 230); for (const [k, gx] of [[0, x + 50], [1, x + 142]]) { c.strokeStyle = "#fff"; c.lineWidth = 3; c.beginPath(); c.arc(gx, 75, 34, Math.PI * 0.8, Math.PI * 2.2); c.stroke(); c.strokeStyle = "#2ee07a"; c.lineWidth = 3; c.beginPath(); c.moveTo(gx, 75); c.lineTo(gx + Math.cos(Math.PI * 1.45 + k * 0.05) * 30, 75 + Math.sin(Math.PI * 1.45 + k * 0.05) * 30); c.stroke(); c.fillStyle = "#fff"; font(c, 13, 800); c.textAlign = "center"; c.fillText(k ? "84.6" : "84.1", gx, 125); c.strokeStyle = "#ffb000"; c.lineWidth = 2; c.beginPath(); c.arc(gx, 170, 26, Math.PI * 0.8, Math.PI * 2.2); c.stroke(); c.fillText(k ? "612" : "608", gx, 210); }
+    c.fillStyle = "#2ee0e0"; font(c, 11, 700); c.textAlign = "center"; c.fillText("N1", x + 96, 80); c.fillText("EGT", x + 96, 175); c.fillStyle = "#2ee07a"; c.fillText("FUEL 8.4", x + 96, 236); c.restore(); };
+  pfd(12); nd(214); eicas(416); nd(618); pfd(820);
+  // MCP / glare shield strip (rows 300-364)
+  c.fillStyle = "#2a2d33"; c.fillRect(0, 300, 1024, 64); for (let i = 0; i < 14; i++) { c.fillStyle = "#4a4f58"; c.fillRect(30 + i * 70, 340, 40, 16); }
+  c.fillStyle = "#000"; for (const [t, x] of [["250", 80], ["190", 330], ["7000", 600], ["+1500", 860]]) { c.fillRect(x - 50, 306, 100, 30); } c.fillStyle = "#ffb000"; font(c, 26, 800); c.textAlign = "center"; for (const [t, x] of [["250", 80], ["190", 330], ["7000", 600], ["+1500", 860]]) c.fillText(t, x, 331);
+  // windshield view (rows 384-512)
+  const g = c.createLinearGradient(0, 384, 0, 512); g.addColorStop(0, "#4f8fd0"); g.addColorStop(0.55, "#bcd8ef"); g.addColorStop(0.56, "#9aa3ab"); g.addColorStop(1, "#4b4e52"); c.fillStyle = g; c.fillRect(0, 384, 1024, 128);
+  c.fillStyle = "#e9eef3"; c.beginPath(); c.moveTo(0, 456); for (let x = 0; x <= 1024; x += 32) c.lineTo(x, 452 - Math.abs(Math.sin(x * 0.011)) * 14 - Math.abs(Math.sin(x * 0.037)) * 6); c.lineTo(1024, 456); c.fill();
+  c.fillStyle = "#3d4044"; c.beginPath(); c.moveTo(470, 456); c.lineTo(554, 456); c.lineTo(760, 512); c.lineTo(264, 512); c.fill(); c.strokeStyle = "#f2f2f2"; c.lineWidth = 3; c.setLineDash([12, 10]); c.beginPath(); c.moveTo(512, 458); c.lineTo(512, 512); c.stroke(); c.setLineDash([]); c.strokeStyle = "#ffd23a"; c.lineWidth = 2; c.beginPath(); c.moveTo(380, 512); c.quadraticCurveTo(470, 470, 505, 458); c.stroke();
+  return cv;
+}
+function buildV17(w) {
+  const mb = w.mb; const oak = hex("#9a6b42"), loak = hex("#c4925c"), dk = hex("#26282c");
+  const plant = (x, y, z) => { mb.cylY(x, z, y, y + 0.55, 0.35, 10, hex("#3a332c"), IN + 12); for (let i = 0; i < 9; i++) { const a = i * 0.7; mb.cb(x + Math.cos(a) * 0.18, y + 0.9 + (i % 3) * 0.22, z + Math.sin(a) * 0.18, 0.28, 0.6, 0.28, hex(["#3e6b4a", "#4f7d3a", "#2f5a36"][i % 3]), IN + 1); } w.col(x - 0.35, z - 0.35, x + 0.35, z + 0.35, y, y + 1.2); };
+  // ===== Icelandair Saga Lounge (x -80..-48, z -50..-32, Level 2) =====
+  const Y = L2 + 0.02;
+  mb.box(-79.7, Y, -32.32, -50.3, Y + 3.9, -32.12, oak, IN + 12);
+  for (let x = -79.5; x < -50.5; x += 0.32) mb.box(x, Y, -32.42, x + 0.13, Y + 3.9, -32.32, loak, IN + 12);
+  mb.box(-79.98, Y, -49.6, -79.62, Y + 5.6, -32.3, hex("#34302d"), IN + 12);
+  for (let i = 0; i < 26; i++) { const z = -49.3 + (i % 13) * 1.32, y = Y + 0.3 + Math.floor(i / 13) * 2.6 + (i % 3) * 0.4; mb.box(-79.64, y, z, -79.58, y + 0.5 + (i % 2) * 0.3, z + 0.9, hex(i % 2 ? "#2a2725" : "#3d3834"), IN + 12); }
+  w.solid(-79.62, Y, -44.4, -78.4, Y + 0.32, -38.6, hex("#4a4542"), IN + 12);
+  mb.box(-79.62, Y + 0.32, -43.2, -79.5, Y + 1.3, -39.8, hex("#0c0b0a"), IN); mb.box(-79.5, Y + 0.33, -43.0, -79.0, Y + 0.42, -40.0, hex("#ff7a1a"), 8);
+  for (let i = 0; i < 3; i++) mb.box(-79.45 + i * 0.12, Y + 0.42, -42.6 + i * 0.4, -79.25 + i * 0.12, Y + 0.56, -40.6 + i * 0.25, hex("#3b2a1c"), IN);
+  mb.box(-79.62, Y + 1.5, -44.4, -79.05, Y + 1.66, -38.6, oak, IN + 12); mb.box(-79.62, Y + 1.3, -43.4, -79.45, Y + 1.5, -39.6, hex("#1e1c1a"), IN);
+  w.panel("saga17in", () => r9Txt("Saga Lounge", "#2a1d14", "#f2d9a6", 1024, 256, 120, "800", "Icelandair · Velkomin · Welcome"), -79.55, Y + 2.75, -41.5, 4.4, 1.1, "e");
+  w.panel("saga17buf", () => r9Txt("Saga Buffet · Hlaðborð", "#2a1d14", "#f2d9a6", 1024, 192, 88, "800", "Skyr · smoked salmon · rye bread · coffee"), -69, Y + 2.7, -32.47, 6.4, 1.2, "n");
+  w.solid(-76, Y, -33.6, -62, Y + 0.95, -32.6, oak, IN + 12); mb.box(-76.1, Y + 0.95, -33.7, -61.9, Y + 1.0, -32.5, hex("#ece6da"), IN + 1);
+  const foods = ["#f29a7a", "#e8e2d0", "#7a4a2a", "#6fa04a", "#f2d24a", "#c8102e", "#fafafa", "#9a5a3a", "#e8a050", "#4a7a3a"];
+  for (let i = 0; i < 10; i++) { const x = -75.4 + i * 1.32; mb.box(x, Y + 1.0, -33.4, x + 0.9, Y + 1.04, -32.8, hex("#cfd3d7"), IN + 19); mb.box(x + 0.08, Y + 1.04, -33.32, x + 0.82, Y + 1.12, -32.88, hex(foods[i]), IN + 1); }
+  w.glass.box(-76, Y + 1.36, -33.8, -62, Y + 1.39, -33.1, C.glass, IN + 7); for (const x of [-75.8, -69, -62.2]) mb.box(x - 0.03, Y + 1.0, -33.2, x + 0.03, Y + 1.38, -33.14, hex("#c0c4c8"), IN + 19);
+  w.solid(-61.6, Y + 1.0, -33.4, -60.8, Y + 1.62, -32.7, hex("#b8bcc0"), IN + 19); mb.box(-61.3, Y + 1.45, -33.42, -61.15, Y + 1.52, -33.4, hex("#ff3030"), 8); mb.box(-61.05, Y + 1.45, -33.42, -60.9, Y + 1.52, -33.4, hex("#30ff70"), 8);
+  w.solid(-60.2, Y, -33.0, -57.9, Y + 2.1, -32.45, hex("#9aa0a6"), IN + 19); mb.box(-60.05, Y + 0.15, -33.03, -58.05, Y + 1.95, -33.0, hex("#cfeaff"), 8);
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) mb.box(-59.9 + i * 0.21, Y + 0.25 + r * 0.44, -33.06, -59.8 + i * 0.21, Y + 0.55 + r * 0.44, -33.03, hex(["#2e7d32", "#c62828", "#f9a825", "#1565c0", "#6d4c41"][(i + r) % 5]), 8);
+  w.solid(-54.6, Y, -35.3, -50.9, Y + 1.05, -34.5, oak, IN + 12); mb.box(-54.7, Y + 1.05, -35.4, -50.8, Y + 1.1, -34.4, hex("#ece6da"), IN + 1);
+  w.panel("saga17desk", () => r9Txt("Saga", "#10306e", "#f2b705", 512, 160, 96, "800"), -52.75, Y + 0.6, -35.32, 1.6, 0.5, "n");
+  mb.box(-75, Y + 0.004, -44.6, -55, Y + 0.014, -35.2, hex("#3d4a5e"), IN); mb.box(-74.6, Y + 0.006, -44.2, -55.4, Y + 0.016, -35.6, hex("#4f5f78"), IN);
+  const chair = (cx, cz, ry, col) => { mb.withT(mC(mT(cx, Y, cz), mRY(ry)), () => { const c2 = [col[0] * 0.8, col[1] * 0.8, col[2] * 0.8]; mb.cb(0, 0.24, 0, 0.84, 0.3, 0.84, col, IN + 1); mb.cb(0, 0.43, 0.02, 0.7, 0.1, 0.72, c2, IN + 1); mb.cb(0, 0.74, 0.36, 0.84, 0.72, 0.14, col, IN + 1); for (const s of [-1, 1]) mb.cb(s * 0.38, 0.52, 0.03, 0.1, 0.3, 0.78, col, IN + 1); for (const s of [-1, 1]) for (const t of [-1, 1]) mb.cb(s * 0.34, 0.05, t * 0.34, 0.05, 0.1, 0.05, dk, IN); }); w.col(cx - 0.45, cz - 0.45, cx + 0.45, cz + 0.45, Y, Y + 1.1); };
+  const cols4 = [hex("#8a8f96"), hex("#2e4a7a"), hex("#c9962e"), hex("#5b6e46"), hex("#7a3b3b")];
+  w.saga17 = [];
+  const tables = [[-72, -40.5], [-65.5, -40.5], [-59, -40.5], [-69, -36.2], [-62.5, -36.2], [-56, -37.5]];
+  tables.forEach(([tx, tz], ti) => { mb.cylY(tx, tz, Y, Y + 0.42, 0.08, 8, dk, IN); mb.cylY(tx, tz, Y + 0.42, Y + 0.47, 0.5, 16, loak, IN + 12); w.col(tx - 0.45, tz - 0.45, tx + 0.45, tz + 0.45, Y, Y + 0.5);
+    for (let k = 0; k < 3; k++) { const a = ti * 0.7 + k * 2.094; const cx = tx + Math.cos(a) * 1.25, cz = tz + Math.sin(a) * 1.25; const ry = Math.atan2(cx - tx, cz - tz); chair(cx, cz, ry, cols4[(ti + k) % 5]); w.saga17.push([cx, cz, ry]); }
+    mb.box(tx - 0.01, Y + 2.3, tz - 0.01, tx + 0.01, Y + 4.2, tz + 0.01, dk, IN); mb.cylY(tx, tz, Y + 2.0, Y + 2.3, 0.28, 12, hex("#c9a15a"), IN + 1); mb.box(tx - 0.12, Y + 1.94, tz - 0.12, tx + 0.12, Y + 2.0, tz + 0.12, hex("#ffe2a8"), 8);
+    mb.box(tx - 0.12, Y + 0.47, tz - 0.08, tx + 0.02, Y + 0.56, tz + 0.06, hex("#f4f4f4"), IN + 1); });
+  for (const [x, z] of [[-78.6, -33.4], [-77.6, -47.6], [-50.8, -47.6], [-56.2, -33.3]]) plant(x, Y, z);
+  mb.box(-50.32, Y, -31.98, -50.05, Y + 3.25, -31.78, oak, IN + 12); mb.box(-47.95, Y, -31.98, -47.68, Y + 3.25, -31.78, oak, IN + 12); mb.box(-50.32, Y + 3.0, -31.98, -47.68, Y + 3.3, -31.78, oak, IN + 12);
+  w.panel("saga17door", () => r9Txt("Saga Lounge ✦", "#10306e", "#f2b705", 1024, 256, 120, "800", "Icelandair · Saga Club & Saga Premium"), -49, Y + 3.95, -31.76, 3.2, 0.8, "s");
+  // ===== Fast Track security lane (x -39.4..-34.2, Level 2) =====
+  { const lx = -37.6, pur = hex("#5b2a86"), gold = hex("#f2b705");
+    mb.box(-39.2, Y + 0.002, 9, -36.0, Y + 0.012, 39.5, pur, IN); for (let z = 10; z < 39; z += 2.2) mb.box(-39.1, Y + 0.014, z, -36.1, Y + 0.018, z + 0.12, gold, IN + 1);
+    w.solid(-39.5, Y, 10, -39.25, Y + 1.0, 33, hex("#b9bdc1"), IN + 19); mb.box(-39.55, Y + 0.95, 10, -39.2, Y + 1.02, 33, pur, IN + 1);
+    for (const sx of [-1.45, 1.45]) { w.mb.cb(lx + sx, Y + 0.55, 31, 0.3, 1.1, 1.6, hex("#d9dde2"), IN + 19); w.col(lx + sx - 0.15, 30.2, lx + sx + 0.15, 31.8, Y, Y + 1.2); mb.box(lx + sx - 0.16, Y + 1.1, 30.3, lx + sx + 0.16, Y + 1.16, 31.7, pur, 8); }
+    const gc = { x0: lx - 1.3, z0: 30.9, x1: lx + 1.3, z1: 31.1, y0: Y, y1: Y + 1.2 }; gc.secGate = true; w.cols.push(gc); mb.box(lx - 1.3, Y + 0.5, 30.97, lx + 1.3, Y + 1.0, 31.03, hex("#d4b8ff"), IN + 7);
+    for (const sx of [-1.1, 1.1]) w.solid(lx + sx - 0.15, Y, 20.4, lx + sx + 0.15, Y + 2.3, 21.6, hex("#dfe3e6"), IN + 19); mb.box(lx - 1.25, Y + 2.3, 20.4, lx + 1.25, Y + 2.55, 21.6, pur, IN + 1); mb.cb(lx, Y + 2.45, 21.0, 0.5, 0.05, 0.3, hex("#30ff70"), 8);
+    w.solid(-35.7, Y, 12, -34.9, Y + 0.85, 30, hex("#c9ccd0"), IN + 18); w.solid(-35.9, Y, 19, -34.4, Y + 1.9, 23, hex("#e9ebed"), IN + 1); mb.box(-35.92, Y + 0.85, 19.1, -35.9, Y + 1.5, 22.9, hex("#111"), IN);
+    for (let k = 0; k < 4; k++) mb.box(-35.6, Y + 0.86, 24 + k * 1.3, -35.0, Y + 0.95, 24.9 + k * 1.3, hex("#6d7278"), IN);
+    w.addInter(lx, L2, 21, 1.6, "security", "laneFT", () => "⚡ Fast Track · walk through the scanner", () => { });
+    for (const x of [-39.3, -34.45]) mb.box(x - 0.1, Y, 34.4, x + 0.1, Y + 3.5, 34.6, hex("#3a3d42"), IN + 19); mb.box(-39.4, Y + 3.3, 34.4, -34.35, Y + 3.5, 34.6, hex("#3a3d42"), IN + 19);
+    w.panel("ft17", () => r9Txt("⚡ FAST TRACK", "#4b1f73", "#ffd23a", 1024, 256, 132, "900", "Hraðleið · Saga Premium · Saga Club · families"), -36.85, Y + 2.75, 34.66, 4.6, 1.15, "s");
+    w.panel("ft17b", () => r9Txt("⚡ FAST TRACK", "#4b1f73", "#ffd23a", 1024, 256, 132, "900", "Hraðleið · Priority security"), -36.85, Y + 2.75, 34.34, 4.6, 1.15, "n");
+    for (let i = 0; i < 6; i++) { const z = 34 + i * 1.0; mb.cylY(-39.0, z, Y, Y + 0.95, 0.04, 6, hex("#c0c4c8"), IN + 19); mb.cylY(-36.2, z, Y, Y + 0.95, 0.04, 6, hex("#c0c4c8"), IN + 19); } mb.box(-39.02, Y + 0.85, 34, -38.98, Y + 0.92, 39, pur, IN + 1); mb.box(-36.22, Y + 0.85, 34, -36.18, Y + 0.92, 39, pur, IN + 1); }
+  // ===== Komur arrivals door opening + bus drop-off floor =====
+  for (let i = w.cols.length - 1; i >= 0; i--) { const c = w.cols[i]; if (c.y0 < 1 && c.z0 < -49.9 && c.z1 > -50.6 && c.x0 < 49.4 && c.x1 > 56.2) { w.cols.splice(i, 1); w.cols.push(Object.assign({}, c, { x1: 49.4 })); w.cols.push(Object.assign({}, c, { x0: 56.2 })); } }
+  w.floors.push({ x0: 49.5, z0: -60.5, x1: 60.5, z1: -49.9, y0: 0.05, y1: 0.05, ax: 0, name: "Arrivals · Komur bus drop-off" });
+  // ===== baggage belt loader at the Icelandair remote stand (aft hold, starboard) =====
+  { const A = [251.9, 2.55, -142], B2 = [259.6, 0.75, -142]; const rub = hex("#1c1d20"), wt = hex("#e6e2d6");
+    mb.quad([A[0], A[1], -142.45], [B2[0], B2[1], -142.45], [B2[0], B2[1], -141.55], [A[0], A[1], -141.55], rub, 0);
+    for (const s of [-0.5, 0.5]) mb.tube([A[0], A[1] + 0.12, -142 + s], [B2[0], B2[1] + 0.12, -142 + s], 0.045, 6, hex("#d0d4d8"), 19);
+    mb.quad([A[0], A[1] - 0.15, -142.5], [B2[0], B2[1] - 0.15, -142.5], [B2[0], B2[1], -142.5], [A[0], A[1], -142.5], wt, 1); mb.quad([A[0], A[1], -141.5], [B2[0], B2[1], -141.5], [B2[0], B2[1] - 0.15, -141.5], [A[0], A[1] - 0.15, -141.5], wt, 1);
+    mb.box(254, 0.35, -143, 260.6, 0.9, -141, wt, 1); for (const x of [255.5, 258]) mb.tube([x, 0.9, -142], [x, A[1] + (B2[1] - A[1]) * (x - A[0]) / (B2[0] - A[0]) - 0.15, -142], 0.08, 6, hex("#9aa0a6"), 19);
+    mb.box(259.8, 0.9, -143, 261.2, 2.2, -141.6, wt, 1); mb.box(259.85, 1.4, -143.02, 261.15, 2.1, -142.98, hex("#26323f"), 1); mb.cb(260.5, 2.3, -142.3, 0.3, 0.12, 0.3, hex("#ff9a00"), 8);
+    for (const x of [254.8, 259.6]) for (const z of [-143.05, -140.95]) mb.cb(x, 0.38, z, 0.7, 0.76, 0.3, dk, 0);
+    mb.box(251.5, 2.15, -142.75, 251.78, 3.1, -141.25, hex("#14161a"), 0); mb.box(251.55, 3.1, -142.8, 251.75, 3.16, -141.2, hex("#9aa0a6"), 19);
+    for (let k = 0; k < 3; k++) buildVehicle(mb, "cart", mT(264.5, 0, -136 + k * 3.6)); buildVehicle(mb, "tug", mC(mT(264.5, 0, -139.8), mRY(0))); }
+  // ===== walk-through airliner interior (hidden underground set, reached via Walk Inside Plane) =====
+  { const X0 = CAB17.x, Y0 = CAB17.y, Z0 = CAB17.z;
+    const B = (x0, y0, z0, x1, y1, z1, col, mat) => mb.box(X0 + x0, Y0 + y0, Z0 + z0, X0 + x1, Y0 + y1, Z0 + z1, col, mat);
+    const Bc = (x0, y0, z0, x1, y1, z1, col, mat) => { B(x0, y0, z0, x1, y1, z1, col, mat); w.col(X0 + x0, Z0 + z0, X0 + x1, Z0 + z1, Y0 + y0, Y0 + y1); };
+    const Cl = (x0, z0, x1, z1, y0, y1) => w.col(X0 + x0, Z0 + z0, X0 + x1, Z0 + z1, Y0 + y0, Y0 + y1);
+    const cream = hex("#ebe7de"), bin = hex("#f2f0ea"), carpet = hex("#22356e"), seatC = hex("#2b3446"), saga = hex("#9aa3ad"), head = hex("#1b3f94"), steel = hex("#c3c8cd"), warm = hex("#fff1d6");
+    w.flat(X0 - 1.8, Z0 + 1.5, X0 + 1.8, Z0 + 33.2, Y0, carpet, IN, "Icelandair 737 MAX · cabin"); B(-0.34, 0.001, 4.5, 0.34, 0.006, 33.2, hex("#2d4590"), IN);
+    w.flat(X0 - 1.8, Z0 + 33.2, X0 + 1.8, Z0 + 37.6, Y0, hex("#8c9096"), IN, "Rear galley");
+    w.flat(X0 - 1.55, Z0 - 2.8, X0 + 1.55, Z0 + 1.5, Y0, hex("#3a3d44"), IN, "Flight deck · cockpit");
+    for (const s of [-1, 1]) { B(s < 0 ? -2.0 : 1.8, -0.2, 1.45, s < 0 ? -1.8 : 2.0, 2.45, 37.7, cream, IN + 1); Cl(s < 0 ? -2.0 : 1.76, 1.45, s < 0 ? -1.76 : 2.0, 37.7, 0, 2.4); }
+    B(-2.0, 2.25, 1.45, 2.0, 2.45, 37.7, cream, IN + 1); B(-2.0, -0.2, 37.6, 2.0, 2.45, 37.8, cream, IN + 1); Cl(-2, 37.55, 2, 37.8, 0, 2.4); B(-2.0, -0.25, -3.5, 2.0, -0.01, 37.8, hex("#333"), IN);
+    for (let z = 4.9; z < 33.0; z += 0.8) for (const s of [-1, 1]) { B(s < 0 ? -1.8 : 1.765, 0.93, z - 0.24, s < 0 ? -1.765 : 1.8, 1.52, z + 0.24, hex("#f6f4ef"), IN + 1); w.panel("win17", v17Win, X0 + s * 1.76, Y0 + 1.22, Z0 + z, 0.3, 0.46, s < 0 ? "e" : "w"); }
+    for (const s of [-1, 1]) { const xa = s < 0 ? -1.8 : 1.04, xb = s < 0 ? -1.04 : 1.8; B(xa, 1.62, 4.6, xb, 2.06, 33.1, bin, IN + 1); B(xa, 2.06, 4.6, xb, 2.25, 33.1, cream, IN + 1); B(s < 0 ? -1.06 : 0.98, 1.57, 4.6, s < 0 ? -0.98 : 1.06, 1.62, 33.1, warm, 8);
+      for (let z = 4.6; z < 33; z += 1.6) B(s < 0 ? -1.05 : 1.03, 1.65, z, s < 0 ? -1.03 : 1.05, 2.04, z + 0.03, hex("#c9c6bf"), IN);
+      for (let z = 5.0, i = 0; z < 33; z += 2.0, i++) B(s < 0 ? -1.02 : 0.96, 2.17, z, s < 0 ? -0.96 : 1.02, 2.25, z + 2.0, hex(i % 2 ? "#7a3bd6" : "#1fd6a0"), 8);
+      for (let z = 5.2; z < 33; z += 0.8) B(s < 0 ? -1.6 : 1.3, 1.565, z, s < 0 ? -1.3 : 1.6, 1.575, z + 0.12, hex("#fafafa"), 8); }
+    const seat = (sx, sz, wide, col) => { const hw = wide ? 0.27 : 0.215; B(sx - hw, 0.4, sz - 0.24, sx + hw, 0.52, sz + 0.2, col, IN + 1); B(sx - hw, 0.5, sz + 0.18, sx + hw, 1.16, sz + 0.3, col, IN + 1); B(sx - hw + 0.02, 0.96, sz + 0.155, sx + hw - 0.02, 1.15, sz + 0.185, wide ? hex("#f2f2f2") : head, IN + 1); B(sx - 0.1, 0.84, sz + 0.3, sx + 0.1, 0.98, sz + 0.312, hex("#2d5aa8"), 8); B(sx - hw - 0.03, 0.55, sz - 0.18, sx - hw + 0.01, 0.62, sz + 0.2, dk, IN); };
+    const leg = (x0, x1, sz) => { B(x0, 0.0, sz - 0.05, x0 + 0.05, 0.4, sz + 0.05, dk, IN); B(x1 - 0.05, 0.0, sz - 0.05, x1, 0.4, sz + 0.05, dk, IN); };
+    w.cab17 = [];
+    for (let r = 0; r < 3; r++) { const z = 5.3 + r * 1.0; for (const sx of [-1.25, -0.66, 0.66, 1.25]) { seat(sx, z, true, saga); w.cab17.push([sx, z]); } leg(-1.5, -0.4, z); leg(0.4, 1.5, z); }
+    for (let r = 0; r < 30; r++) { const z = 8.9 + r * 0.8; for (const sx of [-1.43, -0.97, -0.51, 0.51, 0.97, 1.43]) { seat(sx, z, false, seatC); w.cab17.push([sx, z]); } leg(-1.62, -0.3, z); leg(0.3, 1.62, z); }
+    Cl(-1.8, 4.9, -0.37, 7.9, 0, 1.2); Cl(0.37, 4.9, 1.8, 7.9, 0, 1.2); Cl(-1.8, 8.5, -0.37, 32.5, 0, 1.2); Cl(0.37, 8.5, 1.8, 32.5, 0, 1.2);
+    for (const s of [-1, 1]) { Bc(s < 0 ? -1.8 : 0.42, 0, 4.38, s < 0 ? -0.42 : 1.8, 2.25, 4.5, hex("#d9d4c8"), IN + 1); B(s < 0 ? -1.8 : 0.42, 0, 8.25, s < 0 ? -1.55 : 0.6, 2.25, 8.32, hex("#3b4f8a"), IN + 1); }
+    w.panel("welc17", () => r9Txt("Velkomin um borð", "#10306e", "#ffffff", 1024, 384, 104, "800", "Welcome aboard Icelandair ✈ Hekla Aurora"), X0 - 1.1, Y0 + 1.55, Z0 + 4.51, 1.25, 0.47, "s");
+    w.panel("welc17b", () => r9Txt("Saga Premium", "#10306e", "#f2b705", 1024, 384, 120, "800", "Rows 1–3 · Economy rows 4–33 behind"), X0 + 1.1, Y0 + 1.55, Z0 + 4.51, 1.25, 0.47, "s");
+    B(-1.81, 0.05, 2.2, -1.74, 1.95, 3.3, hex("#dcdcd8"), IN + 19); B(-1.745, 0.95, 2.6, -1.73, 1.05, 2.9, hex("#9aa0a6"), IN + 19); w.panel("win17", v17Win, X0 - 1.73, Y0 + 1.45, Z0 + 2.75, 0.22, 0.3, "e"); B(-1.75, 2.0, 2.45, -1.72, 2.16, 3.05, hex("#20e070"), 8);
+    B(1.74, 0.05, 2.2, 1.81, 1.95, 3.3, hex("#dcdcd8"), IN + 19); B(1.72, 2.0, 2.45, 1.75, 2.16, 3.05, hex("#20e070"), 8);
+    Bc(0.6, 0, 3.4, 1.8, 1.0, 4.35, steel, IN + 19); B(0.62, 1.4, 3.4, 1.8, 2.2, 4.35, hex("#dfe2e5"), IN + 1); B(0.95, 1.0, 3.6, 1.35, 1.35, 3.95, hex("#2a2d33"), IN + 19); B(1.0, 1.25, 3.58, 1.06, 1.29, 3.6, hex("#ff3030"), 8);
+    for (const s of [-1, 1]) { const xa = s < 0 ? -1.8 : 0.72, xb = s < 0 ? -0.72 : 1.8; Bc(xa, 0, 33.3, xb, 1.02, 37.55, steel, IN + 19); B(xa, 1.45, 33.3, xb, 2.2, 37.55, hex("#dfe2e5"), IN + 1);
+      for (let k = 0; k < 4; k++) { const z = 33.5 + k * 1.0; B(s < 0 ? -0.74 : 0.72, 0.08, z, s < 0 ? -0.72 : 0.74, 0.95, z + 0.9, hex("#b0b5ba"), IN + 19); B(s < 0 ? -0.75 : 0.71, 0.45, z + 0.4, s < 0 ? -0.73 : 0.73, 0.55, z + 0.5, hex("#555a60"), IN); }
+      for (let k = 0; k < 2; k++) { const z = 33.7 + k * 1.6; B(s < 0 ? -1.2 : 0.8, 1.02, z, s < 0 ? -0.8 : 1.2, 1.4, z + 0.5, hex("#2a2d33"), IN + 19); B(s < 0 ? -0.83 : 0.8, 1.3, z + 0.1, s < 0 ? -0.8 : 0.83, 1.34, z + 0.16, hex(k ? "#30ff70" : "#ff3030"), 8); } }
+    Bc(0.24, 0.04, 34.6, 0.66, 1.03, 35.5, hex("#c9ced3"), IN + 19); B(0.235, 0.6, 34.6, 0.665, 0.72, 35.5, head, IN + 1);
+    for (const s of [-1, 1]) { B(s < 0 ? -0.7 : 0.05, 0.02, 37.5, s < 0 ? -0.05 : 0.7, 2.0, 37.56, hex("#d2d4d6"), IN + 19); B(s < 0 ? -0.5 : 0.25, 1.75, 37.48, s < 0 ? -0.25 : 0.5, 1.85, 37.5, hex(s < 0 ? "#30ff70" : "#ff3030"), 8); }
+    w.panel("wc17", () => r9Txt("WC · Salerni", "#1b1d22", "#ffffff", 512, 128, 64, "800"), X0, Y0 + 2.08, Z0 + 37.47, 0.9, 0.22, "n");
+    for (const s of [-1, 1]) Bc(s < 0 ? -1.8 : 0.45, 0, 1.45, s < 0 ? -0.45 : 1.8, 2.25, 1.55, hex("#d9d4c8"), IN + 1); B(-0.45, 1.98, 1.45, 0.45, 2.25, 1.55, hex("#d9d4c8"), IN + 1); B(0.45, 0.02, 0.55, 0.51, 1.98, 1.45, hex("#c7c9cc"), IN + 19);
+    for (const s of [-1, 1]) { B(s < 0 ? -1.75 : 1.55, -0.1, -0.6, s < 0 ? -1.55 : 1.75, 2.35, 1.45, hex("#5a5e66"), IN + 1); Cl(s < 0 ? -1.8 : 1.5, -3, s < 0 ? -1.5 : 1.8, 1.45, 0, 2.4);
+      mb.quad([X0 + s * 1.55, Y0 - 0.1, Z0 - 0.6], [X0 + s * 1.15, Y0 - 0.1, Z0 - 2.95], [X0 + s * 1.15, Y0 + 2.35, Z0 - 2.95], [X0 + s * 1.55, Y0 + 2.35, Z0 - 0.6], hex("#5a5e66"), IN + 1); Cl(s < 0 ? -1.6 : 1.2, -3, s < 0 ? -1.2 : 1.6, -0.6, 0, 2.4); }
+    B(-1.75, 2.2, -3.4, 1.75, 2.4, 1.45, hex("#4a4e55"), IN + 1); B(-1.3, 0.5, -3.45, 1.3, 2.3, -3.2, dk, IN); Cl(-1.6, -3.5, 1.6, -2.75, 0, 2.4);
+    B(-0.62, 2.04, -2.65, 0.62, 2.2, -0.85, hex("#3c4047"), IN + 1); { const rr = rnd(1717); for (let i = 0; i < 64; i++) { const x = -0.56 + rr() * 1.12, z = -2.6 + rr() * 1.7; B(x, 2.025, z, x + 0.03, 2.04, z + 0.02, hex(["#ffffff", "#ffb000", "#30ff70", "#ffffff", "#40c8ff"][i % 5]), 8); } }
+    Bc(-1.28, 0.5, -2.78, 1.28, 1.5, -2.56, hex("#2c2f35"), IN + 1);
+    w.panel("ck17", v17Cockpit, X0, Y0 + 1.06, Z0 - 2.552, 2.3, 0.575, "s", false, [1, 1, 1], [0, 0.5, 1, 1]);
+    B(-1.32, 1.5, -2.9, 1.32, 1.62, -2.3, hex("#1c1e22"), IN); w.panel("ck17", v17Cockpit, X0, Y0 + 1.56, Z0 - 2.295, 1.6, 0.1, "s", false, [1, 1, 1], [0, 0.29, 1, 0.414]);
+    { const e = w.addTex("ck17", v17Cockpit, false); e.mb.quad([X0 - 1.12, Y0 + 1.62, Z0 - 2.88], [X0 + 1.12, Y0 + 1.62, Z0 - 2.88], [X0 + 1.02, Y0 + 2.18, Z0 - 3.18], [X0 - 1.02, Y0 + 2.18, Z0 - 3.18], [1, 1, 1], 9, [0, 0, 1, 0.25]);
+      for (const s of [-1, 1]) e.mb.quad([X0 + s * 1.17, Y0 + 1.25, Z0 - 2.6], [X0 + s * 1.45, Y0 + 1.25, Z0 - 1.2], [X0 + s * 1.45, Y0 + 1.95, Z0 - 1.2], [X0 + s * 1.17, Y0 + 1.95, Z0 - 2.6], [1, 1, 1], 9, s < 0 ? [0, 0, 0.22, 0.25] : [0.78, 0, 1, 0.25]); }
+    for (const x of [-1.12, -0.04, 1.08]) B(x, 1.6, -3.2, x + 0.08, 2.2, -2.86, dk, IN); for (const s of [-1, 1]) B(s * 1.2 - 0.04, 1.2, -2.7, s * 1.2 + 0.04, 2.0, -2.5, dk, IN);
+    Bc(-0.26, 0, -2.45, 0.26, 0.82, -0.9, hex("#2c2f35"), IN + 1); for (const x of [-0.1, 0.06]) { B(x, 0.82, -1.95, x + 0.05, 1.02, -1.85, hex("#c3c8cd"), IN + 19); B(x - 0.02, 1.0, -1.97, x + 0.07, 1.06, -1.83, hex("#111"), IN); } for (let i = 0; i < 14; i++) B(-0.2 + (i % 7) * 0.06, 0.821, -1.6 + Math.floor(i / 7) * 0.3, -0.17 + (i % 7) * 0.06, 0.83, -1.55 + Math.floor(i / 7) * 0.3, hex(i % 3 ? "#30ff70" : "#ffb000"), 8);
+    for (const sx of [-0.62, 0.62]) { Bc(sx - 0.3, 0, -1.25, sx + 0.3, 0.5, -0.62, hex("#26282c"), IN); B(sx - 0.28, 0.5, -1.22, sx + 0.28, 0.6, -0.65, hex("#d8cfc0"), IN + 1); Bc(sx - 0.3, 0.5, -0.66, sx + 0.3, 1.38, -0.5, hex("#d8cfc0"), IN + 1); B(sx - 0.18, 1.38, -0.62, sx + 0.18, 1.55, -0.52, hex("#26282c"), IN + 1);
+      B(sx - 0.05, 0, -1.85, sx + 0.05, 0.8, -1.75, dk, IN); B(sx - 0.2, 0.8, -1.84, sx + 0.2, 0.87, -1.74, dk, IN); B(sx - 0.2, 0.87, -1.84, sx - 0.15, 1.0, -1.74, dk, IN); B(sx + 0.15, 0.87, -1.84, sx + 0.2, 1.0, -1.74, dk, IN); }
+  }
+  // ===== step-aboard points at every jet bridge =====
+  for (const g of w.gates) { if (g.kind !== "bridge") continue; const id = g.id; w.addInter(g.door[0], g.door[1], g.door[2], 2.6, "board17", "board" + id, () => "✈️ Step aboard · walk inside the plane (" + id + ")", () => { const k = (window).__kef; if (k && k.V17) k.V17.walkPlane(id); }); }
+  w.areas.push({ name: "On board · Icelandair 737 MAX", x0: CAB17.x - 2.2, z0: CAB17.z - 3.2, x1: CAB17.x + 2.2, z1: CAB17.z + 38, y: 0 });
+}
+
 function buildV16(w) {
   const mb = w.mb; const dkf = hex("#2a2c30"), gl7 = hex("#9fd0ea"), steel = hex("#a9aeb4");
   const plant = (x, y, z) => { mb.cylY(x, z, y, y + 0.6, 0.4, 10, hex("#2f3236"), IN + 1); for (let i = 0; i < 9; i++) { const a = i * 0.7; mb.cb(x + Math.cos(a) * 0.2, y + 0.95 + (i % 3) * 0.2, z + Math.sin(a) * 0.2, 0.3, 0.6, 0.3, hex(["#3e6b4a", "#4f7d3a", "#2f5a36"][i % 3]), IN + 1); } w.col(x - 0.4, z - 0.4, x + 0.4, z + 0.4, y, y + 1.2); };
@@ -1990,7 +2177,7 @@ function buildOutside(w       , rng              ) {
   for (const g of w.gates) { if (g.kind !== "bridge") continue; const [px, , pz] = g.planeAt; const dx = Math.sign(g.door[0] - px) * (Math.abs(g.door[0] - px) > 8 ? 1 : 0), dz = Math.sign(g.door[2] - pz) * (Math.abs(g.door[2] - pz) > 8 ? 1 : 0); line(px - dx * 40, pz - dz * 40, px + dx * 26, pz + dz * 26); const e = w.addTex("st" + g.id, () => drawSign("ynum", g.id.replace("A", "").replace("C", "")), true); const cx = px - dx * 32, cz = pz - dz * 32; e.mb.quad([cx - 3, 0.04, cz + 1.5], [cx + 3, 0.04, cz + 1.5], [cx + 3, 0.04, cz - 1.5], [cx - 3, 0.04, cz - 1.5], [1, 1, 1], 14);
     const vx = px + dx * 30, vz = pz + dz * 30; const face = dx > 0 ? "w" : dx < 0 ? "e" : dz > 0 ? "n" : "s"; mb.cb(vx, 8.5, vz, 1.6, 2.2, 1.6, hex("#202020"), 1); w.panel("vdgs", () => drawSign("vdgs", "A21N"), vx + (face === "e" ? 0.82 : face === "w" ? -0.82 : 0), 8.5, vz + (face === "s" ? 0.82 : face === "n" ? -0.82 : 0), 1.3, 1.3, face); }
   // planes at bridge gates + ground clutter
-  const livs = ["Icelandair", "Icelandair", "Icelandair", "Icelandair", "easyJet", "Icelandair", "Finnair", "Icelandair", "Wizz Air", "Icelandair", "PLAY", "Icelandair"];
+  const livs = ["Icelandair", "British Airways", "Icelandair", "Lufthansa", "easyJet", "Icelandair", "SAS", "Icelandair", "Delta", "Icelandair", "PLAY", "Icelandair"];
   let li = 0; const placed           = [];
   for (const g of w.gates) {
     if (g.kind !== "bridge") continue; const key = g.planeAt.join(","); if (placed.indexOf(key) >= 0) continue; placed.push(key);
@@ -2002,7 +2189,7 @@ function buildOutside(w       , rng              ) {
     for (const c of [[0, -25], [17, 6], [-17, 6], [0, 25]]) buildVehicle(mb, "cone", mC(xf, mT(c[0], 0, c[1])));
   }
   // remote stands (east apron) with buses & stairs
-  const remote                             = [[200, -150, "PLAY"], [250, -150, "Icelandair"], [150, -220, "Wizz Air"], [210, -230, "Icelandair"], [-150, -260, "Icelandair"], [-220, -110, "Neos"]];
+  const remote                             = [[200, -150, "PLAY"], [250, -150, "Icelandair"], [150, -220, "British Airways"], [210, -230, "Lufthansa"], [-150, -260, "SAS"], [-220, -110, "Delta"]];
   for (const [x, z, al] of remote) { const xf = mC(mT(x, 0, z), mRY(0)); buildPlane(mb, w, al, xf); buildVehicle(mb, "bus", mC(xf, mT(-16, 0, -6), mRY(0.2))); mb.withT(mC(xf, mT(-3.4, 0, -16.5)), () => r13Stairs(mb)); for (const c of [[0, -25], [17, 6], [-17, 6]]) buildVehicle(mb, "cone", mC(xf, mT(c[0], 0, c[1]))); }
   // de-icers & snow plows & follow-me
   for (let i = 0; i < 4; i++) buildVehicle(mb, "deice", mC(mT(330 + i * 12, 0, -320), mRY(0)));
@@ -2100,6 +2287,8 @@ const PRESETS           = [
   { name: "Twilight + aurora", icon: "🌌", sun: [0.4, -0.08, -0.6], sunCol: [0.06, 0.08, 0.14], sky: [0.08, 0.11, 0.2], skyTop: [0.02, 0.03, 0.08], ground: [0.04, 0.045, 0.06], fog: [0.07, 0.1, 0.17], fogD: 0.00018, night: 1, snow: 0, wet: 0.6 },
   { name: "Snow storm", icon: "❄️", sun: [0.3, 0.6, -0.3], sunCol: [0.45, 0.47, 0.5], sky: [0.78, 0.8, 0.84], skyTop: [0.62, 0.66, 0.72], ground: [0.45, 0.46, 0.48], fog: [0.8, 0.82, 0.86], fogD: 0.0016, night: 0, snow: 1, wet: 0.3 },
   { name: "Blizzard", icon: "🌨️", sun: [0.3, 0.6, -0.3], sunCol: [0.42, 0.44, 0.47], sky: [0.85, 0.87, 0.9], skyTop: [0.76, 0.79, 0.83], ground: [0.62, 0.63, 0.65], fog: [0.87, 0.89, 0.92], fogD: 0.0055, night: 0, snow: 1, wet: 0.2 },
+  { name: "Northern Lights", icon: "🌠", sun: [0.3, -0.2, -0.6], sunCol: [0.03, 0.05, 0.08], sky: [0.03, 0.06, 0.1], skyTop: [0.005, 0.01, 0.03], ground: [0.03, 0.04, 0.05], fog: [0.03, 0.06, 0.09], fogD: 0.00012, night: 1, snow: 0, wet: 0.5, aur: 1 },
+  { name: "Volcanic eruption", icon: "🌋", sun: [0.4, 0.06, 0.9], sunCol: [0.95, 0.42, 0.18], sky: [0.45, 0.24, 0.14], skyTop: [0.09, 0.06, 0.08], ground: [0.12, 0.08, 0.07], fog: [0.36, 0.2, 0.13], fogD: 0.00014, night: 0.6, snow: 0, wet: 0.4, volc: 1 },
 ];
 
                                                                                                                                                                                                                                                                                                                                                                      
@@ -2229,12 +2418,12 @@ function startGame(host                )             {
   const glc = cv.getContext("webgl", { antialias: true, alpha: false, preserveDrawingBuffer: false, powerPreference: "high-performance" })                                ;
   if (!glc) { root.appendChild(h("div", { cls: "ovl" }, h("div", { cls: "card glass" }, h("h2", {}, "3D isn't available"), h("p", {}, "This device or browser has WebGL turned off, so the 3D airport can't start.")))); return () => { alive = false; }; }
   const gl                        = glc;
-  const prog = mkProg(gl, VS, FS, ["uVP", "uModel", "uTex", "uSun", "uSunCol", "uSky", "uSkyTop", "uGround", "uFog", "uCam", "uFogD", "uTime", "uNight", "uSnow", "uAlarm", "uWet", "uTint", "uAlpha"], ["aP", "aN", "aC", "aU", "aM"]);
+  const prog = mkProg(gl, VS, FS, ["uVP", "uModel", "uTex", "uSun", "uSunCol", "uSky", "uSkyTop", "uGround", "uFog", "uCam", "uFogD", "uTime", "uNight", "uSnow", "uAlarm", "uWet", "uTint", "uAlpha", "uAur", "uVolc"], ["aP", "aN", "aC", "aU", "aM"]);
   const lprog = mkProg(gl, LVS, LFS, ["uVP", "uCam", "uScale", "uTime", "uNight", "uAlarm", "uFogD"], ["aP", "aC", "aS", "aPh"]);
 
   // ---------- build world ----------
   const rng = rnd(1234);
-  const w = new World(); buildWorld(w, rng); buildOutside(w, rng); buildV16(w);
+  const w = new World(); buildWorld(w, rng); buildOutside(w, rng); buildV16(w); buildV17(w);
   const worldMesh = mkMesh(gl, w.mb); const glassMesh = mkMesh(gl, w.glass); w.mb.d = []; w.glass.d = [];
   const texs             = []; w.tex.forEach(e => { e.mesh = mkMesh(gl, e.mb, mkTex(gl, e.cv)); e.mb.d = []; texs.push(e); });
   for (const s of w.shops) { s.mesh = mkMesh(gl, s.mb); }
@@ -2242,7 +2431,7 @@ function startGame(host                )             {
   const PP = personParts(); const PM                       = {}; for (const k in PP) PM[k] = mkMesh(gl, PP[k]);
   // dynamic planes
   const dynW = new World(); const dynPlanes                                                                = [];
-  for (const al of ["Icelandair", "Icelandair", "PLAY", "easyJet"]) { const dw = new World(); buildPlane(dw.mb, dw, al, m4()); const decals                                      = []; dw.tex.forEach((e, k) => { const src = w.tex.get(k); const t = src && src.mesh && src.mesh.tex ? src.mesh.tex : mkTex(gl, e.cv); decals.push({ mesh: mkMesh(gl, e.mb), tex: t }); }); dynPlanes.push({ mesh: mkMesh(gl, dw.mb), decals }); }
+  for (const al of ["Icelandair", "Icelandair", "PLAY", "easyJet", "British Airways", "SAS", "Delta", "Lufthansa"]) { const dw = new World(); buildPlane(dw.mb, dw, al, m4()); const decals                                      = []; dw.tex.forEach((e, k) => { const src = w.tex.get(k); const t = src && src.mesh && src.mesh.tex ? src.mesh.tex : mkTex(gl, e.cv); decals.push({ mesh: mkMesh(gl, e.mb), tex: t }); }); dw.tex.forEach(e => { if (e.cv) { e.cv.width = 0; e.cv.height = 0; } }); dynPlanes.push({ mesh: mkMesh(gl, dw.mb), decals }); }
   void dynW;
   const R15M = (() => { const mk = (k) => { const m = new MB(); buildVehicle(m, k, m4()); return mkMesh(gl, m); }; const bm = new MB(); bm.box(-0.34, 0, -0.22, 0.34, 0.48, 0.22, [1, 1, 1], 1); bm.box(-0.22, 0.48, -0.035, 0.22, 0.53, 0.035, [0.12, 0.12, 0.13], 1); bm.box(-0.35, 0.2, -0.225, 0.35, 0.24, 0.225, [0.75, 0.75, 0.78], 1); const fm = new MB(); fm.box(0, 0, -0.04, 0.98, 0.95, 0.04, hex("#9fd0ea"), IN + 7); fm.box(0, 0.95, -0.05, 0.98, 1.02, 0.05, hex("#e8384f"), 1); return { tug: mk("tug"), cart: mk("cart"), fuel: mk("fuel"), bus: mk("bus"), bag: mkMesh(gl, bm), flap: mkMesh(gl, fm) }; })();
   const ships         = [];
@@ -2578,7 +2767,7 @@ function startGame(host                )             {
     o.querySelectorAll(".chip").forEach((b         ) => b.addEventListener("click", (e       ) => { e.stopPropagation(); S.preset = parseInt((b               ).dataset.p || "0", 10); bWx.textContent = PRESETS[S.preset].icon; save(); openMenu(); }));
     on(o, "#rs", closeOvl); on(o, "#jt", () => jumpMenu()); on(o, "#ed", () => openEditor()); on(o, "#al", () => { closeOvl(); setAlarm(!S.alarm); }); on(o, "#sh", () => { closeOvl(); bShut.click(); }); on(o, "#mp", () => { closeOvl(); mmCv.dispatchEvent(new Event("click")); }); on(o, "#hp", () => help()); on(o, "#qt", () => title());
   }
-  const JUMPS = [["🧳 Check-in hall", -96.5, L2, 36.5, 0.62, 0, 0], ["🛃 Security scanners", -28, L2, 37, 1.1, 0, 0], ["🛍️ Duty Free", -58, L2, 10, 0, 1, 0], ["🍔 Shops & food court", -8, L2, -24, 0, 1, 0], ["🪟 Lounge · apron windows", 40, L2, -30, 0, 1, 0], ["🛫 A gates pier", -36.5, L2, -60, 0, 1, 0], ["🛂 Passport control & hot dogs", -36, L2, -170, -0.9, 1, 0], ["🇨 C gates (Level 2)", -60, L2, -191, 1.5708, 1, 0], ["🇩 D gates & D16 (Level 1)", -16.5, 0, -184, 3.1416, 2, 0], ["🛄 Baggage reclaim belts", 44, 0, -25, 0.33, 0, 0], ["👋 Arrivals hall", 60, 0, 8, 0.585, 0, 0], ["✈️ Apron & planes (fly)", 40, 30, -45, 0, 0, 1], ["🛬 Runway · watch landings (fly)", 760, 45, 260, -1.5708, 0, 1]];
+  const JUMPS = [["🧳 Check-in hall", -96.5, L2, 36.5, 0.62, 0, 0], ["🛃 Security scanners", -28, L2, 37, 1.1, 0, 0], ["🛍️ Duty Free", -58, L2, 10, 0, 1, 0], ["🍔 Shops & food court", -8, L2, -24, 0, 1, 0], ["🪟 Lounge · apron windows", 40, L2, -30, 0, 1, 0], ["🛋️ Icelandair Saga Lounge", -52.5, L2, -36.5, 0.92, 1, 0], ["⚡ Fast Track security", -37.6, L2, 37, 0, 0, 0], ["🛫 A gates pier", -36.5, L2, -60, 0, 1, 0], ["🛂 Passport control & hot dogs", -36, L2, -170, -0.9, 1, 0], ["🇨 C gates (Level 2)", -60, L2, -191, 1.5708, 1, 0], ["🇩 D gates & D16 (Level 1)", -16.5, 0, -184, 3.1416, 2, 0], ["🛄 Baggage reclaim belts", 44, 0, -25, 0.33, 0, 0], ["👋 Arrivals hall", 60, 0, 8, 0.585, 0, 0], ["✈️ Apron & planes (fly)", 40, 30, -45, 0, 0, 1], ["🛬 Runway · watch landings (fly)", 760, 45, 260, -1.5708, 0, 1]];
   function jumpMenu() {
     const o = showOvl(h("h2", {}, "🚀 Jump to…"), h("p", {}, S.mode === "mission" ? "Mission: airside spots open after security, D gates after passport control." : "Explore mode: jump anywhere!"), h("div", {}, JUMPS.map((j, i) => h("button", { cls: "bt sec", data: { j: String(i) } }, j[0]))), h("button", { cls: "bt", id: "jx" }, "⬅ Back"));
     o.querySelectorAll("[data-j]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); audio(); const j = JUMPS[parseInt(b.dataset.j || "0", 10)]; if (S.mode === "mission" && ((j[5] >= 1 && !S.secDone) || (j[5] === 2 && !S.passDone))) { toast(j[5] === 2 && S.secDone ? "🛂 Show your passport first (or play Explore to jump anywhere)" : "🛃 Clear security first (or play Explore to jump anywhere)"); return; } closeOvl(); if (j[6]) { if (!S.fly) toggleFly(); } else if (S.fly) { S.fly = false; bFly.classList.remove("on"); flyBox.style.display = "none"; } S.x = j[1]; S.y = j[2]; S.z = j[3]; S.yaw = j[4]; S.pitch = j[6] ? -0.3 : 0; S.vy = 0; fun("jump", "🚀 Jumped to " + j[0].replace(/^\S+\s/, "")); }));
@@ -2716,7 +2905,7 @@ function startGame(host                )             {
     pageT += dt; if (pageT > 8) { pageT = 0; S.page++; refresh(false); }
     texT += dt; if (texT > 2) { texT = 0; refresh(false); }
     if (S.phase === "play" && !ovl) {
-      if (!V16.ctl()) movePlayer(dt);
+      if (!V16.ctl() && !V17.ctl()) movePlayer(dt);
       if (S.mode === "mission") {
         const f = myFlight(); const st = fStatus(f, S.clock);
         if (S.secDone && !S.gateFound) { let nb = 1e9; for (const b of w.boardSpots) nb = Math.min(nb, Math.hypot(b[0] - S.x, b[2] - S.z) + Math.abs((b[1] > 8 ? L2 : 0) - S.y) * 3); if (nb < 9) { if (st.gateShown) { S.gateFound = true; S.score += 200; chime(); toast("🪧 Found it! " + f.code + " → gate " + f.gate); } else if (S.t - S.lastHint > 12) { S.lastHint = S.t; toast("Gate shown at " + hm(fTime(f) - 50) + " — explore the shops while you wait!"); } } }
@@ -2726,7 +2915,7 @@ function startGame(host                )             {
     } else if (S.phase !== "play") { const a = S.t * 0.05; S.x = 10 + Math.cos(a) * 190; S.z = 80 + Math.sin(a) * 190 - 60; S.y = 55; const tx = 0, tz = -40; S.yaw = Math.atan2(-(tx - S.x), -(tz - S.z)); S.pitch = -0.2; }
     // shutters
     for (const s of w.shops) s.open += Math.max(-dt * 0.5, Math.min(dt * 0.5, s.target - s.open));
-    updPeople(dt); V16.update(dt);
+    updPeople(dt); V16.update(dt); V17.update(dt);
     // interaction
     curInter = null; if (S.phase === "play" && !ovl && !S.fly) curInter = pickInter();
     if (curInter) { const t = curInter.label(); if (act.textContent !== t) act.textContent = t; act.style.display = "block"; } else act.style.display = "none";
@@ -2739,9 +2928,9 @@ function startGame(host                )             {
     gl.viewport(0, 0, W, H); gl.clearColor(P.fog[0], P.fog[1], P.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
     gl.useProgram(prog.p); for (const k of ["aP", "aN", "aC", "aU", "aM"]) gl.enableVertexAttribArray(A[k]);
-    gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0);
+    gl.uniformMatrix4fv(U.uVP, false, VP); V17.VP = VP; gl.uniform1i(U.uTex, 0); gl.activeTexture(gl.TEXTURE0);
     const sl = Math.hypot(P.sun[0], P.sun[1], P.sun[2]); gl.uniform3f(U.uSun, P.sun[0] / sl, P.sun[1] / sl, P.sun[2] / sl); gl.uniform3fv(U.uSunCol, P.sunCol); gl.uniform3fv(U.uSky, P.sky); gl.uniform3fv(U.uSkyTop, P.skyTop); gl.uniform3fv(U.uGround, P.ground); gl.uniform3fv(U.uFog, P.fog);
-    gl.uniform3f(U.uCam, S.x, eyeY, S.z); gl.uniform1f(U.uFogD, P.fogD); gl.uniform1f(U.uTime, S.t); gl.uniform1f(U.uNight, P.night); gl.uniform1f(U.uSnow, P.snow); gl.uniform1f(U.uWet, P.wet);
+    gl.uniform3f(U.uCam, S.x, eyeY, S.z); gl.uniform1f(U.uFogD, P.fogD); gl.uniform1f(U.uTime, S.t); gl.uniform1f(U.uNight, P.night); gl.uniform1f(U.uSnow, P.snow); gl.uniform1f(U.uWet, P.wet); gl.uniform1f(U.uAur, P.aur || 0); gl.uniform1f(U.uVolc, P.volc || 0);
     gl.uniform1f(U.uAlarm, S.alarm ? (0.5 + 0.5 * Math.sin(S.t * 8)) : 0); curTint = "";
     void lerpP;
     gl.depthMask(false); draw(skyMesh, mC(mT(S.x, eyeY, S.z), mS(15000, 15000, 15000))); gl.depthMask(true);
@@ -2771,7 +2960,7 @@ function startGame(host                )             {
       else { const t = (T - 70) / 70; const dist = 2400 * t * t * 1.3; const z = -280 + dist; const y = Math.max(0, (dist - 1600) * 0.13); dyn.push({ i: 0, m: mC(mT(RW1.x, y, z), mRY(Math.PI), mRX(y > 0 ? -Math.min(0.17, y * 0.004) : 0)) }); }
       const tx = ((S.t * 9) % 1300) - 290; const tx2 = tx < 590 ? tx : 590 - (tx - 590); dyn.push({ i: 2, m: mC(mT(Math.min(tx2, 600), 0, -280), mRY(tx < 590 ? -Math.PI / 2 : Math.PI / 2)) }); }
     { const u = (S.t * 7) % 390; const zz = u < 195 ? -275 + u : -275 + (390 - u); dyn.push({ i: 3, m: mC(mT(-270, 0, zz), mRY(u < 195 ? Math.PI : 0)) }); }
-    V16.dyn(dyn); for (const d of dyn) draw(dynPlanes[d.i].mesh, d.m); V16.draw(draw);
+    V16.dyn(dyn); V17.dyn(dyn); for (const d of dyn) draw(dynPlanes[d.i].mesh, d.m); V16.draw(draw); V17.draw(draw);
     // v15: moving apron life, suitcases on the reclaim belts, check-in bag drops, passport e-gate flaps
     { const T = S.t; const path = (pts, s, loop) => { let L = 0; const seg = []; const n = loop ? pts.length : pts.length - 1; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a, b, l]); L += l; } let u = loop ? ((s % L) + L) % L : ((s % (2 * L)) + 2 * L) % (2 * L); let rev = false; if (!loop && u > L) { u = 2 * L - u; rev = true; } for (const [a, b, l] of seg) { if (u <= l) { const f = u / l; const ddx = (b[0] - a[0]) * (rev ? -1 : 1), ddz = (b[1] - a[1]) * (rev ? -1 : 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(-ddx, -ddz)]; } u -= l; } return [pts[0][0], pts[0][1], 0]; };
       const veh = (m, p) => draw(m, mC(mT(p[0], 0, p[1]), mRY(p[2]))); const near = (x, z, R) => S.fly || Math.hypot(x - S.x, z - S.z) < R;
@@ -2788,7 +2977,7 @@ function startGame(host                )             {
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -4);
     for (const e of texs) if (e.alpha && e.mesh) draw(e.mesh);
-    for (const d of dyn) for (const dc of dynPlanes[d.i].decals) { gl.bindTexture(gl.TEXTURE_2D, dc.tex); draw(dc.mesh, d.m); }
+    for (const d of dyn) for (const dc of dynPlanes[d.i].decals) { gl.bindTexture(gl.TEXTURE_2D, dc.tex); draw(dc.mesh, d.m); } V17.drawAlpha(draw);
     for (const s of ships) { draw(wakeMesh, mC(mT(s.x, -1.15, s.z), mRY(s.dir > 0 ? Math.PI / 2 : -Math.PI / 2), mT(0, 0, -s.L * 0.45)), [1, 1, 1, 0], 0.8); }
     gl.disable(gl.POLYGON_OFFSET_FILL);
     draw(glassMesh, I4, [1, 1, 1, 0], 1);
@@ -2857,7 +3046,7 @@ function startGame(host                )             {
       ".kef .v16req{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border-radius:12px;padding:7px 8px;margin-top:6px;font-size:12.5px}.kef .v16req b{font-size:13.5px}.kef .v16req div{flex:1}.kef .v16req button{min-height:40px;min-width:74px;border-radius:12px;border:none;font-weight:800;font-size:13px}",
       ".kef .v16red{position:absolute;inset:0;pointer-events:none;z-index:30;display:none;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 40%,rgba(255,0,0,.45) 100%);animation:v16fl .7s steps(2) infinite}@keyframes v16fl{50%{opacity:.15}}",
       ".kef .v16banner{position:absolute;left:10px;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);z-index:55;padding:10px 12px;border-radius:14px;font-weight:800;font-size:14px;display:none;background:linear-gradient(135deg,#ffd23a,#ff8a1f);color:#1b1b1b;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:auto}",
-      ".kef.v16on .v16banner{top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 196px)}",
+      ".kef.v16on .v16banner{top:calc(max(10px,env(safe-area-inset-top)) + 126px);bottom:auto}",
       ".kef .v16banner button{margin-top:6px;width:100%;min-height:40px;border:none;border-radius:10px;background:#c8102e;color:#fff;font-weight:800;font-size:14px}",
       ".kef .v16win{position:absolute;inset:0;pointer-events:none;z-index:20;display:none;box-shadow:inset 0 0 0 26px #e9e6df;border-radius:40% 40% 40% 40%/30% 30% 30% 30%}",
       ".kef .v16dash{position:absolute;left:0;right:0;bottom:0;height:34%;pointer-events:none;z-index:20;display:none;background:linear-gradient(#2a2d33,#15171b);border-top:3px solid #3c4048;clip-path:polygon(0 18%,30% 0,70% 0,100% 18%,100% 100%,0 100%)}",
@@ -2896,7 +3085,7 @@ function startGame(host                )             {
     // ---------- enter / exit ----------
     const enter = (mode, sub) => {
       if (S.phase !== "play") start("explore");
-      if (V.mode) leave(true); initSnd();
+      if (V.mode) leave(true); { const K7 = window.__kef.V17; if (K7 && K7.mode) K7.leave(true); } initSnd();
       if (closeOvl) try { closeOvl(); } catch (e) { /* */ }
       V.saved = { x: S.x, y: S.y, z: S.z, yaw: S.yaw, pitch: S.pitch, fly: S.fly }; V.mode = mode; V.sub = sub; V.keys = {}; V.cam = 0;
       root.classList.add("v16on"); sheet.style.display = "none"; pad.replaceChildren(); topB.replaceChildren(); game.style.display = "none"; game.replaceChildren(); hud.style.display = "none"; radar.style.display = "none"; win.style.display = "none"; dash.style.display = "none";
@@ -3007,10 +3196,11 @@ function startGame(host                )             {
     const FIRE = { on: false, hp: 100, x: 205.9, y: 1.85, z: -152.4 };
     // ---------- AI traffic for ATC ----------
     const AT = { list: [], t: 0, next: 4, seq: 0 };
-    const codes = ["FI204 London", "FI614 New York", "OG110 Copenhagen", "FI532 Paris", "W61714 Budapest", "U22340 Gatwick", "FI450 London", "SK596 Oslo", "OG901 Boston", "FI318 Stockholm", "LH865 Frankfurt", "AY992 Helsinki"];
+    const codes = ["FI204 London", "BA801 Heathrow", "OG110 Copenhagen", "SK596 Oslo", "FI614 New York", "LH859 Frankfurt", "U22340 Gatwick", "DL239 New York", "FI450 Manchester", "OG901 Boston", "BA803 Heathrow", "FI318 Stockholm"];
+    const AI17 = (c) => { const k = ({ FI: 0, OG: 2, U2: 3, BA: 4, SK: 5, DL: 6, LH: 7 })[c.slice(0, 2)]; return k === undefined ? 1 : k; };
     const atNew = () => { const dep = Math.random() < 0.55 && !AT.list.some(a => a.ph === "gate" || a.ph === "reqPush"); const code = codes[AT.seq++ % codes.length]; const sx = [-120, -40, 60, 120][AT.seq % 4];
-      if (dep) AT.list.push({ code, dep: true, ph: "reqPush", t: 0, wait: 0, x: sx, z: -110, y: 0, h: Math.PI, v: 0, i: AT.seq % 3, wp: 0, path: [[sx, -150], [sx, -280], [300, -280], [860, -280]] });
-      else AT.list.push({ code, dep: false, ph: "reqLand", t: 0, wait: 0, x: RW1.x, z: -5200, y: 300, h: Math.PI, v: 75, i: AT.seq % 3, wp: 0 }); };
+      if (dep) AT.list.push({ code, dep: true, ph: "reqPush", t: 0, wait: 0, x: sx, z: -110, y: 0, h: Math.PI, v: 0, i: AI17(code), wp: 0, path: [[sx, -150], [sx, -280], [300, -280], [860, -280]] });
+      else AT.list.push({ code, dep: false, ph: "reqLand", t: 0, wait: 0, x: RW1.x, z: -5200, y: 300, h: Math.PI, v: 75, i: AI17(code), wp: 0 }); };
     const rwBusy = (me) => AT.list.some(a => a !== me && (a.ph === "roll" || a.ph === "final" && a.z > -1500 || a.ph === "rollout"));
     const atStep = (dt) => {
       AT.t += dt; if (V.mode === "staff" && V.sub === "atc") { AT.next -= dt; if (AT.next <= 0 && AT.list.length < 4) { atNew(); AT.next = 14 + Math.random() * 10; tone(880, 0, 0.1, "sine", 0.08); } }
@@ -3086,6 +3276,10 @@ function startGame(host                )             {
       add(mk("div", "v16sec", "🧑‍✈️ Work as staff")); grid([["🧳 Check-in Agent", "bags & tickets", () => enter("staff", "checkin")], ["🛃 X-Ray Security", "spot forbidden items", () => enter("staff", "xray")], ["🛂 Passport Officer", "stamp or deny", () => enter("staff", "pass")], ["🗼 ATC Tower", "clear planes", () => enter("staff", "atc")]]);
       add(mk("div", "v16sec", "🚒 Drive an apron vehicle")); grid([["🟡 Follow-Me Car", "", () => enter("drive", "follow")], ["🚌 Airport Bus", "", () => enter("drive", "bus")], ["🚒 Fire Truck", "siren & water cannon", () => enter("drive", "fire"), "red"], ["🔊 Sounds: " + (V.sound ? "ON" : "OFF"), "chimes · jets · wind", () => { setSound(!V.sound); openSheet(); }, V.sound ? "on" : ""]]);
       add(mk("div", "v16sec", "🚨 Events & emergencies")); grid([["🚨 Fire Evacuation", "alarm · shutters", () => { closeSheet(); trigger("evac"); }, "red"], ["🌨️ Snowstorm", "blizzard · delays", () => { closeSheet(); trigger("snow"); }], ["📢 Gate Change", "sudden PA call", () => { closeSheet(); trigger("gate"); }], ["🔥 Engine Fire", "put it out!", () => { closeSheet(); trigger("fire"); }, "red"], ["🎲 Random events: " + (V.random ? "ON" : "OFF"), "surprises every ~2 min", () => { V.random = !V.random; V.randT = 60; openSheet(); }, V.random ? "on" : ""], ["✅ Clear all events", "", () => { closeSheet(); clearAll(); }]]);
+      { const K7 = window.__kef.V17; const g7 = (m, s2) => () => { closeSheet(); K7.enter(m, s2); }; const tp7 = (x, z, yaw) => () => { closeSheet(); leave(true); if (K7.mode) K7.leave(true); try { bFly.classList.remove("on"); } catch (e) { /* */ } S.fly = false; flyBox.style.display = "none"; S.x = x; S.y = L2; S.z = z; S.yaw = yaw; S.pitch = 0; S.vy = 0; toast("🚀 Welcome!"); };
+        add(mk("div", "v16sec", "✨ New in v17")); grid([["🚶 Walk inside a Plane", "cabin · seats · cockpit", g7("cabin", "A2"), "big"], ["🛬 Arriving Passenger", "land → passport → bags → Flybus", g7("arr")], ["📡 Live Radar", "tap a blip · follow it", g7("radar")], ["📸 Airline Spotting", "BA · SAS · Delta · Lufthansa", g7("spot")], ["🛋️ Saga Lounge", "Icelandair lounge", tp7(-52.5, -36.5, 0.92)]]);
+        add(mk("div", "v16sec", "🦺 Ramp jobs")); grid([["🧳 Baggage Handler", "sort bags · belt loader", g7("bag")], ["🌉 Jet Bridge", "extend & retract", g7("bridge")], ["❄️ De-icing Truck", "spray off the ice", g7("deice")], ["🚜 Pushback Tug", "push onto the taxiway", g7("push")]]);
+        add(mk("div", "v16sec", "🌌 Sky shows")); grid([["🌠 Northern Lights", "aurora night", () => { closeSheet(); K7.skyLook("Northern Lights"); }], ["🌋 Volcanic Eruption", "Reykjanes", () => { closeSheet(); K7.skyLook("Volcanic eruption"); }, "red"], ["⚡ Fast Track", "security lane", tp7(-37.6, 37, 0)]]); }
       grid([["🚶 Back to Walking", "", () => { closeSheet(); leave(); }, "big"]]);
       sheet.style.display = "block"; sheet.scrollTop = 0; };
     const closeSheet = () => { sheet.style.display = "none"; };
@@ -3137,6 +3331,360 @@ function startGame(host                )             {
     return V;
   })();
   (window).__kef.V16 = V16;
+
+  // ===================== v17: walk inside planes, de-icing & pushback, aurora & volcano skies, more airlines, live radar, working jet bridges, Saga lounge, baggage handler, arriving passenger =====================
+  const V17 = (() => {
+    const V = { mode: "", sub: "", saved: null, keys: {}, pts: 0, VP: null, seat: null };
+    const mkM = (f) => { const m = new MB(); f(m); return mkMesh(gl, m); };
+    const dk = hex("#1c1d20");
+    const M = {
+      c8: mkM(m => m.cb(0, 0, 0, 1, 1, 1, [1, 1, 1], 8)), c1: mkM(m => m.cb(0, 0, 0, 1, 1, 1, [1, 1, 1], 1)), c0: mkM(m => m.cb(0, 0, 0, 1, 1, 1, [1, 1, 1], 0)),
+      jb: mkM(m => { const fr = hex("#5d6266"), gr = hex("#7fa39a"), rf = hex("#c9cbcc"); m.box(-1.75, -0.08, -3.0, 1.75, 0.04, 0, hex("#555a5f"), 1); for (const s of [-1, 1]) { m.box(s * 1.75 - 0.08, 0, -3.0, s * 1.75 + 0.08, 2.6, 0, fr, 1); m.box(s * 1.75 - 0.09, 0.9, -2.7, s * 1.75 + 0.09, 2.3, -0.3, gr, 7); }
+        m.box(-1.85, 2.6, -3.0, 1.85, 2.85, 0, rf, 1); for (let i = 0; i < 5; i++) { const z = -3.0 + i * 0.1, g = i % 2 ? 0.12 : 0.05; m.box(-1.85 - g, -0.15 - g, z - 0.05, 1.85 + g, 2.9 + g, z, hex("#24262a"), 0); }
+        m.box(-1.6, -0.12, -3.12, 1.6, 0.02, -3.0, hex("#f5c518"), 1); m.box(-0.35, -2.6, -1.6, 0.35, -0.08, -1.0, fr, 19); m.box(-1.0, -3.4, -1.7, 1.0, -2.6, -0.9, hex("#333"), 0); }),
+      deice: mkM(m => { const or = hex("#f26a1b"), wt = hex("#f2f2f2"); m.cb(0, 0.7, 0, 2.5, 0.4, 8.6, dk, 0); m.cb(0, 1.85, -3.1, 2.5, 2.0, 2.3, wt, 1); m.cb(0, 2.25, -4.27, 2.2, 0.85, 0.06, hex("#1c2b36"), 1); m.cb(0, 1.9, 1.0, 2.5, 1.9, 5.2, or, 1); m.cb(0, 2.0, 1.0, 2.54, 0.25, 5.2, wt, 1); m.cb(0, 3.0, 1.6, 1.2, 0.3, 1.2, hex("#9aa0a6"), 19); m.cb(0, 3.1, -3.1, 1.6, 0.16, 0.4, hex("#ff9a00"), 8); for (const x of [-1.2, 1.2]) for (const z of [-3.0, 0.4, 2.8]) m.cb(x, 0.55, z, 0.45, 1.1, 1.1, dk, 0); }),
+      basket: mkM(m => { m.cb(0, 0, 0, 1.4, 1.0, 1.4, hex("#f2f2f2"), 1); m.cb(0, 0.7, 0, 1.3, 0.5, 1.3, hex("#2a3a4a"), 7); m.cb(0, 0.98, 0, 1.45, 0.08, 1.45, hex("#f26a1b"), 1); m.cb(0, -0.1, -0.85, 0.25, 0.25, 0.4, hex("#9aa0a6"), 19); }),
+      tug: mkM(m => { const y = hex("#f5c518"); m.cb(0, 0.75, 0, 2.8, 0.9, 5.2, y, 1); m.cb(0, 1.5, 1.3, 1.6, 0.8, 1.5, hex("#1c2b36"), 1); m.cb(0, 1.95, 1.3, 1.7, 0.1, 1.6, y, 1); m.cb(0, 2.05, 1.3, 0.5, 0.12, 0.3, hex("#ff9a00"), 8); m.cb(0, 0.5, -2.75, 1.2, 0.3, 0.4, dk, 0); for (const x of [-1.25, 1.25]) for (const z of [-1.6, 1.6]) m.cb(x, 0.5, z, 0.5, 1.0, 1.0, dk, 0); }),
+      bus: R15M.bus, bag: R15M.bag,
+      flybus: null, arrow: mkM(m => { m.tri([0, 0, 0], [-0.9, 1.1, 0], [0.9, 1.1, 0], [1, 1, 1], 8); m.tri([0, 0, 0], [0, 1.1, -0.9], [0, 1.1, 0.9], [1, 1, 1], 8); m.cb(0, 1.7, 0, 0.5, 1.2, 0.5, [1, 1, 1], 8); }),
+      vol: mkM(m => { const rr = rnd(4242); const N = 28, R0 = 950, H0 = 340; const ring = (r, y, jit) => { const a = []; for (let i = 0; i < N; i++) { const t = i / N * 6.283; const rj = r * (1 + (rr() - 0.5) * jit); a.push([Math.cos(t) * rj, y + (rr() - 0.5) * jit * 30, Math.sin(t) * rj]); } return a; };
+        const r0 = ring(R0, 0, 0.35), r1 = ring(R0 * 0.55, H0 * 0.55, 0.3), r2 = ring(R0 * 0.16, H0, 0.15); const rock = hex("#231e1c"), rock2 = hex("#2e2522");
+        for (const [a, b, col] of [[r0, r1, rock], [r1, r2, rock2]]) for (let i = 0; i < N; i++) { const j = (i + 1) % N; m.quad(a[i], a[j], b[j], b[i], col, 0); }
+        for (let i = 0; i < N; i++) { const j = (i + 1) % N; m.tri(r2[i], r2[j], [0, H0 - 40, 0], hex("#ff5a10"), 8); }
+        for (let k = 0; k < 7; k++) { const i = (k * 4 + 1) % N; const p = [r2[i], r1[i], r0[i]]; for (let s = 0; s < 2; s++) { const a = p[s], b = p[s + 1]; const w = 14 - s * 4; m.quad([a[0] - w, a[1] + 3, a[2]], [a[0] + w, a[1] + 3, a[2]], [b[0] + w * 2, b[1] + 3, b[2]], [b[0] - w * 2, b[1] + 3, b[2]], hex(k % 2 ? "#ff7a1a" : "#ffb02a"), 8); } }
+        for (let i = 0; i < 18; i++) m.cb(-600 + i * 70, 6, R0 * 0.9 + Math.sin(i) * 40, 50, 12, 18, hex(i % 2 ? "#ff6a10" : "#ffc040"), 8); }),
+    };
+    // ---------- textures (one reused scratch canvas, shrunk to 0x0 after upload) ----------
+    const scratch = document.createElement("canvas"); scratch.width = 512; scratch.height = 128;
+    { const c = scratch.getContext("2d"); c.fillStyle = "#ffffff"; c.fillRect(0, 0, 512, 128); c.fillStyle = "#0b3d91"; c.fillRect(0, 92, 512, 36); c.fillStyle = "#0b3d91"; font(c, 74, 900); c.textAlign = "center"; c.fillText("FLYBUS", 256, 78); c.fillStyle = "#ffffff"; font(c, 22, 700); c.fillText("Reykjavík Excursions · Keflavík Airport ⇄ BSÍ", 256, 118);
+      const tx = mkTex(gl, scratch); const fm = new MB(); const wt = hex("#f4f5f7"), bl = hex("#0b3d91"); fm.cb(0, 1.75, 0, 2.55, 2.7, 12.2, wt, 1); fm.cb(0, 2.25, 0, 2.58, 0.95, 11.4, hex("#26323f"), 1); fm.cb(0, 0.7, 0, 2.58, 0.5, 12.22, bl, 1); fm.cb(0, 2.1, -6.11, 2.2, 1.3, 0.05, hex("#1b2733"), 1); fm.cb(0, 2.1, 6.11, 2.0, 0.9, 0.05, hex("#1b2733"), 1);
+      for (const s of [-0.95, 0.95]) { fm.cb(s, 0.95, -6.12, 0.35, 0.18, 0.04, hex("#fff6d8"), 8); fm.cb(s, 1.0, 6.12, 0.3, 0.35, 0.04, hex("#ff2020"), 8); } fm.cb(0, 0.45, 6.15, 2.6, 0.25, 0.2, hex("#2a2c30"), 1); fm.cb(1.29, 1.5, -4.6, 0.04, 2.2, 1.1, hex("#1b2733"), 1);
+      for (const x of [-1.2, 1.2]) for (const z of [-4, 4]) fm.cb(x, 0.5, z, 0.4, 1.0, 1.0, dk, 0); const flyB = mkMesh(gl, fm);
+      const dm = new MB(); for (const s of [-1, 1]) { const x = s * 1.3; if (s > 0) dm.quad([x, 0.95, 3.6], [x, 0.95, -3.6], [x, 2.75, -3.6], [x, 2.75, 3.6], [1, 1, 1], 14); else dm.quad([x, 0.95, -3.6], [x, 0.95, 3.6], [x, 2.75, 3.6], [x, 2.75, -3.6], [1, 1, 1], 14); } M.flybus = { body: flyB, dec: mkMesh(gl, dm, tx) };
+      scratch.width = 0; scratch.height = 0; }
+    // ---------- UI ----------
+    const css = document.createElement("style"); css.textContent = [
+      ".kef.v17on .mission,.kef.v17on .compass,.kef.v17on .mm,.kef.v17on .side,.kef.v17on .act,.kef.v17on .fly{display:none!important}",
+      ".kef.v17walk .mission,.kef.v17walk .compass,.kef.v17walk .mm,.kef.v17walk .fly{display:none!important}",
+      ".kef.v17arr .v16top{top:calc(max(10px,env(safe-area-inset-top)) + 240px)}",
+      ".kef .v17obj{position:absolute;left:8px;right:8px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);z-index:44;padding:8px 11px;display:none;pointer-events:auto;font-size:12.5px;line-height:1.35}",
+      ".kef .v17obj .st{display:flex;gap:6px;opacity:.55}.kef .v17obj .st.on{opacity:1;font-weight:800;color:#ffe27a}.kef .v17obj .st.ok{opacity:.8;text-decoration:line-through}.kef .v17obj .hd{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:13.5px;margin-bottom:3px}",
+      ".kef .v17obj .hd button{border:none;border-radius:10px;background:rgba(255,255,255,.16);font-size:12px;font-weight:800;padding:5px 9px;min-height:30px}.kef .v17obj .tip{margin-top:4px;font-weight:750;color:#9fe8ff}",
+      ".kef .v17near{position:absolute;left:10px;top:calc(max(10px,env(safe-area-inset-top)) + 112px);z-index:41;display:none;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:linear-gradient(135deg,#f5a623,#d9531e);font-size:14px;font-weight:800;padding:10px 12px;min-height:44px;pointer-events:auto}",
+      ".kef .v17rad{position:absolute;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));bottom:max(8px,env(safe-area-inset-bottom));z-index:62;display:none;flex-direction:column;padding:10px;gap:8px;pointer-events:auto;overflow:hidden}",
+      ".kef .v17rad .rh{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:800;font-size:15px}.kef .v17rad .rh button,.kef .v17rad .rb button{border:none;border-radius:11px;background:rgba(255,255,255,.14);font-weight:800;font-size:12.5px;padding:7px 10px;min-height:36px}",
+      ".kef .v17rad canvas{width:100%;max-width:440px;align-self:center;aspect-ratio:1/1;border-radius:18px;background:#021208;touch-action:none}",
+      ".kef .v17rad .rc{background:rgba(255,255,255,.08);border-radius:14px;padding:9px 11px;font-size:12.5px;line-height:1.45;min-height:92px;overflow-y:auto;flex:1}.kef .v17rad .rc b{font-size:16px}.kef .v17rad .rc .rg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:5px}.kef .v17rad .rc .rg div{background:rgba(0,0,0,.25);border-radius:8px;padding:4px 6px;font-size:11px}.kef .v17rad .rc .rg div b{display:block;font-size:14px}",
+      ".kef .v17rad .rb{display:flex;gap:8px}.kef .v17rad .rb button{flex:1;min-height:44px;font-size:14px}.kef .v17rad .rb button.go{background:linear-gradient(135deg,#2453d6,#7a3be0)}",
+      ".kef .v17rad .fl{display:flex;align-items:center;gap:8px;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.08)}.kef .v17rad .fl i{width:10px;height:10px;border-radius:50%;display:inline-block}",
+      ".kef .v17cel{position:absolute;inset:0;z-index:70;display:none;align-items:center;justify-content:center;pointer-events:auto;background:rgba(5,10,30,.45);overflow:hidden}",
+      ".kef .v17cel .card{position:relative;z-index:2;max-width:330px;margin:16px;padding:18px;text-align:center}.kef .v17cel h2{margin:4px 0;font-size:24px}.kef .v17cel p{font-size:13.5px;opacity:.9}.kef .v17cel button{width:100%;margin-top:8px;min-height:46px;border:none;border-radius:14px;font-weight:800;font-size:15px;background:linear-gradient(135deg,#2453d6,#e0218a)}",
+      ".kef .v17cel i{position:absolute;top:-20px;width:9px;height:14px;border-radius:2px;animation:v17cf linear infinite}@keyframes v17cf{to{transform:translateY(110vh) rotate(720deg)}}",
+      ".kef .v17fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:65;transition:opacity .45s}",
+      ".kef .v16dash.v17ck{height:36%;background:linear-gradient(#17191d,#0d0e10);clip-path:polygon(0 14%,26% 0,74% 0,100% 14%,100% 100%,0 100%)}",
+      ".kef .v17gs{position:absolute;left:18%;right:18%;top:0;height:13%;background:#22252b;border-bottom:2px solid #000;display:flex;justify-content:center;gap:8px;align-items:center}.kef .v17gs span{background:#000;color:#ffb000;font:800 11px/1 ui-monospace,monospace;padding:3px 5px;border-radius:3px;text-shadow:0 0 6px #ffb000}",
+      ".kef .v17sc{position:absolute;top:17%;height:50%;width:22.5%;background:#030405;border:2px solid #2c2f35;border-radius:6px;overflow:hidden;box-shadow:0 0 14px rgba(80,160,255,.35)}",
+      ".kef .v17hz{position:absolute;left:-60%;top:-100%;width:220%;height:300%;background:linear-gradient(#2c7fe0 50%,#8a5428 50%)}.kef .v17hz:after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:#fff}",
+      ".kef .v17ac{position:absolute;left:30%;right:30%;top:48%;height:4px;background:#ffd23a;box-shadow:0 0 4px #000}.kef .v17ac:after{content:'';position:absolute;left:44%;width:12%;top:-3px;height:10px;background:#ffd23a}",
+      ".kef .v17tp{position:absolute;top:36%;width:28%;height:28%;background:#000;border:1px solid #fff;color:#fff;font:800 11px/1 ui-monospace,monospace;display:flex;align-items:center;justify-content:center}",
+      ".kef .v17rose{position:absolute;left:50%;top:72%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;background:repeating-conic-gradient(from -2deg,#fff 0 4deg,transparent 4deg 30deg)}.kef .v17rose:after{content:'';position:absolute;inset:6%;border-radius:50%;background:#030405}",
+      ".kef .v17nd{position:absolute;left:0;right:0;color:#2ee0e0;font:800 10px/1.2 ui-monospace,monospace;text-align:center}.kef .v17mag{position:absolute;left:49%;width:2%;top:15%;height:55%;background:#e040fb}",
+      ".kef .v17e{color:#fff;font:800 10px/1.25 ui-monospace,monospace;padding:4px;text-align:center}.kef .v17e .g{width:40px;height:40px;border-radius:50%;margin:2px auto;background:conic-gradient(from 225deg,#2ee07a var(--p),#333 0 270deg,transparent 0)}.kef .v17e .row{display:flex;justify-content:space-around}",
+    ].join("\n"); root.appendChild(css);
+    const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+    const stop = (e) => e.stopPropagation(); const shield = (e) => { for (const t of ["pointerdown", "pointermove", "pointerup", "touchstart", "mousedown", "click", "wheel"]) e.addEventListener(t, stop); };
+    const hud = mk("div", "v16hud glass"); const inst = mk("div", "v16inst"); const hint = mk("div", "v16hint"); hud.appendChild(inst); hud.appendChild(hint); root.appendChild(hud);
+    const pad = mk("div", "v16pad"); root.appendChild(pad); const topB = mk("div", "v16top"); root.appendChild(topB); shield(topB);
+    const game = mk("div", "v16game glass"); shield(game); root.appendChild(game);
+    const obj = mk("div", "v17obj glass"); shield(obj); root.appendChild(obj);
+    const nearB = mk("button", "v17near", "🌉 Retract jet bridge"); shield(nearB); root.appendChild(nearB);
+    const rad = mk("div", "v17rad glass"); shield(rad); root.appendChild(rad);
+    const cel = mk("div", "v17cel"); shield(cel); root.appendChild(cel);
+    const fade = mk("div", "v17fade"); root.appendChild(fade);
+    const fadeTo = (fn) => { fade.style.opacity = "1"; setTimeout(() => { try { fn(); } catch (e) { (window).__kefErr = String(e); } setTimeout(() => { fade.style.opacity = "0"; }, 120); }, 480); };
+    const holdBtn = (label, sub, cssT, key) => { const b = mk("button", ""); b.innerHTML = label + (sub ? "<small>" + sub + "</small>" : ""); b.style.cssText = cssT; const on = (e) => { e.stopPropagation(); e.preventDefault(); audio(); V.keys[key] = 1; b.classList.add("hold"); }; const off = (e) => { e.stopPropagation(); V.keys[key] = 0; b.classList.remove("hold"); }; b.addEventListener("pointerdown", on); for (const t of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(t, off); b.addEventListener("click", stop); b.addEventListener("touchstart", stop); pad.appendChild(b); return b; };
+    const tapBtn = (label, fn, cls) => { const b = mk("button", cls || "", label); b.addEventListener("click", (e) => { e.stopPropagation(); audio(); fn(b); }); topB.appendChild(b); return b; };
+    const kd = (k) => V.keys[k] || keys[k];
+    const fwd = (h) => [-Math.sin(h), -Math.cos(h)];
+    const look = (fx, fy, fz, tx, ty, tz) => { S.x = fx; S.y = fy; S.z = fz; S.yaw = Math.atan2(-(tx - fx), -(tz - fz)); S.pitch = Math.atan2(ty - fy, Math.hypot(tx - fx, tz - fz)); };
+    const addPts = (n, msg) => { V.pts += n; S.score += n; if (msg) toast(msg + (n ? "  " + (n > 0 ? "+" : "") + n + " ⭐" : ""), 2.4); };
+    const ding = () => { tone(988, 0, 0.12, "sine", 0.12); tone(1319, 0.1, 0.18, "sine", 0.1); }; const buzz = () => tone(150, 0, 0.35, "square", 0.12, 110);
+    const cellH = (l, v) => "<div>" + v + "<small>" + l + "</small></div>";
+    const wrapA = (a) => { while (a > Math.PI) a -= 6.283; while (a < -Math.PI) a += 6.283; return a; };
+    const dirTxt = (tx, tz, x, z, h) => { const a = wrapA(Math.atan2(-(tx - x), -(tz - z)) - h); return Math.abs(a) < 0.35 ? "⬆️ ahead" : a > 0 ? (a > 2.6 ? "⬇️ behind" : "⬅️ left") : (a < -2.6 ? "⬇️ behind" : "➡️ right"); };
+    // ---------- enter / leave ----------
+    const resetUI = () => { pad.replaceChildren(); topB.replaceChildren(); game.replaceChildren(); for (const e of [pad, topB, game, hud, obj, rad, cel]) e.style.display = "none"; root.classList.remove("v17on"); root.classList.remove("v17walk"); root.classList.remove("v17arr"); };
+    const enter = (mode, sub) => {
+      if (S.phase !== "play") start("explore");
+      if (V16.mode) V16.leave(true); if (V.mode) leave(true);
+      try { closeOvl(); } catch (e) { /* */ } { const sh = root.querySelector(".v16sheet"); if (sh) sh.style.display = "none"; }
+      V.saved = { x: S.x, y: S.y, z: S.z, yaw: S.yaw, pitch: S.pitch, fly: S.fly }; V.mode = mode; V.sub = sub || ""; V.keys = {}; V.seat = null; resetUI(); flyBox.style.display = "none";
+      if (mode === "cabin" || mode === "arr") root.classList.add("v17walk"); else root.classList.add("v17on"); if (mode === "arr") root.classList.add("v17arr"); V.pts = 0;
+      if (mode !== "radar") tapBtn("🚶 Exit", () => leave(), "x");
+      ({ cabin: startCabin, deice: startDeice, push: startPush, bag: startBag, bridge: startBridge, radar: startRadar, follow: startFollow, arr: startArr, spot: startSpot })[mode](sub);
+    };
+    const leave = (quiet) => {
+      if (!V.mode) return; const sv = V.saved; const was = V.mode; V.mode = ""; V.sub = ""; V.keys = {}; V.seat = null; resetUI(); clearTimeout(V.gTimer);
+      if (sv) { S.x = sv.x; S.y = sv.y; S.z = sv.z; S.yaw = sv.yaw; S.pitch = sv.pitch; S.fly = sv.fly; flyBox.style.display = S.fly ? "flex" : "none"; }
+      if (!quiet) toast((was === "cabin" ? "🚶 Stepped back out to the gate" : "🚶 Back to walking") + (V.pts ? " · ⭐ " + V.pts + " points" : ""));
+    };
+    // ---------- 1. WALK INSIDE THE PLANE ----------
+    const CB = CAB17;
+    const startCabin = (gate) => { S.fly = false; S.x = CB.x; S.y = CB.y; S.z = CB.z + 3.0; S.yaw = Math.PI; S.pitch = -0.05; topB.style.display = "flex";
+      tapBtn("🧑‍✈️ Cockpit", () => { V.seat = null; S.x = CB.x; S.y = CB.y; S.z = CB.z - 0.2; S.yaw = 0; S.pitch = -0.18; toast("🧑‍✈️ Flight deck — look at the glowing screens!"); });
+      tapBtn("💺 Sit: Captain", () => { V.seat = { x: CB.x - 0.62, y: CB.y + 1.12, z: CB.z - 0.95 }; S.yaw = 0; S.pitch = -0.2; toast("💺 You're in the captain's seat — drag to look around"); });
+      tapBtn("☕ Galley", () => { V.seat = null; S.x = CB.x; S.y = CB.y; S.z = CB.z + 33.0; S.yaw = Math.PI; S.pitch = -0.1; toast("☕ Rear galley: coffee makers, ovens and the trolley"); });
+      tapBtn("🪟 Window 10A", () => { V.seat = { x: CB.x - 1.43, y: CB.y + 1.05, z: CB.z + 8.9 + 6 * 0.8 }; S.yaw = Math.PI / 2 + 0.25; S.pitch = -0.05; toast("🪟 Seat 10A — a window seat!"); });
+      toast("✈️ Welcome aboard" + (gate ? " at gate " + gate : "") + "! Walk the aisle, visit the galley and the cockpit", 3.2); };
+    V.walkPlane = (gate) => { enter("cabin", gate); };
+    // ---------- 2a. DE-ICING ----------
+    const DI = { x: 0, z: 0, h: 0, v: 0, by: -Math.PI / 2, be: 0.55, fluid: 0, done: false, ice: [] };
+    const DP = { x: 250, z: -150 };
+    const ICE0 = []; for (const s of [-1, 1]) for (const f of [0.22, 0.45, 0.68, 0.88]) ICE0.push({ x: s * (1.6 + 16 * f), y: 2.9 + f, z: (-4.7 + 16.9 * f) / 2, sx: 3.0 * (1 - 0.4 * f), sy: 0.12, sz: (8.3 - 3.4 * f) * 0.55 });
+    for (const s of [-1, 1]) ICE0.push({ x: s * 3.6, y: 4.85, z: 20.2, sx: 3.4, sy: 0.12, sz: 2.0 }); for (const s of [-1, 1]) for (const [y, z] of [[7.6, 19.4], [10.0, 20.8]]) ICE0.push({ x: s * 0.2, y, z, sx: 0.12, sy: 1.8, sz: 2.2, fin: true }); for (const z of [-8, 4]) ICE0.push({ x: 0, y: 5.95, z, sx: 2.0, sy: 0.12, sz: 4 });
+    const spray = [];
+    const startDeice = () => { Object.assign(DI, { x: 224, z: -136, h: 0, v: 0, by: -Math.PI / 2, be: 0.5, done: false }); DI.ice = ICE0.map(p => Object.assign({ hp: 26 }, p)); spray.length = 0; S.fly = true;
+      pad.style.display = "block"; topB.style.display = "flex"; hud.style.display = "block";
+      holdBtn("◀", "", "left:10px;bottom:0;width:60px;height:62px", "L"); holdBtn("▶", "", "left:76px;bottom:0;width:60px;height:62px", "R");
+      holdBtn("↺", "boom", "left:10px;bottom:70px;width:60px;height:56px", "BL"); holdBtn("↻", "boom", "left:76px;bottom:70px;width:60px;height:56px", "BR");
+      holdBtn("⛽", "gas", "right:10px;bottom:0;width:76px;height:62px", "G"); holdBtn("🛑", "brake", "right:94px;bottom:0;width:58px;height:62px", "B");
+      holdBtn("⤴", "boom up", "right:94px;bottom:70px;width:58px;height:56px", "BU"); holdBtn("⤵", "boom dn", "right:10px;bottom:70px;width:76px;height:56px", "BD");
+      holdBtn("💦", "SPRAY", "left:calc(50% - 40px);bottom:0;width:80px;height:84px", "W");
+      tapBtn("🟠 Type I fluid", (b) => { DI.fluid = 1 - DI.fluid; b.textContent = DI.fluid ? "🟢 Type IV fluid" : "🟠 Type I fluid"; });
+      tapBtn("❄️ Re-freeze", () => { DI.ice = ICE0.map(p => Object.assign({ hp: 26 }, p)); DI.done = false; toast("❄️ The plane iced up again!"); });
+      toast("❄️ De-icing truck: drive to the Icelandair jet, raise the boom ⤴ and hold 💦 on the ice!", 3.4); };
+    const iceLeft = () => { let a = 0, t = 0; for (const p of DI.ice) { t += 26; a += Math.max(0, p.hp); } return t ? a / t : 0; };
+    const deiceStep = (dt) => {
+      const steer = (kd("R") || kd("ArrowRight") || kd("KeyD") ? 1 : 0) - (kd("L") || kd("ArrowLeft") || kd("KeyA") ? 1 : 0); const gas = kd("G") || kd("ArrowUp") || kd("KeyW"), brk = kd("B") || kd("ArrowDown") || kd("KeyS");
+      if (gas) DI.v = Math.min(8, DI.v + 3 * dt); else if (brk) DI.v = DI.v > 0.3 ? Math.max(0, DI.v - 9 * dt) : Math.max(-3, DI.v - 2 * dt); else DI.v *= Math.pow(0.5, dt);
+      DI.h -= steer * dt * DI.v / 5.5; const f = fwd(DI.h); const nx = DI.x + f[0] * DI.v * dt, nz = DI.z + f[1] * DI.v * dt;
+      const inPlane = Math.abs(nx - DP.x) < 2.6 && Math.abs(nz - DP.z) < 22 || Math.abs(nz - DP.z - 1) < 4.5 && Math.abs(nx - DP.x) < 18;
+      if (!inPlane && nx > -290 && nx < 309 && nz > -299 && nz < -52) { DI.x = nx; DI.z = nz; } else { if (Math.abs(DI.v) > 2) { buzz(); toast("🛑 Careful — don't hit the plane!", 1.4); } DI.v = 0; }
+      if (kd("BL") || kd("KeyQ")) DI.by += dt * 0.8; if (kd("BR") || kd("KeyE")) DI.by -= dt * 0.8; DI.by = Math.max(-2.6, Math.min(2.6, DI.by));
+      if (kd("BU") || kd("KeyR")) DI.be = Math.min(1.25, DI.be + dt * 0.5); if (kd("BD") || kd("KeyF")) DI.be = Math.max(0.05, DI.be - dt * 0.5);
+      const P0 = [DI.x + f[0] * -1.6, 3.15, DI.z + f[1] * -1.6]; const bd = fwd(DI.h + DI.by); const L = 8.5; const tip = [P0[0] + bd[0] * L * Math.cos(DI.be), P0[1] + L * Math.sin(DI.be), P0[2] + bd[1] * L * Math.cos(DI.be)]; DI.tip = tip; DI.P0 = P0;
+      if (kd("W") || kd("Space")) { for (let i = 0; i < 3; i++) { const sx = (Math.random() - 0.5) * 0.25, sp = 13 + Math.random() * 3; const d2 = fwd(DI.h + DI.by + sx); spray.push({ x: tip[0] + d2[0] * 0.8, y: tip[1] - 0.2, z: tip[2] + d2[1] * 0.8, vx: d2[0] * sp, vy: -2.5 + Math.random() * 1.5, vz: d2[1] * sp, t: 0 }); } if (spray.length > 210) spray.splice(0, spray.length - 210); }
+      for (let i = spray.length - 1; i >= 0; i--) { const d = spray[i]; d.t += dt; d.vy -= 9.8 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; if (d.y < 0 || d.t > 2) { spray.splice(i, 1); continue; }
+        for (const p of DI.ice) { if (p.hp <= 0) continue; if (Math.abs(d.x - DP.x - p.x) < p.sx / 2 + 0.9 && Math.abs(d.z - DP.z - p.z) < p.sz / 2 + 0.9 && Math.abs(d.y - p.y) < p.sy / 2 + 0.9) { p.hp -= 1; if (p.hp <= 0) { addPts(40, "💧 Ice patch melted"); tone(660, 0, 0.12, "sine", 0.08); } spray.splice(i, 1); break; } } }
+      const left = iceLeft(); if (!DI.done && left <= 0) { DI.done = true; addPts(600, "✈️ Plane fully de-iced — cleared for departure!"); ding(); setTimeout(ding, 300); }
+      const back = 15; look(DI.x - f[0] * back + bd[0] * -3, 9.5, DI.z - f[1] * back + bd[1] * -3, (tip[0] + DI.x) / 2 + bd[0] * 4, 3.2, (tip[2] + DI.z) / 2 + bd[1] * 4);
+      inst.innerHTML = cellH("ICE LEFT", Math.round(left * 100) + "%") + cellH("CLEAN", Math.round((1 - left) * 100) + "%") + cellH("BOOM", Math.round(tip[1]) + " m") + cellH("⭐", V.pts);
+      const dd = Math.hypot(DP.x - DI.x, DP.z - DI.z); hint.innerHTML = DI.done ? "✅ All clean! Tap ❄️ Re-freeze to play again" : dd > 30 ? "Drive to the Icelandair jet: " + dirTxt(DP.x, DP.z, DI.x, DI.z, DI.h) + " · " + Math.round(dd) + " m" : "Aim the boom ↺ ↻ ⤴ ⤵ and hold 💦 on the white ice patches";
+      hint.innerHTML += "<div style='height:6px;border-radius:3px;margin-top:5px;background:linear-gradient(90deg,#2ee07a " + Math.round((1 - left) * 100) + "%,rgba(255,255,255,.2) 0)'></div>";
+    };
+    // ---------- 2b. PUSHBACK TUG ----------
+    const PB = { ph: "drive", tx: 0, tz: 0, th: 0, tv: 0, cx: 280, cz: -205, ph2: Math.PI, pv: 0, a: 0, t: 0 };
+    const LINE_Z = -280;
+    const pbNose = () => { const f = fwd(PB.ph2); return [PB.cx + f[0] * 17, PB.cz + f[1] * 17]; };
+    const startPush = () => { Object.assign(PB, { ph: "drive", tx: 292, tz: -168, th: 0.56, tv: 0, cx: 280, cz: -205, ph2: Math.PI, pv: 0, a: 0, t: 0 }); S.fly = true; pad.style.display = "block"; topB.style.display = "flex"; hud.style.display = "block"; pushUI(); toast("🚜 Pushback tug: drive to the plane's nose wheel and hook up the towbar", 3.2); };
+    const pushUI = () => { pad.replaceChildren(); topB.replaceChildren(); tapBtn("🚶 Exit", () => leave(), "x");
+      if (PB.ph === "drive") { holdBtn("◀", "", "left:10px;bottom:0;width:70px;height:70px", "L"); holdBtn("▶", "", "left:88px;bottom:0;width:70px;height:70px", "R"); holdBtn("⛽", "gas", "right:10px;bottom:0;width:80px;height:84px", "G"); holdBtn("🛑", "brake/rev", "right:98px;bottom:0;width:70px;height:70px", "B"); V.conB = tapBtn("🔗 Connect towbar", () => pbConnect()); }
+      else if (PB.ph === "tow") { holdBtn("↶", "tail left", "left:10px;bottom:0;width:70px;height:70px", "L"); holdBtn("↷", "tail right", "left:88px;bottom:0;width:70px;height:70px", "R"); holdBtn("⏪", "PUSH back", "right:10px;bottom:0;width:84px;height:84px", "G"); holdBtn("⏩", "pull fwd", "right:102px;bottom:0;width:66px;height:70px", "B"); tapBtn("🔓 Disconnect towbar", () => pbDisconnect()); }
+      else { tapBtn("▶ Push another plane", () => { startPush(); }); } };
+    const pbConnect = () => { const n = pbNose(); const f = fwd(PB.th); const hx = PB.tx + f[0] * 2.8, hz = PB.tz + f[1] * 2.8; const d = Math.hypot(hx - n[0], hz - n[1]); if (d > 4.5 || Math.abs(PB.tv) > 1.5) { buzz(); toast("🔗 Drive closer to the nose wheel (" + Math.round(d) + " m) and stop", 1.8); return; } PB.ph = "tow"; PB.pv = 0; PB.a = 0; tone(220, 0, 0.25, "square", 0.08); tone(330, 0.2, 0.2, "square", 0.08); addPts(100, "🔗 Towbar connected! Hold ⏪ to push the plane back onto the yellow line"); pushUI(); };
+    const pbMain = () => { const f = fwd(PB.ph2); return [PB.cx - f[0] * 1.2, PB.cz - f[1] * 1.2]; };
+    const pbAligned = () => { const m = pbMain(); return Math.abs(m[1] - LINE_Z) < 6 && Math.abs(Math.sin(PB.ph2)) > 0.95; };
+    const pbDisconnect = () => { if (Math.abs(PB.pv) > 0.3) { toast("Stop first!"); return; } if (!pbAligned()) { buzz(); const m = pbMain(); toast(Math.abs(m[1] - LINE_Z) >= 6 ? "↕️ Not on the taxiway line yet — keep pushing (" + Math.round(Math.abs(m[1] - LINE_Z)) + " m)" : "↪️ Straighten the plane along the yellow line first", 2.2); return; } PB.ph = "taxi"; PB.t = 0; tone(330, 0, 0.2, "square", 0.08); addPts(300, "🔓 Disconnected! Perfect pushback — the pilots wave thanks 👋"); ding(); pushUI(); };
+    const pushStep = (dt) => {
+      const steer = (kd("R") || kd("ArrowRight") || kd("KeyD") ? 1 : 0) - (kd("L") || kd("ArrowLeft") || kd("KeyA") ? 1 : 0); const gas = kd("G") || kd("ArrowUp") || kd("KeyW"), brk = kd("B") || kd("ArrowDown") || kd("KeyS");
+      if (PB.ph === "drive") { if (gas) PB.tv = Math.min(7, PB.tv + 3 * dt); else if (brk) PB.tv = PB.tv > 0.3 ? Math.max(0, PB.tv - 9 * dt) : Math.max(-3, PB.tv - 2 * dt); else PB.tv *= Math.pow(0.4, dt);
+        PB.th -= steer * dt * PB.tv / 4; const f = fwd(PB.th); const nx = PB.tx + f[0] * PB.tv * dt, nz = PB.tz + f[1] * PB.tv * dt;
+        const lx = (nx - PB.cx), lz = (nz - PB.cz); const pf = fwd(PB.ph2); const along = lx * pf[0] + lz * pf[1], across = Math.abs(lx * pf[1] - lz * pf[0]);
+        if ((along > -22 && along < 15.5 && across < 2.4) || (Math.abs(along) < 6 && across < 17.5)) { if (Math.abs(PB.tv) > 1.5) { buzz(); toast("🛑 Don't bump the plane!", 1.2); } PB.tv = 0; } else if (nx > -290 && nx < 309 && nz > -299 && nz < -52) { PB.tx = nx; PB.tz = nz; } else PB.tv = 0;
+        look(PB.tx - f[0] * 13, 7.5, PB.tz - f[1] * 13, PB.tx + f[0] * 6, 1.5, PB.tz + f[1] * 6);
+        const n = pbNose(); const hx = PB.tx + f[0] * 2.8, hz = PB.tz + f[1] * 2.8; const d = Math.hypot(hx - n[0], hz - n[1]); if (V.conB) V.conB.style.background = d < 4.5 && Math.abs(PB.tv) < 1.5 ? "#1c9a4a" : "";
+        inst.innerHTML = cellH("km/h", Math.round(Math.abs(PB.tv) * 3.6)) + cellH("NOSE WHEEL", Math.round(d) + " m") + cellH("⭐", V.pts); hint.textContent = d < 4.5 ? "✅ In position! Stop and tap 🔗 Connect towbar" : "Drive to the nose wheel: " + dirTxt(n[0], n[1], PB.tx, PB.tz, PB.th) + " · " + Math.round(d) + " m"; return; }
+      if (PB.ph === "tow") { const tgt = gas ? -1.9 : brk ? 0.9 : 0; PB.pv += Math.max(-dt * 1.2, Math.min(dt * 1.2, tgt - PB.pv)); PB.a += Math.max(-dt * 0.6, Math.min(dt * 0.6, steer * 0.62 - PB.a));
+        const m = pbMain(); const f0 = fwd(PB.ph2); let mx = m[0] + f0[0] * PB.pv * dt, mz = m[1] + f0[1] * PB.pv * dt; PB.ph2 += PB.pv * Math.tan(PB.a) / 18.2 * dt; const f1 = fwd(PB.ph2);
+        if (mz < -296 || mz > -60 || mx < -280 || mx > 305) { PB.pv = 0; mx = m[0]; mz = m[1]; } PB.cx = mx + f1[0] * 1.2; PB.cz = mz + f1[1] * 1.2;
+        const n = pbNose(); const ta = fwd(PB.ph2 + PB.a); PB.tx = n[0] + ta[0] * 4.6; PB.tz = n[1] + ta[1] * 4.6; PB.th = PB.ph2 + PB.a + Math.PI;
+        look(n[0] + f1[0] * 26, 19, n[1] + f1[1] * 26, PB.cx - f1[0] * 10, 2, PB.cz - f1[1] * 10);
+        const mm = pbMain(); const dz = Math.round(Math.abs(mm[1] - LINE_Z)); const hdg = Math.abs(Math.sin(PB.ph2)); inst.innerHTML = cellH("TO LINE", dz + " m") + cellH("ALIGN", Math.round(hdg * 100) + "%") + cellH("NOSE °", Math.round(PB.a * 57)) + cellH("⭐", V.pts);
+        hint.textContent = pbAligned() ? "✅ Lined up on the taxiway! Stop and tap 🔓 Disconnect" : dz > 18 ? "Hold ⏪ to push back · steer ↶ ↷ to swing the tail east or west" : "Swing the tail so the plane lines up with the yellow line"; return; }
+      if (PB.ph === "taxi") { PB.t += dt; PB.pv = Math.min(9, PB.pv + dt * 1.2); const f1 = fwd(PB.ph2); PB.cx += f1[0] * PB.pv * dt; PB.cz += f1[1] * PB.pv * dt; look(PB.tx + 14, 16, PB.tz + 18, PB.cx, 3, PB.cz);
+        inst.innerHTML = cellH("PLANE", Math.round(PB.pv * 1.94) + " kt") + cellH("⭐", V.pts); hint.textContent = "🛫 The plane is taxiing to the runway — great work!"; if (PB.t > 22 && PB.ph !== "done") { PB.ph = "done"; addPts(200, "🛫 Your plane reached the runway!"); pushUI(); } }
+      if (PB.ph === "done") { look(PB.tx + 14, 16, PB.tz + 18, PB.tx, 1, PB.tz); hint.textContent = "🏁 Pushback complete! Tap ▶ to push another plane"; }
+    };
+    // ---------- 6. WORKING JET BRIDGES ----------
+    const JB = (w.jb17 || []).map(j => Object.assign({ ext: 1, tgt: 1, snd: 0 }, j));
+    const jbNear = () => { let best = null, bd = 9; for (const j of JB) { const d = Math.hypot(j.x - S.x, j.z - S.z); if (d < bd && Math.abs(j.y - S.y) < 1.6) { bd = d; best = j; } } return best; };
+    const jbToggle = (j) => { if (!j) return; j.tgt = j.tgt > 0.5 ? 0 : 1; tone(160, 0, 0.5, "sawtooth", 0.05, 120); toast(j.tgt ? "🌉 Gate " + j.gate + ": extending the jet bridge to the L1 door…" : "🌉 Gate " + j.gate + ": retracting the jet bridge…"); };
+    nearB.addEventListener("click", (e) => { e.stopPropagation(); audio(); jbToggle(jbNear()); });
+    let jbI = 0;
+    const startBridge = () => { S.fly = true; topB.style.display = "flex"; hud.style.display = "block"; jbI = Math.max(0, JB.findIndex(j => j.gate === "A2"));
+      tapBtn("🌉 Connect", () => { const j = JB[jbI]; if (j && j.tgt < 0.5) jbToggle(j); }); tapBtn("↩ Retract", () => { const j = JB[jbI]; if (j && j.tgt > 0.5) jbToggle(j); }); tapBtn("◀ Gate", () => { jbI = (jbI + JB.length - 1) % JB.length; }); tapBtn("Gate ▶", () => { jbI = (jbI + 1) % JB.length; });
+      toast("🌉 Jet bridge operator: connect and retract the bridge at the gate", 3); };
+    const bridgeStep = () => { const j = JB[jbI]; if (!j) return; const f = fwd(j.rot); const r = [-f[1], f[0]]; look(j.x - f[0] * 4 + r[0] * 18, j.y + 6, j.z - f[1] * 4 + r[1] * 18, j.x + f[0] * 3, j.y + 0.5, j.z + f[1] * 3);
+      inst.innerHTML = cellH("GATE", j.gate) + cellH("BRIDGE", Math.round(j.ext * 100) + "%") + cellH("STATUS", j.ext > 0.98 ? "DOCKED" : j.ext < 0.02 ? "PARKED" : "MOVING"); hint.textContent = j.ext > 0.98 ? "✅ Docked at the L1 door — passengers can board" : j.ext < 0.02 ? "↩ Retracted — the plane is clear for pushback" : "⚠️ Bridge moving · beacon flashing"; };
+    // ---------- 8. BAGGAGE HANDLER ----------
+    const BF = [["FI450", "LHR", "#e53935", "🔴"], ["OG110", "CPH", "#8e24aa", "🟣"], ["SK596", "OSL", "#1e88e5", "🔵"], ["BA801", "LHR", "#1a2a5e", "⚫"], ["LH859", "FRA", "#f9b000", "🟡"], ["DL249", "JFK", "#2e7d32", "🟢"]];
+    let bg = { ph: "sort", n: 0, score: 0, set: [], cur: null, t0: 0, belt: 0, loaded: 0, bags: [] };
+    const BL = { a: [251.9, 2.55, -142], b: [259.6, 0.75, -142] };
+    const startBag = () => { S.fly = true; topB.style.display = "flex"; game.style.display = "block"; const pool = BF.slice().sort(() => Math.random() - 0.5); bg = { ph: "sort", n: 0, score: 0, set: pool.slice(0, 3), cur: null, t0: 0, belt: 0, loaded: 0, bags: [] }; bagRound(); toast("🧳 Baggage handler: sort the suitcases to the right flight cart!", 3); };
+    const bagRound = () => { game.replaceChildren(); if (bg.n >= 8) { bagLoadUI(); return; } const f = bg.set[Math.floor(Math.random() * 3)]; bg.cur = f; const head = mk("div", "v16ghead"); head.innerHTML = "<span>🧳 Sorting belt · bag " + (bg.n + 1) + "/8</span><span>⭐ " + bg.score + "</span>"; game.appendChild(head);
+      const belt = mk("div", ""); belt.style.cssText = "position:relative;height:92px;border-radius:12px;background:repeating-linear-gradient(90deg,#2a2c30 0 18px,#33363b 18px 36px);overflow:hidden;border:2px solid #555"; const bag = mk("div", ""); bag.style.cssText = "position:absolute;top:10px;left:-120px;transition:left 1.2s ease-out;font-size:50px;line-height:1"; bag.innerHTML = "🧳<span style='position:absolute;left:44px;top:6px;font:800 11px/1.1 system-ui;background:" + f[2] + ";color:#fff;padding:4px 5px;border-radius:6px;border:2px solid #fff;white-space:nowrap'>" + f[0] + "<br>" + f[1] + "</span>"; belt.appendChild(bag); game.appendChild(belt); setTimeout(() => { bag.style.left = "calc(50% - 50px)"; }, 30);
+      const tb = mk("div", "v16timer"); tb.style.width = "100%"; game.appendChild(tb); bg.tb = tb; bg.t0 = performance.now(); bg.lim = 6000;
+      const row = mk("div", "row"); for (const c of bg.set) { const b = mk("button", ""); b.style.cssText = "background:" + c[2] + ";color:#fff;font-size:13px;line-height:1.2"; b.innerHTML = "🛒 " + c[0] + "<br><small>" + c[1] + "</small>"; b.addEventListener("click", (e) => { e.stopPropagation(); audio(); bagJudge(c === f); }); row.appendChild(b); } game.appendChild(row); };
+    const bagJudge = (ok) => { if (!bg.cur) return; bg.cur = null; if (ok) { bg.score += 100; addPts(100, "✅ Bag on the right cart!"); ding(); } else { bg.score -= 50; addPts(-50, "❌ Wrong flight — that bag would get lost!"); buzz(); } bg.n++; game.querySelectorAll(".row button").forEach(b => { b.disabled = true; b.style.opacity = "0.5"; }); V.gTimer = setTimeout(() => { if (V.mode === "bag") bagRound(); }, 800); };
+    const bagLoadUI = () => { bg.ph = "load"; bg.loaded = 0; bg.bags = []; bg.spawn = 0; game.replaceChildren(); const head = mk("div", "v16ghead"); head.innerHTML = "<span>🚚 Belt loader · aft cargo hold</span><span>⭐ " + bg.score + "</span>"; game.appendChild(head);
+      const p = mk("div", ""); p.style.cssText = "font-size:13px;margin-bottom:6px"; p.textContent = "Hold ⬆ LOAD to run the belt and load 10 bags into the hold!"; game.appendChild(p); const bar = mk("div", "v16timer"); bar.style.width = "0%"; bar.style.background = "#2ee07a"; game.appendChild(bar); bg.bar = bar;
+      const row = mk("div", "row"); const b = mk("button", "ok", "⬆ HOLD TO LOAD"); b.style.minHeight = "64px"; const on = (e) => { e.stopPropagation(); e.preventDefault(); audio(); V.keys.LOAD = 1; }; const off = (e) => { e.stopPropagation(); V.keys.LOAD = 0; }; b.addEventListener("pointerdown", on); for (const t of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(t, off); row.appendChild(b); game.appendChild(row); toast("🚚 Now load the plane with the belt loader!"); };
+    const bagFinish = () => { bg.ph = "done"; game.replaceChildren(); const h3 = mk("h3", "", "🏁 Flight loaded!"); const p = mk("p", "", "You scored " + bg.score + " points as a Baggage Handler. The cargo door is closed — ready for departure!"); const row = mk("div", "row"); const a = mk("button", "ok", "▶ Another shift"); a.addEventListener("click", (e) => { e.stopPropagation(); startBag(); }); const b = mk("button", "no", "🚶 Exit"); b.addEventListener("click", (e) => { e.stopPropagation(); leave(); }); row.appendChild(a); row.appendChild(b); game.appendChild(h3); game.appendChild(p); game.appendChild(row); chime(); };
+    const bagStep = (dt) => { look(268, 7.5, -125, 254.5, 1.6, -142.5);
+      if (bg.ph === "sort" && bg.cur && bg.tb) { const r = 1 - (performance.now() - bg.t0) / bg.lim; bg.tb.style.width = Math.max(0, r * 100) + "%"; if (r <= 0) { bg.cur = null; bg.score -= 50; addPts(-50, "⏰ Too slow — the bag fell off the belt!"); buzz(); bg.n++; V.gTimer = setTimeout(() => { if (V.mode === "bag") bagRound(); }, 700); } }
+      if (bg.ph === "load") { const run = kd("LOAD") || kd("Space"); if (run) { bg.spawn -= dt; if (bg.spawn <= 0 && bg.loaded + bg.bags.length < 10) { bg.spawn = 0.85; bg.bags.push({ u: 0, c: [[0.85, 0.1, 0.15], [0.1, 0.3, 0.8], [0.2, 0.2, 0.22], [0.9, 0.6, 0.1], [0.3, 0.6, 0.3]][Math.floor(Math.random() * 5)] }); } }
+        for (let i = bg.bags.length - 1; i >= 0; i--) { const b = bg.bags[i]; if (run) b.u += dt * 0.32; if (b.u >= 1) { bg.bags.splice(i, 1); bg.loaded++; bg.score += 30; addPts(30, ""); tone(520 + bg.loaded * 30, 0, 0.08, "sine", 0.08); } }
+        if (bg.bar) bg.bar.style.width = (bg.loaded * 10) + "%"; if (run && SND17.ok) { } if (bg.loaded >= 10) { addPts(200, "✅ All bags loaded into the hold!"); bagFinish(); } } };
+    const SND17 = { ok: false };
+    // ---------- 5. LIVE RADAR + traffic ----------
+    const AL = { Icelandair: [0, "#3a7bff", "FI"], PLAY: [2, "#f0145a", "OG"], "British Airways": [4, "#e8eef9", "BA"], SAS: [5, "#5aa0ff", "SK"], Delta: [6, "#ff4a5a", "DL"], Lufthansa: [7, "#f9b000", "LH"] };
+    const ARR = [["Icelandair", "FI614", "New York JFK → KEF", "Boeing 757-200"], ["Icelandair", "FI451", "London Heathrow → KEF", "Boeing 737 MAX 8"], ["PLAY", "OG901", "Boston → KEF", "Airbus A321neo"], ["British Airways", "BA800", "London Heathrow → KEF", "Airbus A320neo"], ["SAS", "SK595", "Oslo → KEF", "Airbus A320neo"], ["Delta", "DL248", "New York JFK → KEF", "Boeing 757-200"], ["Lufthansa", "LH858", "Frankfurt → KEF", "Airbus A320neo"], ["Icelandair", "FI205", "Copenhagen → KEF", "Airbus A321LR"]];
+    const DEP = [["Icelandair", "FI450", "KEF → London Heathrow", "Boeing 737 MAX 8"], ["PLAY", "OG110", "KEF → Copenhagen", "Airbus A321neo"], ["British Airways", "BA801", "KEF → London Heathrow", "Airbus A320neo"], ["SAS", "SK596", "KEF → Oslo", "Airbus A320neo"], ["Delta", "DL249", "KEF → New York JFK", "Boeing 757-200"], ["Lufthansa", "LH859", "KEF → Frankfurt", "Airbus A320neo"], ["Icelandair", "FI615", "KEF → New York JFK", "Boeing 757-200"]];
+    const OVF = [["British Airways", "BA286", "London → San Francisco", "Airbus A380"], ["Lufthansa", "LH400", "Frankfurt → New York", "Boeing 747-8"], ["Delta", "DL41", "Amsterdam → Seattle", "Airbus A330neo"], ["SAS", "SK909", "Copenhagen → Newark", "Airbus A330"], ["Icelandair", "FI681", "Toronto → KEF (holding)", "Boeing 767-300"]];
+    const TR = { list: [], seq: 0, nA: 8, nD: 4, nO: 3 };
+    const RC = { x: 900, z: 1200 };
+    const pickR = (a) => a[Math.floor(Math.random() * a.length)];
+    const trNew = (kind, prog) => { const d = kind === "arr" ? pickR(ARR) : kind === "dep" ? pickR(DEP) : pickR(OVF); if (TR.list.some(t => t.cs === d[1])) return; const t = { id: ++TR.seq, kind, al: d[0], cs: d[1], route: d[2], type: d[3], idx: AL[d[0]][0], col: AL[d[0]][1], x: 0, y: 0, z: RW2.z, h: Math.PI / 2, v: 0, pitch: 0, st: "", t: 0 };
+      if (kind === "arr") { const dist = prog != null ? prog : 9500; t.x = RW2.xE - 300 + dist; t.v = 74; t.st = "Approach RWY 28"; }
+      else if (kind === "dep") { t.x = RW2.xE - 120; t.v = 0; t.st = "Holding short RWY 28"; t.hold = 3 + Math.random() * 4; if (prog) { t.x -= prog; t.v = 70; t.hold = 0; t.st = "Departing RWY 28"; } }
+      else { const a = Math.random() * 6.283, off = (Math.random() - 0.5) * 5000; t.h = a; const f = fwd(a); const r = [-f[1], f[0]]; const back = prog != null ? prog : 11000; t.x = RC.x - f[0] * back + r[0] * off; t.z = RC.z - f[1] * back + r[1] * off; t.y = 2500 + Math.floor(Math.random() * 4) * 250; t.fl = 330 + Math.floor(Math.random() * 6) * 10; t.v = 235; t.st = "Overflight · FL" + t.fl; }
+      TR.list.push(t); return t; };
+    trNew("arr", 6500); trNew("arr", 1800); trNew("dep", 1400); trNew("ovf", 6000); trNew("ovf", 2000); trNew("dep");
+    const rwyBusy = (me) => TR.list.some(t => t !== me && (t.kind === "arr" && t.x - RW2.xE < 3500 && t.y < 250 && t.v > 20 || t.kind === "dep" && t.st === "Departing RWY 28" && t.y < 60));
+    const trStep = (dt) => {
+      TR.nA -= dt; TR.nD -= dt; TR.nO -= dt;
+      if (TR.nA <= 0) { TR.nA = 45 + Math.random() * 30; if (TR.list.filter(t => t.kind === "arr").length < 3) trNew("arr"); }
+      if (TR.nD <= 0) { TR.nD = 40 + Math.random() * 30; if (TR.list.filter(t => t.kind === "dep").length < 2) trNew("dep"); }
+      if (TR.nO <= 0) { TR.nO = 30 + Math.random() * 25; if (TR.list.filter(t => t.kind === "ovf").length < 3) trNew("ovf"); }
+      for (let i = TR.list.length - 1; i >= 0; i--) { const t = TR.list[i]; t.t += dt; const f = fwd(t.h);
+        if (t.kind === "arr") { const td = RW2.xE - 300; if (t.x > td) { t.y = Math.max(0, (t.x - td) * 0.052); t.pitch = 0.04; } else { t.y = 0; t.pitch = 0; if (t.st.indexOf("Approach") === 0) t.st = "Landed · rolling out"; t.v = Math.max(14, t.v - 2.6 * dt); if (t.v <= 14.2) t.st = "Taxiing to gate"; }
+          t.x += f[0] * t.v * dt; if (t.x < RW2.xE - 2300) { TR.list.splice(i, 1); continue; } }
+        else if (t.kind === "dep") { if (t.st === "Holding short RWY 28") { t.hold -= dt; if (t.hold <= 0 && !rwyBusy(t)) t.st = "Departing RWY 28"; continue; } t.v = Math.min(95, t.v + 2.4 * dt); t.x += f[0] * t.v * dt; if (t.v > 72) { t.y += (t.v - 70) * 0.35 * dt + t.y * 0.06 * dt; t.pitch = Math.max(-0.16, -0.003 * t.y - 0.06); } if (t.y > 60) t.st = "Climbing · " + (t.route.split("→")[1] || "").trim(); if (t.y > 2200 || t.x < RW2.xE - 16000) { TR.list.splice(i, 1); continue; } }
+        else { t.x += f[0] * t.v * dt; t.z += f[1] * t.v * dt; if (Math.hypot(t.x - RC.x, t.z - RC.z) > 12500) { TR.list.splice(i, 1); continue; } } } };
+    const trAlt = (t) => t.kind === "ovf" ? t.fl * 100 : Math.round(t.y * 3.281 / 10) * 10;
+    let rcv = null, rctx = null, rsel = 0, rzoom = 1, rcard = null, rT = 0;
+    const ZR = [3500, 7000, 12000];
+    const radXY = (x, z, cw) => { const R = ZR[rzoom]; return [cw / 2 + (x - RC.x) / R * cw * 0.48, cw / 2 + (z - RC.z) / R * cw * 0.48]; };
+    const buildRad = () => { rad.replaceChildren(); const hd = mk("div", "rh"); const ttl = mk("span", "", "📡 KEF Live Radar"); const zb = mk("button", "", "🔍 Zoom"); zb.addEventListener("click", (e) => { e.stopPropagation(); rzoom = (rzoom + 1) % 3; }); const xb = mk("button", "", "✖ Close"); xb.addEventListener("click", (e) => { e.stopPropagation(); leave(); }); const bx = mk("div", ""); bx.style.cssText = "display:flex;gap:6px"; bx.appendChild(zb); bx.appendChild(xb); hd.appendChild(ttl); hd.appendChild(bx); rad.appendChild(hd);
+      if (!rcv) { rcv = document.createElement("canvas"); rcv.width = 640; rcv.height = 640; rctx = rcv.getContext("2d"); rcv.addEventListener("click", (e) => { e.stopPropagation(); const r = rcv.getBoundingClientRect(); const px = (e.clientX - r.left) / r.width * rcv.width, py = (e.clientY - r.top) / r.height * rcv.height; let best = null, bd = 60; for (const t of TR.list) { const p = radXY(t.x, t.z, rcv.width); const d = Math.hypot(p[0] - px, p[1] - py); if (d < bd) { bd = d; best = t; } } if (best) { rsel = best.id; tone(1200, 0, 0.06, "sine", 0.06); renderCard(true); } }); }
+      rad.appendChild(rcv); rcard = mk("div", "rc"); rad.appendChild(rcard); const rb = mk("div", "rb"); const fb = mk("button", "go", "🎥 Follow Camera"); fb.addEventListener("click", (e) => { e.stopPropagation(); const t = TR.list.find(q => q.id === rsel); if (!t) { toast("Tap a plane on the radar first"); return; } const sv = V.saved; enter("follow", t.id); if (sv) V.saved = sv; }); const wb = mk("button", "", "🚶 Exit"); wb.addEventListener("click", (e) => { e.stopPropagation(); leave(); }); rb.appendChild(fb); rb.appendChild(wb); rad.appendChild(rb); };
+    let cardKey = "";
+    const renderCard = (force) => { if (!rcard) return; const t = TR.list.find(q => q.id === rsel); const key = t ? t.id + t.st + Math.round(t.y / 30) + Math.round(t.v) : "L" + TR.list.map(q => q.id).join(","); if (!force && key === cardKey) return; cardKey = key;
+      if (t) { rcard.innerHTML = "<div style='display:flex;justify-content:space-between;align-items:center'><b>✈️ " + t.cs + "</b><span style='background:" + t.col + ";color:#111;border-radius:8px;padding:2px 8px;font-weight:800'>" + t.al + "</span></div><div style='font-size:14px;font-weight:750;margin-top:2px'>" + t.route + "</div><div style='opacity:.8'>" + t.type + "</div><div class='rg'><div>ALT<b>" + (t.kind === "ovf" ? "FL" + t.fl : trAlt(t).toLocaleString() + " ft") + "</b></div><div>SPEED<b>" + Math.round(t.v * 1.944) + " kt</b></div><div>HDG<b>" + String(((Math.round(-t.h * 57.3) % 360) + 360) % 360 || 360).padStart(3, "0") + "</b></div></div><div style='margin-top:5px;color:#7dffb0;font-weight:800'>● " + t.st + "</div>"; }
+      else { rcard.replaceChildren(); const p = mk("div", "", "Tap a blip on the radar — or a flight below:"); p.style.cssText = "opacity:.8;margin-bottom:3px"; rcard.appendChild(p); for (const q of TR.list) { const r = mk("div", "fl"); r.innerHTML = "<i style='background:" + q.col + "'></i><b style='font-size:13px'>" + q.cs + "</b><span style='flex:1;opacity:.8'>" + q.route + "</span>"; r.addEventListener("click", (e) => { e.stopPropagation(); rsel = q.id; renderCard(true); }); rcard.appendChild(r); } } };
+    const drawRad = () => { if (!rctx) return; const c = rctx, cw = rcv.width; c.clearRect(0, 0, cw, cw); const g = c.createRadialGradient(cw / 2, cw / 2, 10, cw / 2, cw / 2, cw * 0.55); g.addColorStop(0, "#06331c"); g.addColorStop(1, "#010d06"); c.fillStyle = g; c.fillRect(0, 0, cw, cw);
+      c.save(); c.beginPath(); c.arc(cw / 2, cw / 2, cw * 0.49, 0, 7); c.clip();
+      c.fillStyle = "rgba(20,70,110,.45)"; c.beginPath(); const coast = [[-30000, -2300], [-6000, -2300], [-2600, -2500], [-1200, -2050], [600, -2350], [2600, -2650], [5200, -2400], [30000, -2700], [30000, -30000], [-30000, -30000]]; coast.forEach((p, i) => { const q = radXY(p[0], p[1], cw); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.fill();
+      c.strokeStyle = "rgba(46,224,122,.35)"; c.lineWidth = 1.5; c.fillStyle = "rgba(125,255,176,.7)"; font(c, 15, 700); c.textAlign = "left"; for (let k = 1; k <= 4; k++) { const rr = cw * 0.48 * k / 4; c.beginPath(); c.arc(cw / 2, cw / 2, rr, 0, 7); c.stroke(); c.fillText((ZR[rzoom] * k / 4000).toFixed(ZR[rzoom] < 5000 ? 1 : 0) + " km", cw / 2 + rr * 0.72, cw / 2 - rr * 0.7); }
+      c.strokeStyle = "rgba(220,240,230,.9)"; c.lineWidth = Math.max(3, 60 / ZR[rzoom] * 40); const ln = (a, b) => { const p = radXY(a[0], a[1], cw), q = radXY(b[0], b[1], cw); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); };
+      ln([RW1.x, RW1.zN], [RW1.x, RW1.zS]); ln([RW2.xW, RW2.z], [RW2.xE, RW2.z]); c.strokeStyle = "rgba(200,200,200,.45)"; c.lineWidth = 2; ln([-280, -280], [RW1.x, -280]); ln([RW1.x - 110, -280], [RW1.x - 110, RW1.zS]);
+      c.fillStyle = "rgba(150,170,200,.75)"; { const p = radXY(-134, -200, cw), q = radXY(250, 46, cw); c.fillRect(p[0], p[1], q[0] - p[0], q[1] - p[1]); } c.fillStyle = "rgba(255,255,255,.8)"; font(c, 15, 800); { const p = radXY(RW1.x + 60, RW1.zN - 120, cw); c.fillText("19", p[0], p[1]); const q = radXY(RW1.x + 60, RW1.zS + 200, cw); c.fillText("01", q[0], q[1]); const s = radXY(RW2.xW - 300, RW2.z - 60, cw); c.fillText("10", s[0], s[1]); const u = radXY(RW2.xE + 120, RW2.z - 60, cw); c.fillText("28", u[0], u[1]); const tm = radXY(-80, 120, cw); c.fillText("KEF", tm[0], tm[1]); }
+      const sw = (S.t * 1.6) % 6.283; for (let i = 0; i < 18; i++) { const a = sw - i * 0.03; c.strokeStyle = "rgba(46,224,122," + (0.5 * (1 - i / 18)).toFixed(3) + ")"; c.lineWidth = 4; c.beginPath(); c.moveTo(cw / 2, cw / 2); c.lineTo(cw / 2 + Math.cos(a) * cw * 0.49, cw / 2 + Math.sin(a) * cw * 0.49); c.stroke(); }
+      for (const t of TR.list) { const p = radXY(t.x, t.z, cw); const sel = t.id === rsel; c.save(); c.translate(p[0], p[1]); c.rotate(-t.h); c.fillStyle = t.col; c.strokeStyle = "#000"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -13); c.lineTo(9, 9); c.lineTo(0, 4); c.lineTo(-9, 9); c.closePath(); c.fill(); c.stroke(); c.restore();
+        if (sel) { c.strokeStyle = "#ffe27a"; c.lineWidth = 3; c.beginPath(); c.arc(p[0], p[1], 20 + Math.sin(S.t * 6) * 3, 0, 7); c.stroke(); }
+        c.fillStyle = sel ? "#ffe27a" : "#bfffd8"; font(c, 15, 800); c.textAlign = "left"; c.fillText(t.cs, p[0] + 14, p[1] - 4); font(c, 13, 600); c.fillText((t.kind === "ovf" ? "FL" + t.fl : String(Math.round(trAlt(t) / 100)).padStart(3, "0")) + " " + Math.round(t.v * 1.944), p[0] + 14, p[1] + 12); }
+      c.restore(); c.strokeStyle = "#2ee07a"; c.lineWidth = 3; c.beginPath(); c.arc(cw / 2, cw / 2, cw * 0.49, 0, 7); c.stroke(); };
+    const startRadar = () => { rad.style.display = "flex"; buildRad(); renderCard(true); toast("📡 Tap any plane blip to see its flight card", 2.6); };
+    // follow camera
+    const startFollow = (id) => { V.fol = id; S.fly = true; topB.style.display = "flex"; hud.style.display = "block"; tapBtn("📡 Radar", () => { const sv = V.saved; enter("radar"); if (sv) V.saved = sv; }); V.fcam = 0; tapBtn("🎥 View", () => { V.fcam = (V.fcam + 1) % 3; }); };
+    const followStep = () => { const t = TR.list.find(q => q.id === V.fol); if (!t) { hint.textContent = "That flight has left the radar — pick another"; return; } const f = fwd(t.h); const r = [-f[1], f[0]];
+      if (V.fcam === 0) look(t.x - f[0] * 70 + r[0] * 18, t.y + 18, t.z - f[1] * 70 + r[1] * 18, t.x, t.y + 3, t.z); else if (V.fcam === 1) look(t.x + r[0] * 55 + f[0] * 10, t.y + 6, t.z + r[1] * 55 + f[1] * 10, t.x, t.y + 3, t.z); else look(t.x + f[0] * 120, Math.max(3, t.y - 4), t.z + f[1] * 120, t.x, t.y + 3, t.z);
+      inst.innerHTML = cellH("FLIGHT", t.cs) + cellH("ALT", t.kind === "ovf" ? "FL" + t.fl : trAlt(t) + " ft") + cellH("SPEED", Math.round(t.v * 1.944) + " kt"); hint.textContent = t.al + " · " + t.route + " · " + t.st; };
+    // ---------- 4. AIRLINE SPOTTING ----------
+    const SPOTS = [["British Airways", 140, -82, Math.PI, "A2 · Airbus A320neo"], ["Lufthansa", 220, -82, Math.PI, "A4 · Airbus A320neo"], ["SAS", -150, -260, 0, "Remote stand · A320neo"], ["Delta", -220, -110, 0, "Remote stand · Boeing 757 look"], ["PLAY", 200, -150, 0, "Remote stand · A321neo"], ["Icelandair", 250, -150, 0, "Remote stand · 737 MAX look"], ["British Airways", 150, -220, 0, "Remote stand"], ["Lufthansa", 210, -230, 0, "Remote stand"]];
+    let spI = 0;
+    const startSpot = () => { S.fly = true; topB.style.display = "flex"; hud.style.display = "block"; spI = 0; tapBtn("◀ Prev", () => { spI = (spI + SPOTS.length - 1) % SPOTS.length; }); tapBtn("Next ▶", () => { spI = (spI + 1) % SPOTS.length; }); tapBtn("📡 Live Radar", () => enter("radar")); toast("✈️ Airline spotting: tap Next ▶ to see every livery", 2.6); };
+    const spotStep = () => { const s = SPOTS[spI]; const f = fwd(s[3]); const r = [-f[1], f[0]]; const sw = Math.sin(S.t * 0.25) * 6; look(s[1] + r[0] * 26 - f[0] * 6 + f[0] * sw, 7.5, s[2] + r[1] * 26 - f[1] * 6 + f[1] * sw, s[1] - f[0] * 6, 4.6, s[2] - f[1] * 6);
+      inst.innerHTML = cellH("AIRLINE", s[0]) + cellH("SPOT", (spI + 1) + "/" + SPOTS.length); hint.textContent = s[4] + " · also flying in Live Radar & ATC"; };
+    // ---------- 9. ARRIVING PASSENGER ----------
+    const AR = { step: 0, t: 0, px: 0, py: 0, pz: 0, pv: 0, bag: 0, grabbed: false, customs: false, done: false };
+    const ARRSTEPS = ["Land at KEF on FI614 from New York", "Step off · walk in through Arrivals · Komur", "Passport control → baggage reclaim belt 1", "Tap YOUR pink suitcase on the carousel", "Green customs → Arrivals Hall → Flybus 🚌"];
+    const BUSF = { x: 62, z: 53, h: Math.PI / 2 };
+    const arrTarget = () => AR.step === 2 ? [52.8, 0.05, -48.6] : AR.step === 3 ? (AR.pass ? [44.6, 0, -34] : null) : AR.step === 4 ? arrBag() : AR.step === 5 ? (AR.customs ? [56.6, 0, 50.4] : [49, 0, -12]) : null;
+    const renderObj = () => { obj.replaceChildren(); const hd = mk("div", "hd"); const tt = mk("span", "", "🧳 Arriving Passenger · ⭐ " + V.pts); const sk = mk("button", "", "⏩ Skip step"); sk.addEventListener("click", (e) => { e.stopPropagation(); audio(); arrSkip(); }); hd.appendChild(tt); if (AR.step < 6) hd.appendChild(sk); obj.appendChild(hd);
+      ARRSTEPS.forEach((s, i) => { const r = mk("div", "st" + (i + 1 === AR.step ? " on" : i + 1 < AR.step ? " ok" : "")); r.textContent = (i + 1 < AR.step ? "✅ " : i + 1 === AR.step ? "👉 " : "⬜ ") + s; obj.appendChild(r); }); V.tip = mk("div", "tip"); obj.appendChild(V.tip); };
+    const startArr = () => { Object.assign(AR, { step: 1, t: 0, px: RW1.x, py: 70, pz: -1350, pv: 78, bag: Math.random() * 30, grabbed: false, customs: false, done: false, pass: false }); S.fly = true; obj.style.display = "block"; topB.style.display = "flex"; renderObj(); toast("🛬 Icelandair FI614 from New York is landing at Keflavík!", 3); };
+    const arrGo = (n) => { AR.step = n; AR.t = 0; renderObj(); ding();
+      if (n === 2) fadeTo(() => { S.fly = false; S.x = 55; S.y = 0.05; S.z = -57.5; S.yaw = Math.PI; S.pitch = -0.04; toast("🚌 The apron bus dropped you at Arrivals · Komur — walk in!", 3); });
+      if (n === 3) { game.style.display = "block"; game.replaceChildren(); const c = mk("div", "v16card"); c.innerHTML = "<div class='ph'>👮</div><div><b>🛂 Passport control</b><br>You arrived from New York (non-Schengen). Show your passport to the officer!</div>"; game.appendChild(c); const row = mk("div", "row"); const b = mk("button", "ok", "🛂 Show passport"); b.addEventListener("click", (e) => { e.stopPropagation(); audio(); tone(180, 0, 0.12, "square", 0.15); AR.pass = true; game.style.display = "none"; addPts(100, "🛂 Stamped! Welcome to Iceland — now find baggage belt 1"); renderObj(); }); row.appendChild(b); game.appendChild(row); }
+      if (n === 4) toast("🧳 Your pink suitcase with the yellow ribbon is coming round — tap it!", 3);
+      if (n === 5) toast("🟢 Nothing to declare: walk through the green Customs channel", 3);
+      if (n === 6) arrFinish(); };
+    const arrSkip = () => { if (AR.step === 1) arrGo(2); else if (AR.step === 2) { S.fly = false; S.x = 52.8; S.y = 0.02; S.z = -46; S.yaw = Math.PI; arrGo(3); } else if (AR.step === 3) { AR.pass = true; game.style.display = "none"; S.x = 44.8; S.y = 0.02; S.z = -36; S.yaw = Math.PI / 2; arrGo(4); } else if (AR.step === 4) arrGrab(); else if (AR.step === 5) { S.x = 56; S.y = 0.05; S.z = 49; S.yaw = Math.PI; arrGo(6); } };
+    const arrBag = () => { const cx = 42.5, r = 1.2, za = -42.3, zb = -25.7, Ls = zb - za, Lc = Math.PI * r, L = 2 * Ls + 2 * Lc; let u = ((S.t * 0.55 + AR.bag) % L + L) % L; let x, z; if (u < Ls) { x = cx + r; z = za + u; } else if ((u -= Ls) < Lc) { const a = u / r; x = cx + r * Math.cos(a); z = zb + r * Math.sin(a); } else if ((u -= Lc) < Ls) { x = cx - r; z = zb - u; } else { u -= Ls; const a = Math.PI + u / r; x = cx + r * Math.cos(a); z = za + r * Math.sin(a); } return [x, 0.66, z]; };
+    const arrGrab = () => { if (AR.step !== 4 || AR.grabbed) return; AR.grabbed = true; addPts(200, "🧳 Got it! That's your bag"); arrGo(5); };
+    const proj = (x, y, z) => { const P = V.VP; if (!P) return null; const r = root.getBoundingClientRect(); const cx = P[0] * x + P[4] * y + P[8] * z + P[12], cy = P[1] * x + P[5] * y + P[9] * z + P[13], cw = P[3] * x + P[7] * y + P[11] * z + P[15]; if (cw <= 0.01) return null; return [(cx / cw * 0.5 + 0.5) * r.width, (0.5 - cy / cw * 0.5) * r.height]; };
+    let tdown = null;
+    root.addEventListener("pointerdown", (e) => { tdown = [e.clientX, e.clientY, performance.now()]; }, true);
+    root.addEventListener("pointerup", (e) => { if (!tdown || V.mode !== "arr" || AR.step !== 4) return; const d = Math.hypot(e.clientX - tdown[0], e.clientY - tdown[1]); if (d > 14 || performance.now() - tdown[2] > 600) return; const b = arrBag(); if (Math.hypot(b[0] - S.x, b[2] - S.z) > 11) { toast("👀 Walk closer to the belt first"); return; } const p = proj(b[0], b[1] + 0.25, b[2]); const r = root.getBoundingClientRect(); if (p && Math.hypot(p[0] - (e.clientX - r.left), p[1] - (e.clientY - r.top)) < 70) arrGrab(); }, true);
+    const arrFinish = () => { AR.done = true; obj.style.display = "none"; cel.replaceChildren(); for (let i = 0; i < 70; i++) { const s = mk("i"); s.style.cssText = "left:" + Math.random() * 100 + "%;background:" + ["#ffd23a", "#e0218a", "#2ee07a", "#3a7bff", "#ff6a10", "#fff"][i % 6] + ";animation-duration:" + (2.2 + Math.random() * 2.5) + "s;animation-delay:" + (-Math.random() * 3) + "s"; cel.appendChild(s); }
+      const card = mk("div", "card glass"); card.innerHTML = "<div style='font-size:46px'>🎉🚌🇮🇸</div><h2>Velkomin til Íslands!</h2><p>You landed, cleared passport control, grabbed your suitcase, walked through green customs and boarded the Flybus to Reykjavík.</p><p style='font-size:18px;font-weight:800'>Journey complete · +1000 ⭐</p>"; const a = mk("button", "", "🔁 Arrive again"); a.addEventListener("click", (e) => { e.stopPropagation(); cel.style.display = "none"; const sv = V.saved; enter("arr"); if (sv) V.saved = sv; }); const b = mk("button", "", "🚶 Keep exploring"); b.style.background = "rgba(255,255,255,.16)"; b.addEventListener("click", (e) => { e.stopPropagation(); cel.style.display = "none"; V.saved = null; leave(true); toast("🚌 Bless bless! See you in Reykjavík"); }); card.appendChild(a); card.appendChild(b); cel.appendChild(card); cel.style.display = "flex"; addPts(1000, ""); chime(); setTimeout(chime, 500); BUSF.go = S.t; };
+    const arrStep = (dt) => { AR.t += dt;
+      if (AR.step === 1) { const sp = 1.6; if (AR.pz < -60) { AR.pz += AR.pv * dt * sp; AR.py = Math.max(0, (-60 - AR.pz) * 0.052); } else { AR.py = 0; AR.pv = Math.max(12, AR.pv - 4.2 * dt * sp); AR.pz += AR.pv * dt * sp; if (!AR.td) { AR.td = 1; tone(90, 0, 0.5, "sawtooth", 0.06); toast("🛬 Touchdown! Welcome to Keflavík", 2); } }
+        const back = 48; look(AR.px - 14, AR.py + 9, AR.pz - back, AR.px, AR.py + 3, AR.pz + 6); if (V.tip) V.tip.textContent = AR.py > 1 ? "🛬 On final for runway 19 · " + Math.round(AR.py * 3.281) + " ft" : "Slowing down… " + Math.round(AR.pv * 1.944) + " kt"; if (AR.pv <= 12.5 && AR.pz > 300) arrGo(2); return; }
+      if (AR.step === 2) { if (S.z > -49.3 && Math.abs(S.x - 52.8) < 4.5 && S.y < 2) arrGo(3); }
+      if (AR.step === 3 && AR.pass) { if (Math.abs(S.x - 42.5) < 4.6 && S.z > -45 && S.z < -23 && S.y < 2) arrGo(4); }
+      if (AR.step === 5) { if (!AR.customs && S.z > -13.5 && S.x > 42 && S.x < 56 && S.y < 2) { AR.customs = true; addPts(100, "🟢 Customs: nothing to declare — welcome to the Arrivals Hall!"); renderObj(); } if (AR.customs && Math.hypot(S.x - 56.6, S.z - 50.4) < 3.6) arrGo(6); }
+      const tg = arrTarget(); if (V.tip && tg && AR.step > 1) { const d = Math.hypot(tg[0] - S.x, tg[2] - S.z); V.tip.textContent = (AR.step === 4 ? "Tap the glowing pink bag · " : AR.step === 3 && !AR.pass ? "" : "Follow the yellow arrow: " + dirTxt(tg[0], tg[2], S.x, S.z, S.yaw) + " · ") + Math.round(d) + " m"; }
+      if (AR.step === 4 && V.tip) { const b = arrBag(); const d = Math.hypot(b[0] - S.x, b[2] - S.z); if (d < 2.4 && !V.grabB) { V.grabB = tapBtn("🧳 Grab my bag!", () => arrGrab()); V.grabB.style.background = "#e0218a"; } } else if (V.grabB) { V.grabB.remove(); V.grabB = null; } };
+    // ---------- cockpit instruments for Fly a Plane (v16 cockpit view) ----------
+    const dash = root.querySelector(".v16dash"); let ckB = null;
+    const buildCk = () => { if (!dash || ckB) return; dash.classList.add("v17ck"); const gs = mk("div", "v17gs"); gs.innerHTML = "<span id='m1'>SPD 140</span><span id='m2'>HDG 190</span><span id='m3'>ALT 5000</span><span>A/P</span>"; dash.appendChild(gs);
+      const sc = (left) => { const d = mk("div", "v17sc"); d.style.left = left; dash.appendChild(d); return d; };
+      const pf = sc("2%"); const hz = mk("div", "v17hz"); pf.appendChild(hz); pf.appendChild(mk("div", "v17ac")); const spd = mk("div", "v17tp"); spd.style.left = "0"; const alt = mk("div", "v17tp"); alt.style.right = "0"; pf.appendChild(spd); pf.appendChild(alt);
+      const nd = sc("26.3%"); const rose = mk("div", "v17rose"); nd.appendChild(rose); nd.appendChild(mk("div", "v17mag")); const ndt = mk("div", "v17nd"); ndt.style.top = "3px"; nd.appendChild(ndt);
+      const ei = sc("50.7%"); ei.classList.add("v17e"); const pf2 = sc("75.4%"); const hz2 = mk("div", "v17hz"); pf2.appendChild(hz2); pf2.appendChild(mk("div", "v17ac")); const sys = mk("div", "v17nd"); sys.style.bottom = "3px"; sys.style.color = "#2ee07a"; pf2.appendChild(sys);
+      ckB = { gs, hz, hz2, spd, alt, rose, ndt, ei, sys }; };
+    const updCk = () => { const P = V16.PL; if (!ckB) buildCk(); if (!ckB) return; const kt = Math.round(Math.abs(P.v) * 1.944), ft = Math.round(P.y * 3.281), hdg = ((Math.round((-P.h * 180 / Math.PI) % 360) + 360) % 360 || 360);
+      const tr = "translateY(" + (P.pitch * 160).toFixed(1) + "%) rotate(" + (P.roll * 57.3).toFixed(1) + "deg)"; ckB.hz.style.transform = tr; ckB.hz2.style.transform = tr; ckB.spd.textContent = kt; ckB.alt.textContent = ft; ckB.rose.style.transform = "translate(-50%,-50%) rotate(" + (-hdg) + "deg)"; ckB.ndt.textContent = "HDG " + String(hdg).padStart(3, "0") + " · GS " + kt;
+      const n1 = Math.round(20 + P.thr * 78); ckB.ei.innerHTML = "<div class='row'><div><div class='g' style='--p:" + (n1 * 2.7) + "deg'></div>" + n1 + "%</div><div><div class='g' style='--p:" + (n1 * 2.7) + "deg'></div>" + n1 + "%</div></div><div style='color:#2ee0e0'>N1</div><div style='color:" + (P.gear ? "#2ee07a" : "#fff") + "'>GEAR " + (P.gear ? "DOWN" : "UP") + "</div><div>FLAPS " + P.flaps + "</div>";
+      ckB.sys.textContent = "ALT " + ft + " · VS " + Math.round((P.vs || 0) * 197); const g = ckB.gs.children; g[0].textContent = "SPD " + kt; g[1].textContent = "HDG " + String(hdg).padStart(3, "0"); g[2].textContent = "ALT " + Math.max(0, Math.round(ft / 100) * 100); };
+    // ---------- volcano embers & aurora state ----------
+    const VOL = { x: 1900, z: 4600 }; const emb = [];
+    const presetIdx = (n) => PRESETS.findIndex(p => p.name === n);
+    const setSky = (n) => { const i = presetIdx(n); if (i < 0) return; S.preset = i; bWx.textContent = PRESETS[i].icon; save(); toast(PRESETS[i].icon + "  " + PRESETS[i].name + (n === "Northern Lights" ? " — look up!" : n === "Volcanic eruption" ? " — look south-east toward Reykjanes!" : ""), 3); };
+    const skyLook = (n) => { if (V.mode) leave(true); if (V16.mode) V16.leave(true); setSky(n); S.fly = true; flyBox.style.display = "flex"; if (n === "Volcanic eruption") look(160, 60, -120, 1900, 260, 4600); else look(120, 45, -150, 400, 400, -900); };
+    // ---------- per frame ----------
+    V.ctl = () => !!V.mode && (V.mode !== "cabin" || !!V.seat) && !(V.mode === "arr" && AR.step > 1);
+    V.update = (dt) => {
+      if (!(dt > 0)) return; dt = Math.min(dt, 0.1);
+      trStep(dt);
+      for (const j of JB) { const was = j.ext; j.ext = Math.max(0, Math.min(1, j.ext + Math.max(-dt * 0.3, Math.min(dt * 0.3, j.tgt - j.ext)))); if (was !== j.ext) { j.snd -= dt; if (j.snd <= 0) { j.snd = 0.7; tone(880, 0, 0.12, "square", 0.04); } if ((j.ext >= 1 && was < 1) || (j.ext <= 0 && was > 0)) { tone(140, 0, 0.3, "sawtooth", 0.06); addPts(25, j.ext >= 1 ? "✅ Jet bridge docked at the L1 door (" + j.gate + ")" : "↩ Jet bridge parked (" + j.gate + ")"); } } }
+      if (!V.mode && !V16.mode && S.phase === "play" && !S.fly) { const j = jbNear(); if (j) { nearB.style.display = "block"; nearB.textContent = j.tgt > 0.5 ? "🌉 Retract jet bridge " + j.gate : "🌉 Connect jet bridge " + j.gate; } else nearB.style.display = "none"; } else nearB.style.display = "none";
+      if (V.mode === "deice") deiceStep(dt); else if (V.mode === "push") pushStep(dt); else if (V.mode === "bag") bagStep(dt); else if (V.mode === "bridge") bridgeStep(dt); else if (V.mode === "follow") followStep(dt); else if (V.mode === "spot") spotStep(dt); else if (V.mode === "arr") arrStep(dt);
+      else if (V.mode === "radar") { rT -= dt; if (rT <= 0) { rT = 0.06; drawRad(); renderCard(false); } }
+      if (V.mode === "cabin" && V.seat) { S.x = V.seat.x; S.y = V.seat.y - 1.62; S.z = V.seat.z; }
+      if (V16.mode === "plane" && V16.PL.cam === 1) updCk();
+      const P = PRESETS[S.preset]; if (P.volc) { for (let i = 0; i < 3; i++) if (emb.length < 90) emb.push({ x: VOL.x + (Math.random() - 0.5) * 60, y: 320, z: VOL.z + (Math.random() - 0.5) * 60, vx: (Math.random() - 0.5) * 40, vy: 60 + Math.random() * 90, vz: (Math.random() - 0.5) * 40, t: 0 }); for (let i = emb.length - 1; i >= 0; i--) { const e = emb[i]; e.t += dt; e.vy -= 30 * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; if (e.y < 0 || e.t > 7) emb.splice(i, 1); } } else if (emb.length) emb.length = 0;
+    };
+    V.dyn = (dyn) => {
+      for (const t of TR.list) dyn.push({ i: t.idx, m: mC(mT(t.x, t.y, t.z), mRY(t.h), mRX(t.pitch)) });
+      if (V.mode === "push" || (PB.ph !== "drive" && PB.ph !== "done" && false)) dyn.push({ i: 0, m: mC(mT(PB.cx, 0, PB.cz), mRY(PB.ph2)) });
+      if (V.mode === "arr" && AR.step === 1) dyn.push({ i: 1, m: mC(mT(AR.px, AR.py, AR.pz), mRY(Math.PI), mRX(AR.py > 0 ? 0.04 : 0)) });
+    };
+    const near = (x, z, R2) => S.fly ? Math.hypot(x - S.x, z - S.z) < R2 * 4 : Math.hypot(x - S.x, z - S.z) < R2;
+    V.draw = (draw) => {
+      for (const j of JB) { if (!near(j.x, j.z, 140)) continue; const m = mC(mT(j.x, j.y, j.z), mRY(j.rot), mT(0, 0, (1 - j.ext) * 3.0)); draw(M.jb, m); const mv = Math.abs(j.tgt - j.ext) > 0.001; draw(M.c8, mC(m, mT(0, 3.0, -1.5), mS(0.35, 0.3, 0.35)), mv && Math.sin(S.t * 12) > 0 ? [1, 0.6, 0.05, 0.6] : [0.45, 0.28, 0.05, 0]); }
+      if (near(BUSF.x, BUSF.z, 260)) { let bx = BUSF.x; if (BUSF.go) { const t = S.t - BUSF.go; bx -= Math.max(0, t - 2) * Math.max(0, t - 2) * 1.2; if (t > 40) BUSF.go = 0; } const m = mC(mT(bx, 0, BUSF.z), mRY(BUSF.h)); draw(M.flybus.body, m); M.flybus.m = m; }
+      if (V.mode === "deice") { const f = fwd(DI.h); const m = mC(mT(DI.x, 0, DI.z), mRY(DI.h)); draw(M.deice, m); const P0 = DI.P0, tip = DI.tip; if (P0 && tip) { const L = 8.5; draw(M.c1, mC(mT(P0[0], P0[1], P0[2]), mRY(DI.h + DI.by), mRX(DI.be), mT(0, 0, -L / 2), mS(0.32, 0.32, L)), [0.92, 0.92, 0.92, 0]); draw(M.basket, mC(mT(tip[0], tip[1] - 0.2, tip[2]), mRY(DI.h + DI.by))); }
+        const col = DI.fluid ? [0.2, 1.0, 0.35, 0.4] : [1.0, 0.5, 0.08, 0.4]; for (const d of spray) draw(M.c8, mC(mT(d.x, d.y, d.z), mS(0.28, 0.28, 0.28)), col);
+        for (const p of DI.ice) { if (p.hp <= 0) continue; const k = 0.35 + 0.65 * p.hp / 26; draw(M.c1, mC(mT(DP.x + p.x, p.y + 0.04, DP.z + p.z), mS(p.fin ? p.sx : p.sx * k, p.fin ? p.sy * k : p.sy, p.sz * k)), [0.9, 0.97, 1.0, 0.15]); } void f; }
+      if (V.mode === "push") { draw(M.tug, mC(mT(PB.tx, 0, PB.tz), mRY(PB.th))); if (PB.ph === "tow") { const n = pbNose(); const f = fwd(PB.th); const hx = PB.tx + f[0] * 2.6, hz = PB.tz + f[1] * 2.6; const L = Math.hypot(n[0] - hx, n[1] - hz); draw(M.c0, mC(mT((n[0] + hx) / 2, 0.55, (n[1] + hz) / 2), mRY(Math.atan2(-(n[0] - hx), -(n[1] - hz))), mS(0.18, 0.18, L)), [0.95, 0.75, 0.1, 0]); }
+        for (let x = 200; x < 370; x += 6) draw(M.c8, mC(mT(x, 0.06, LINE_Z), mS(3.2, 0.04, 0.45)), pbAligned() ? [0.2, 1, 0.4, 0.3] : [1, 0.85, 0.1, 0.2]); draw(M.arrow, mC(mT(280, 14 + Math.sin(S.t * 3), LINE_Z), mS(2.2, 2.2, 2.2)), [0.2, 1, 0.4, 0.4]); }
+      if (V.mode === "bag" || near(255, -142, 60)) { const A = BL.a, B2 = BL.b; if (V.mode === "bag" && bg.ph === "load") for (const b of bg.bags) { const u = b.u; draw(M.bag, mC(mT(B2[0] + (A[0] - B2[0]) * u, B2[1] + (A[1] - B2[1]) * u + 0.15, -142), mRY(Math.PI / 2), mRZ(0.24)), [b.c[0], b.c[1], b.c[2], 0]); } }
+      if (V.mode === "arr") { const tg = arrTarget(); if (tg && AR.step !== 4) draw(M.arrow, mC(mT(tg[0], tg[1] + 2.6 + Math.sin(S.t * 4) * 0.25, tg[2]), mRY(S.t * 2), mS(0.5, 0.5, 0.5)), [1, 0.85, 0.1, 0.5]);
+        if (AR.step === 4) { const b = arrBag(); draw(M.bag, mC(mT(b[0], b[1], b[2]), mRY(S.t * 0.6), mS(1.15, 1.15, 1.15)), [1, 0.25, 0.65, 0.35 + 0.3 * Math.sin(S.t * 6)]); draw(M.c8, mC(mT(b[0], b[1] + 0.58, b[2]), mS(0.5, 0.06, 0.1)), [1, 0.9, 0.1, 0.4]); draw(M.arrow, mC(mT(b[0], b[1] + 1.0 + Math.sin(S.t * 5) * 0.15, b[2]), mS(0.35, 0.35, 0.35)), [1, 0.3, 0.7, 0.6]); } }
+      const P = PRESETS[S.preset]; if (P.volc) { draw(M.vol, mT(VOL.x, 0, VOL.z)); for (const e of emb) { const s = 14 + (e.t < 2 ? 10 : 0); draw(M.c8, mC(mT(e.x, e.y, e.z), mS(s, s, s)), e.t < 2.5 ? [1, 0.75, 0.2, 0.9] : [1, 0.35, 0.05, 0.4]); } }
+      if (!S.fly && Math.abs(S.y - L2) < 1.5 && Math.hypot(S.x + 70, S.z + 41) < 30) for (let i = 0; i < 10; i++) { const ph = (S.t * 1.3 + i * 0.29) % 1; const sz = (1 - ph) * 0.32 + 0.06; draw(M.c8, mC(mT(-79.2 + Math.sin(i * 3.1) * 0.08, L2 + 0.5 + ph * 0.7, -41.5 + Math.sin(i * 1.9 + S.t * 2) * 1.1), mRY(i + S.t), mS(sz, sz * 1.5, sz)), i % 3 ? [1, 0.45, 0.08, 0.5] : [1, 0.85, 0.3, 0.6]); }
+    };
+    V.drawAlpha = (draw) => { if (M.flybus.m) { gl.bindTexture(gl.TEXTURE_2D, M.flybus.dec.tex); draw(M.flybus.dec, M.flybus.m); M.flybus.m = null; } };
+    // seated passengers in the cabin and guests in the Saga lounge
+    { const qr = rnd(1717); for (const [sx, sz] of (w.cab17 || [])) { if (qr() > 0.42) continue; const p = mkP(CB.x + sx, CB.y + 0.1, CB.z + sz + 0.02, 1); p.ry = Math.PI; p.bag = null; } for (const [cx, cz, ry] of (w.saga17 || [])) { if (qr() > 0.5) continue; const p = mkP(cx, L2 + 0.02, cz, 1); p.ry = ry + Math.PI; p.bag = null; } }
+    V.enter = enter; V.leave = leave; V.setSky = setSky; V.skyLook = skyLook; V.TR = TR; V.JB = JB; V.DI = DI; V.PB = PB; V.AR = AR; V.bg = () => bg; V.arrGo = arrGo; V.arrGrab = arrGrab; V.pbConnect = pbConnect; V.pbDisconnect = pbDisconnect; V.jbToggle = jbToggle; V.selRadar = (id) => { rsel = id; renderCard(true); }; V.arrBag = arrBag; V.proj = proj;
+    return V;
+  })();
+  (window).__kef.V17 = V17;
+
   raf = requestAnimationFrame(frame);
   return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); if (siren) { try { siren.stop(); } catch (e) { /* */ } } try { if (ac) void ac.close(); } catch (e) { /* */ } host.replaceChildren(); };
 }
