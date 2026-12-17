@@ -23,7 +23,7 @@ html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden;overscr
 <div id="game"></div>
 <pre id="err"></pre>
 <script>window.addEventListener('error',function(e){var el=document.getElementById('err');el.style.display='block';el.textContent+=(e.message||'Error')+'\n';});</script>
-<script src="engine.js?v=17"></script>
+<script src="engine.js?v=18"></script>
 <script>
 try { window.startGame(document.getElementById('game')); }
 catch (e) { var el=document.getElementById('err'); el.style.display='block'; el.textContent='Could not start: '+e.message; }

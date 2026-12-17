@@ -114,6 +114,7 @@ const FS = [
   "    c=mix(c,vec3(0.95,0.3,0.06),uVolc*pow(hd,3.0)*exp(-py*8.0)*0.8); c+=vec3(1.0,0.5,0.12)*uVolc*pow(hd,60.0)*exp(-py*40.0)*1.3;",
   "    float an=atan(dh.x,dh.z)-atan(vd.x,vd.z); float wd=0.05+py*0.6; float qa=(an-py*0.3-sin(py*7.0+uTime*0.12)*0.03*py)/wd; float pl=exp(-qa*qa)*smoothstep(0.0,0.02,py)*(1.0-smoothstep(0.3,0.65,py));",
   "    float pn=fbm(vec2(an*9.0,py*12.0-uTime*0.07)); vec3 ash=mix(vec3(0.13,0.1,0.1),vec3(1.0,0.38,0.08),exp(-py*9.0)); c=mix(c,ash*(0.6+0.7*pn),clamp(pl*uVolc*(0.55+0.5*pn),0.0,1.0)); }",
+  "  c=mix(c,c*0.88+vec3(0.06,0.07,0.08),exp(-abs(d.y)*12.0)*0.45*(1.0-uNight));",
   "  return c; }",
   "void main(){",
   "  float m=vM; float ind=0.0; if(m>19.5){ ind=1.0; m-=20.0; }",
@@ -152,18 +153,21 @@ const FS = [
   "  else if(m<17.5){ vec3 d=normalize(vP-uCam); gl_FragColor=vec4(skyCol(d),1.0); return; }",
   "  else if(m<18.5){ float s=fract(vP.y*7.0); base*=s<0.75?1.0:0.55; gloss=0.4; }",
   "  else if(m<19.5){ gloss=0.8; base*=0.9+0.2*n(vP.xy*4.0+vP.zy*4.0); }",
+  "  if(m>1.5&&m<2.5) gloss=max(gloss,0.32);",
+  "  if(m>3.5&&m<4.5){ float sk=smoothstep(0.6,0.95,n(vec2(vP.x*0.06,vP.z*1.4)))*smoothstep(0.45,0.7,n(vP.xz*0.013+7.0)); base*=1.0-sk*0.3; float cr=1.0-smoothstep(0.0,0.018,abs(n(vP.xz*0.45+3.0)-0.5)); base*=1.0-cr*0.2; }",
+  "  if(m>4.5&&m<5.5){ float mo2=fbm(vP.xz*0.012+11.0); base=mix(base,base*vec3(0.82,1.15,0.78),0.4*mo2*(1.0-uSnow)); }",
   "  vec3 col;",
   "  if(unlit){ col=base*(1.0+uTint.a); }",
   "  else {",
   "    vec3 L=normalize(uSun); vec3 R=reflect(-V,N); float fr=pow(1.0-max(dot(N,V),0.0),4.0);",
   "    if(ind>0.5){",
   "      vec3 Li=normalize(vec3(0.25,1.0,0.35)); float d=max(dot(N,Li),0.0);",
-  "      float pool=pow(max(0.0,sin(vP.x*0.52)*sin(vP.z*0.52)),2.0); float up=smoothstep(0.5,1.0,N.y); float wallG=(1.0-abs(N.y))*clamp(0.75+fract(vP.y/6.0)*0.4,0.0,1.2); col=base*(vec3(1.0,0.93,0.82)*(0.55+0.5*d)+vec3(1.0,0.8,0.55)*pool*up*0.35+vec3(1.0,0.86,0.68)*wallG*0.12+mix(vec3(0.3,0.27,0.24),vec3(0.55,0.58,0.62),N.y*0.5+0.5)*0.22);",
+  "      float pool=pow(max(0.0,sin(vP.x*0.52)*sin(vP.z*0.52)),2.0); float up=smoothstep(0.5,1.0,N.y); float wallG=(1.0-abs(N.y))*clamp(0.75+fract(vP.y/6.0)*0.4,0.0,1.2); col=base*(vec3(1.0,0.95,0.86)*(0.74+0.46*d)+vec3(1.0,0.8,0.55)*pool*up*0.35+vec3(1.0,0.86,0.68)*wallG*0.12+mix(vec3(0.3,0.27,0.24),vec3(0.55,0.58,0.62),N.y*0.5+0.5)*0.3);",
   "      float strip=smoothstep(0.82,1.0,sin(vP.x*0.9)*0.5+0.5)*smoothstep(0.7,1.0,R.y);",
-  "      col+=gloss*(vec3(1.0,0.97,0.9)*strip*0.35+pow(max(dot(R,Li),0.0),30.0)*0.25+fr*0.15);",
+  "      col+=gloss*(vec3(1.0,0.97,0.9)*strip*0.35+pow(max(dot(R,Li),0.0),40.0)*0.4+fr*0.15);",
   "    } else {",
   "      float d=max(dot(N,L),0.0); vec3 amb=mix(uGround,uSky,N.y*0.5+0.5);",
-  "      col=base*(amb+uSunCol*d);",
+  "      col=base*(amb*1.12+uSunCol*d*1.06+vec3(0.025,0.03,0.04));",
   "      float sp=pow(max(dot(R,L),0.0),60.0);",
   "      vec3 env=skyCol(normalize(vec3(R.x,abs(R.y),R.z)));",
   "      col=mix(col,env*0.9,gloss*(0.08+fr*0.6))+uSunCol*sp*gloss*1.2;",
@@ -171,6 +175,7 @@ const FS = [
   "    }",
   "    if(m>6.5&&m<7.5){ col=mix(base*0.35,col,0.6)+vec3(1.0,0.82,0.55)*uNight*0.6*ind; alpha=uAlpha*(0.25+fr*0.5+uNight*0.25*ind); }",
   "  }",
+  "  if(!unlit){ float lu=dot(col,vec3(0.299,0.587,0.114)); col=max(mix(vec3(lu),col,1.1),0.0); col=col*1.04/(1.0+0.06*col); }",
   "  if(ind>0.5) col+=vec3(1.0,0.05,0.02)*uAlarm*0.35;",
   "  float fg=1.0-exp(-uFogD*dist); vec3 fc=uFog; col=mix(col,fc,clamp(fg,0.0,1.0));",
   "  gl_FragColor=vec4(col,alpha);",
@@ -607,7 +612,7 @@ function buildVehicle(mb    , kind        , xf     ) {
     else if (kind === "belt") { mb.cb(0, 0.8, 0, 2, 1, 5, hex("#e6e2d6"), 1); mb.withT(mC(mT(0, 2.0, 0.5), mRX(0.32)), () => mb.cb(0, 0, 0, 0.9, 0.2, 8, dk, 0)); wheel(-0.9, -1.8); wheel(0.9, -1.8); wheel(-0.9, 1.8); wheel(0.9, 1.8); }
     else if (kind === "fuel") { mb.cb(0, 1.6, -3.2, 2.4, 2.2, 2, hex("#f0f0f0"), 1); mb.lathe([[-2, 1.15], [3.5, 1.15]], 14, () => hex("#e8e8e8"), 19, 2.1, 1); mb.cb(0, 0.6, 0, 2.2, 0.4, 9, dk, 0); for (const z of [-3, 1.5, 3]) { wheel(-1.1, z, 0.5); wheel(1.1, z, 0.5); } mb.cb(0, 2.1, -3.1, 2.42, 0.3, 2.02, hex("#d62828"), 1); }
     else if (kind === "cater") { mb.cb(0, 1.4, -2.6, 2.3, 1.8, 1.8, hex("#ececec"), 1); mb.cb(0, 3.6, 1, 2.4, 2.6, 5, hex("#f4f4f4"), 1); mb.cb(0, 0.9, 1, 2.2, 0.6, 5.2, hex("#666"), 19); wheel(-1.1, -2.4, 0.5); wheel(1.1, -2.4, 0.5); wheel(-1.1, 2.5, 0.5); wheel(1.1, 2.5, 0.5); }
-    else if (kind === "bus") { mb.cb(0, 1.7, 0, 2.9, 2.6, 12, hex("#f2f4f6"), 1); mb.cb(0, 2.1, 0, 2.95, 1.1, 11, hex("#26323f"), 1); mb.cb(0, 0.65, 0, 2.95, 0.5, 12.05, hex("#1b3f94"), 1); mb.cb(0, 2.15, 6.02, 2.3, 1.0, 0.06, hex("#1b2733"), 1); mb.cb(0, 2.2, -6.02, 2.5, 1.2, 0.06, hex("#1b2733"), 1); for (const s of [-1, 1]) { mb.cb(s * 1.2, 1.15, 6.04, 0.32, 0.42, 0.06, hex("#ff1a1a"), 8); mb.cb(s * 1.2, 0.86, 6.04, 0.32, 0.13, 0.06, hex("#ff9a00"), 8); mb.cb(s * 1.0, 0.98, -6.04, 0.42, 0.2, 0.06, hex("#fff6d8"), 8); } mb.cb(0, 0.36, 6.1, 2.96, 0.26, 0.2, hex("#2a2c30"), 1); mb.cb(0, 0.36, -6.1, 2.96, 0.26, 0.2, hex("#2a2c30"), 1); mb.cb(0, 1.5, 6.03, 2.9, 0.16, 0.05, hex("#f5c518"), 1); mb.cb(0, 3.06, 6.0, 1.2, 0.16, 0.05, hex("#ff1a1a"), 8); for (const z of [-4, 4]) { wheel(-1.4, z, 0.5); wheel(1.4, z, 0.5); } }
+    else if (kind === "bus") { const wt = hex("#f2f4f6"), bl = hex("#1b3f94"), gs = hex("#1d2a36"), bk = hex("#1a1c1f"); mb.cb(0, 1.6, 0, 2.9, 2.4, 11.7, wt, 1); mb.cb(0, 2.87, 0, 2.72, 0.14, 11.4, wt, 1); mb.cb(0, 2.98, 0, 2.3, 0.1, 10.9, wt, 1); mb.cb(0, 3.12, 1.5, 1.6, 0.22, 2.6, hex("#d5d9de"), 19); mb.cb(0, 2.05, 0, 2.94, 1.15, 10.6, gs, 1); for (let z = -4.5; z <= 4.6; z += 1.5) mb.cb(0, 2.05, z, 2.97, 1.15, 0.12, wt, 1); mb.cb(0, 0.65, 0, 2.96, 0.5, 11.75, bl, 1); mb.cb(0, 1.42, 0, 2.97, 0.14, 11.72, hex("#f5c518"), 1); for (const z of [-3.2, 1.8]) { mb.cb(1.47, 1.55, z, 0.04, 2.2, 1.3, gs, 1); mb.cb(1.48, 1.55, z, 0.05, 2.2, 0.05, hex("#c9cdd2"), 19); } mb.cb(0, 2.0, -5.86, 2.6, 1.4, 0.06, gs, 1); mb.cb(0, 2.15, 5.86, 2.3, 1.0, 0.06, gs, 1); mb.cb(0, 2.62, -5.89, 1.8, 0.22, 0.05, hex("#ffb400"), 8); for (const s of [-1, 1]) { mb.cb(s * 1.0, 0.95, -5.88, 0.5, 0.22, 0.06, hex("#fff6d8"), 8); mb.cb(s * 1.33, 0.95, -5.88, 0.16, 0.18, 0.06, hex("#ff9a00"), 8); mb.cb(s * 1.2, 1.15, 5.88, 0.32, 0.5, 0.06, hex("#ff1a1a"), 8); mb.cb(s * 1.62, 2.2, -5.6, 0.1, 0.42, 0.16, bk, 1); for (const z of [-4, 4]) mb.cb(s * 1.46, 0.62, z, 0.06, 0.9, 1.45, bk, 1); } mb.cb(0, 0.42, -5.98, 2.96, 0.3, 0.2, bk, 1); mb.cb(0, 0.42, 5.98, 2.96, 0.3, 0.2, bk, 1); for (const z of [-4, 4]) { wheel(-1.4, z, 0.5); wheel(1.4, z, 0.5); } }
     else if (kind === "deice") { mb.cb(0, 1.5, -3, 2.5, 2, 2, hex("#f08a00"), 1); mb.cb(0, 1.6, 1, 2.5, 2, 5, hex("#f08a00"), 1); mb.cb(0, 0.6, 0, 2.4, 0.4, 8, dk, 0); mb.withT(mC(mT(0, 2.6, 1), mRX(-0.7)), () => mb.cb(0, 0, -3, 0.4, 0.4, 6, hex("#ddd"), 19)); mb.cb(0, 6.6, -3.6, 1.4, 1.1, 1.4, hex("#f0f0f0"), 1); for (const z of [-3, 2.5]) { wheel(-1.2, z, 0.55); wheel(1.2, z, 0.55); } }
     else if (kind === "plow") { mb.cb(0, 2, 0, 2.6, 2.6, 4, hex("#f07b00"), 1); mb.cb(0, 1.4, 4, 2.6, 1.8, 4, hex("#f07b00"), 1); mb.withT(mC(mT(0, 0.9, -3), mRY(0.3)), () => mb.cb(0, 0, 0, 6, 1.4, 0.3, hex("#f5c518"), 1)); mb.cb(0, 3.45, 0, 1.2, 0.2, 0.6, hex("#ff9a00"), 8); for (const z of [-1, 4.8]) { wheel(-1.3, z, 0.7); wheel(1.3, z, 0.7); } }
     else if (kind === "follow") { mb.cb(0, 0.8, 0, 1.9, 0.8, 4.6, hex("#c9e31a"), 1); mb.cb(0, 1.5, 0.3, 1.7, 0.7, 2.6, hex("#20262e"), 1); mb.cb(0, 1.95, 0.3, 1.2, 0.15, 0.3, hex("#ff9a00"), 8); wheel(-0.85, -1.5, 0.35); wheel(0.85, -1.5, 0.35); wheel(-0.85, 1.5, 0.35); wheel(0.85, 1.5, 0.35); }
@@ -2082,6 +2087,61 @@ function buildV17(w) {
   w.areas.push({ name: "On board · Icelandair 737 MAX", x0: CAB17.x - 2.2, z0: CAB17.z - 3.2, x1: CAB17.x + 2.2, z1: CAB17.z + 38, y: 0 });
 }
 
+
+// ===================== v18: brighter Arrivals, Arrivals Duty Free, customs channels, car rental, Kaffitár, Flybus curb =====================
+function buildV18(w) {
+  const mb = w.mb; const dk = hex("#1c1d20"), steel = hex("#a9aeb4"), basalt = hex("#3a3b3e"), warm = hex("#fff1d6"), wood = hex("#a77b50");
+  const txt = (id, t, bg, fg, x, y, z, wd, ht, face, sub, fs) => w.panel(id, () => r9Txt(t, bg, fg, 1024, 192, fs || 100, "800", sub || ""), x, y, z, wd, ht, face);
+  // warm ceiling light panels across baggage reclaim + arrivals hall
+  for (let x = 26; x <= 78; x += 8) for (let z = -46; z <= 36; z += 7) { if (z > -14 && z < -10) continue; mb.box(x - 1.3, L1C - 0.07, z - 0.28, x + 1.3, L1C - 0.03, z + 0.28, warm, IN + 8); }
+  // basalt-clad timber pillars with glowing capitals
+  for (const x of [28, 48, 70]) for (const z of [-44, -32, -20]) { if (x === 48 && z === -20) continue; mb.box(x - 0.72, 0, z - 0.72, x + 0.72, 1.15, z + 0.72, basalt, IN + 12); mb.box(x - 0.68, L1C - 0.62, z - 0.68, x + 0.68, L1C - 0.52, z + 0.68, warm, IN + 8); }
+  // bigger rounded carousels + overhead belt monitors
+  for (const [bx, num, fl] of [[36, "3", "FI 614 · New York JFK"], [60, "4", "FI 205 · Copenhagen"]]) {
+    for (const z of [-44, -22]) { mb.cylY(bx, z, 0, 0.5, 2.2, 28, hex("#55585c"), IN + 19); mb.cylY(bx, z, 0.5, 0.62, 2.5, 28, hex("#2a2b2d"), IN + 18); mb.cylY(bx, z, 0.62, 1.3, 0.6, 16, hex("#8d9196"), IN + 19); }
+    mb.cb(bx, 4.35, -33, 3.6, 1.15, 0.14, dk, IN + 1); mb.cb(bx, 5.0, -33, 0.08, 0.95, 0.08, steel, IN + 19);
+    txt("v18mon" + num, "Belt " + num + " · " + fl, "#0b1b3a", "#ffd23a", bx, 4.35, -32.92, 3.4, 1.05, "s", "Bags arriving now · Töskur að koma", 84);
+    txt("v18monb" + num, "Belt " + num + " · " + fl, "#0b1b3a", "#ffd23a", bx, 4.35, -33.08, 3.4, 1.05, "n", "Bags arriving now · Töskur að koma", 84);
+  }
+  // ---- Arrivals Duty Free inside baggage reclaim (east side) ----
+  { const rd = rnd(1818); const PC = ["#c8102e", "#1f4f9a", "#f2c200", "#2f7a3a", "#e0218a", "#ffffff", "#6b3a1e", "#111111", "#7fb2d6", "#d9a441"];
+    mb.box(72.4, 0.02, -47, 79.6, 0.045, -25, hex("#d8c7a8"), IN + 3);
+    mb.box(72.2, 3.55, -47, 72.45, 3.75, -25, hex("#c8102e"), IN + 8);
+    mb.box(72.2, 3.6, -40.6, 72.35, 5.3, -31.4, dk, IN + 1);
+    txt("v18df", "Arrivals Duty Free", "#c8102e", "#ffffff", 72.15, 4.45, -36, 9, 1.65, "w", "Fríhöfnin · Komuverslun · Tax-free on arrival", 110);
+    const shelf = (x0, x1, z0, z1, faces) => { w.solid(x0, 0, z0, x1, 1.75, z1, hex("#3b2a1e"), IN + 3); mb.box(x0 - 0.02, 1.75, z0, x1 + 0.02, 1.82, z1, warm, IN + 8);
+      for (const y of [0.45, 0.9, 1.35]) { mb.box(x0 - 0.12, y - 0.04, z0, x1 + 0.12, y, z1, warm, IN + 8); for (const fx of faces) for (let z = z0 + 0.3; z < z1 - 0.2; z += 0.42) { const c = hex(PC[Math.floor(rd() * PC.length)]); const hh = 0.18 + rd() * 0.2; mb.cb(fx, y + hh / 2, z, 0.2, hh, 0.26, c, IN + 1); } } };
+    shelf(79.0, 79.7, -46, -26, [78.9]); shelf(75.4, 76.4, -44, -30, [75.3, 76.5]);
+    for (const z of [-28.8, -26.4]) { w.solid(72.9, 0, z, 74.3, 1.05, z + 1.7, hex("#f0ece4"), IN + 1); mb.cb(73.6, 1.3, z + 0.85, 0.06, 0.32, 0.45, dk, IN + 1); mb.box(72.9, 1.05, z, 74.3, 1.08, z + 1.7, hex("#c8102e"), IN + 1); }
+    txt("v18dfs", "Sælgæti · Snyrtivörur · Áfengi", "#141619", "#ffffff", 79.5, 2.6, -36, 6, 0.9, "w", "Chocolate · Cosmetics · Wine & spirits", 90); }
+  // ---- customs red & green channels with glowing overhead signs + booths ----
+  for (const [x, id, t, bg, sub] of [[48, "v18cg", "● Nothing to declare", "#14833f", "Customs · Tollur · Ekkert að tollskylda"], [33, "v18cr", "● Goods to declare", "#b3121f", "Customs · Tollur · Tollskyldur varningur"]]) {
+    mb.cb(x, 3.75, -14.2, 6.4, 1.0, 0.25, hex(bg), IN + 8); txt(id, t, bg, "#ffffff", x, 3.75, -14.36, 6.2, 0.95, "n", sub, 96);
+    for (const s of [-2.6, 2.6]) mb.cb(x + s, 4.75, -14.2, 0.06, 1.0, 0.06, steel, IN + 19); }
+  w.solid(31.4, 0, -17.2, 34.6, 0.95, -15.8, steel, IN + 19);
+  for (const [x0, x1] of [[36.6, 39.4], [55, 58]]) { w.solid(x0, 0, -17.6, x1, 1.15, -15.4, hex("#2a3550"), IN + 1); mb.box(x0, 1.15, -17.6, x1, 2.2, -17.5, hex("#9fd0ea"), IN + 7); mb.box(x0, 2.2, -17.7, x1, 2.45, -15.3, hex("#1c2a6e"), IN + 1); }
+  txt("v18cb", "Tollgæsla · Customs", "#1c2a6e", "#ffffff", 38, 2.9, -17.75, 2.8, 0.5, "n", "", 120);
+  // ---- arrivals hall: car rental desks ----
+  [["Blue Car Rental", "#1d5bd8", "#ffffff", "Bílaleiga · 4x4 & campers"], ["Avis", "#d4002a", "#ffffff", "Bílaleiga · Car rental"], ["Hertz", "#ffcc00", "#111111", "Bílaleiga · Car rental"]].forEach(([nm, bg, fg, sub], i) => { const x = 58.5 + i * 7.5;
+    w.solid(x - 3.2, 0, 9.6, x + 3.2, 1.08, 10.7, hex(bg), IN + 1); mb.box(x - 3.3, 1.08, 9.5, x + 3.3, 1.14, 10.8, hex("#efede8"), IN + 19); mb.box(x - 3.3, 0, 11.4, x + 3.3, 3.6, 11.7, hex("#2a2c30"), IN + 1);
+    txt("v18car" + i, nm, bg, fg, x, 2.75, 11.38, 6.2, 1.25, "n", sub, 110); for (const s of [-1.5, 1.5]) mb.cb(x + s, 1.36, 10.25, 0.5, 0.32, 0.04, dk, IN + 1); });
+  mb.cb(66, 4.55, 8.67, 7.2, 1.3, 0.1, dk, IN + 1); txt("v18carh", "Car Rental · Bílaleiga", "#141619", "#ffffff", 66, 4.55, 8.6, 7, 1.2, "n", "Blue Car Rental · Avis · Hertz · shuttle to the lots", 96);
+  // ---- Kaffitár café ----
+  mb.box(61.5, 0, -11.7, 72.5, 3.4, -11.5, hex("#3b2a1e"), IN + 3);
+  txt("v18kaffi", "Kaffitár · Café", "#3b2a1e", "#f6e7c8", 67, 2.6, -11.45, 7, 1.3, "s", "Kaffi · Kanilsnúðar · Pönnukökur · Coffee & pastries", 110);
+  w.solid(62.5, 0, -9.4, 71.5, 1.05, -8.4, hex("#6b4a2e"), IN + 3); mb.box(62.4, 1.05, -9.5, 71.6, 1.11, -8.3, hex("#e8e4dc"), IN + 19); mb.box(65, 1.11, -9.3, 68, 1.5, -8.5, hex("#bfe3f0"), IN + 7);
+  for (let i = 0; i < 6; i++) mb.cb(65.4 + i * 0.5, 1.2, -8.9, 0.32, 0.1, 0.32, hex(["#c98a4a", "#e8c07a", "#8a4a2a"][i % 3]), IN + 1);
+  mb.cb(63.5, 1.4, -10.6, 1.2, 0.6, 0.6, steel, IN + 19); mb.cb(70.5, 1.3, -10.7, 1.4, 0.4, 0.5, hex("#c8102e"), IN + 1);
+  for (const x of [64, 67, 70]) { mb.cylY(x, -8.9, 3.2, 3.5, 0.25, 12, warm, IN + 8); mb.cb(x, 4.5, -8.9, 0.03, 2.0, 0.03, dk, IN + 1); }
+  for (const [x, z] of [[63, -5.6], [66.5, -5], [70, -5.6], [73.5, -5]]) { mb.cylY(x, z, 0, 0.74, 0.06, 8, steel, IN + 19); mb.cylY(x, z, 0.74, 0.78, 0.5, 16, wood, IN + 3);
+    for (const s of [-1, 1]) { mb.cb(x + s * 0.75, 0.45, z, 0.42, 0.06, 0.42, hex("#2a2c30"), IN + 1); mb.cb(x + s * 0.95, 0.72, z, 0.06, 0.5, 0.42, hex("#2a2c30"), IN + 1); } }
+  // ---- wide exit to the Flybus curb ----
+  mb.cb(49, 4.6, 39.55, 7.2, 1.3, 0.1, dk, IN + 1); txt("v18exit", "Exit · Útgangur → Flybus · Taxi", "#13204a", "#ffffff", 49, 4.6, 39.48, 7, 1.2, "n", "Rútur · Leigubílar · Bílaleiga shuttles", 96);
+  mb.cb(49, 1.6, 45.3, 0.12, 3.2, 0.12, steel, 19); mb.cb(49, 3.3, 45.3, 5.4, 1.1, 0.12, dk, 1); txt("v18fbs", "Flybus · Airport Direct", "#0b3d91", "#ffffff", 49, 3.3, 45.22, 5.2, 1.0, "n", "Reykjavík BSÍ · 45 min", 100);
+  // ---- Komur bus drop-off: lit canopy & benches ----
+  for (const z of [-58, -54]) mb.box(50, 3.93, z - 0.15, 60, 3.99, z + 0.15, warm, 8);
+  for (const z of [-58.5, -53.5]) { mb.box(58.4, 0.42, z - 0.9, 58.9, 0.5, z + 0.9, wood, 3); mb.box(58.8, 0.5, z - 0.9, 58.9, 0.95, z + 0.9, wood, 3); }
+}
 function buildV16(w) {
   const mb = w.mb; const dkf = hex("#2a2c30"), gl7 = hex("#9fd0ea"), steel = hex("#a9aeb4");
   const plant = (x, y, z) => { mb.cylY(x, z, y, y + 0.6, 0.4, 10, hex("#2f3236"), IN + 1); for (let i = 0; i < 9; i++) { const a = i * 0.7; mb.cb(x + Math.cos(a) * 0.2, y + 0.95 + (i % 3) * 0.2, z + Math.sin(a) * 0.2, 0.3, 0.6, 0.3, hex(["#3e6b4a", "#4f7d3a", "#2f5a36"][i % 3]), IN + 1); } w.col(x - 0.4, z - 0.4, x + 0.4, z + 0.4, y, y + 1.2); };
@@ -2322,6 +2382,7 @@ function personParts()                     {
   P.beanie = new MB(); ell(P.beanie, 0, 1.64, 0.004, 0.12, 0.96, 1.05, 1.04, W, 0, Math.PI * 0.5, Math.PI); ell(P.beanie, 0, 1.77, 0.01, 0.03, 1, 1, 1, W, 0);
   P.cap = new MB(); ell(P.cap, 0, 1.65, 0.004, 0.118, 0.96, 0.9, 1.04, W, 1, Math.PI * 0.55, Math.PI); P.cap.box(-0.1, 1.675, -0.21, 0.1, 1.69, -0.08, W, 1); P.cap.box(-0.035, 1.7, -0.118, 0.035, 1.74, -0.11, [2.2, 2.0, 1.2], 19);
   P.coat = new MB(); lat(P.coat, [[0.19, 1.2], [0.2, 0.95], [0.215, 0.7], [0.23, 0.42], [0.0, 0.42]], W, 0, 0.7); lat(P.coat, [[0.2, 1.2], [0.0, 1.21]], W, 0, 0.7);
+  P.scarf = new MB(); lat(P.scarf, [[0.0, 1.405], [0.118, 1.41], [0.128, 1.45], [0.112, 1.5], [0.0, 1.5]], W, 0, 0.85); P.scarf.box(0.03, 1.12, -0.15, 0.09, 1.43, -0.1, W, 0);
   P.pack = new MB(); P.pack.box(-0.15, 0.95, 0.1, 0.15, 1.38, 0.27, W, 1); P.pack.box(-0.12, 0.98, 0.27, 0.12, 1.18, 0.31, W, 1); P.pack.box(-0.14, 1.3, -0.11, -0.1, 1.44, 0.12, [0.25, 0.25, 0.25], 0); P.pack.box(0.1, 1.3, -0.11, 0.14, 1.44, 0.12, [0.25, 0.25, 0.25], 0);
   P.bag = new MB(); P.bag.box(-0.16, 0.08, -0.11, 0.16, 0.66, 0.11, W, 1); P.bag.box(-0.165, 0.2, -0.115, 0.165, 0.22, 0.115, [0.7, 0.7, 0.7], 1); P.bag.box(-0.165, 0.5, -0.115, 0.165, 0.52, 0.115, [0.7, 0.7, 0.7], 1); P.bag.box(-0.1, 0.66, -0.01, -0.08, 0.98, 0.01, [0.3, 0.3, 0.3], 19); P.bag.box(0.08, 0.66, -0.01, 0.1, 0.98, 0.01, [0.3, 0.3, 0.3], 19); P.bag.box(-0.1, 0.96, -0.015, 0.1, 0.99, 0.015, [0.3, 0.3, 0.3], 19);
   for (const x of [-0.11, 0.11]) P.bag.withT(mC(mT(x, 0.04, 0.07), mRZ(Math.PI / 2)), () => P.bag.lathe([[0.04, -0.015], [0.04, 0.015]], 8, () => [0.08, 0.08, 0.08], 0));
@@ -2423,7 +2484,7 @@ function startGame(host                )             {
 
   // ---------- build world ----------
   const rng = rnd(1234);
-  const w = new World(); buildWorld(w, rng); buildOutside(w, rng); buildV16(w); buildV17(w);
+  const w = new World(); buildWorld(w, rng); buildOutside(w, rng); buildV16(w); buildV17(w); buildV18(w);
   const worldMesh = mkMesh(gl, w.mb); const glassMesh = mkMesh(gl, w.glass); w.mb.d = []; w.glass.d = [];
   const texs             = []; w.tex.forEach(e => { e.mesh = mkMesh(gl, e.mb, mkTex(gl, e.cv)); e.mb.d = []; texs.push(e); });
   for (const s of w.shops) { s.mesh = mkMesh(gl, s.mb); }
@@ -2947,7 +3008,7 @@ function startGame(host                )             {
       r8Det++; const sw = p.mode === 0 ? Math.sin(p.ph) * 0.55 : 0; const idle = p.mode >= 2 ? Math.sin(S.t * 1.3 + p.ph) * 0.04 : 0;
       draw(PM.torso, mC(base, mRZ(idle)), [p.jacket[0], p.jacket[1], p.jacket[2], 0]);
       draw(PM.hips, base, [p.pants[0], p.pants[1], p.pants[2], 0]); if (p.coat && p.mode !== 1) draw(PM.coat, base, [p.jacket[0] * 0.85, p.jacket[1] * 0.85, p.jacket[2] * 0.85, 0]); if (p.vest) draw(PM.vest, base, [p.vest[0], p.vest[1], p.vest[2], 0]); if (p.pack) draw(PM.pack, base, [p.hatC[0], p.hatC[1], p.hatC[2], 0]); if (p.hat === 1) draw(PM.beanie, base, [p.hatC[0], p.hatC[1], p.hatC[2], 0]); else if (p.hat === 2) draw(PM.cap, base, [0.12, 0.14, 0.22, 0]);
-      draw(PM.head, base, [p.skin[0], p.skin[1], p.skin[2], 0]); if (p.hat !== 1) draw(p.hairL && p.hat === 0 ? PM.hairL : PM.hair, base, [p.hair[0], p.hair[1], p.hair[2], 0]);
+      draw(PM.head, base, [p.skin[0], p.skin[1], p.skin[2], 0]); if (p.hatC && (p.coat || ((p.ph * 7) | 0) % 3 === 0)) draw(PM.scarf, base, [p.hatC[0], p.hatC[1], p.hatC[2], 0]); if (p.hat !== 1) draw(p.hairL && p.hat === 0 ? PM.hairL : PM.hair, base, [p.hair[0], p.hair[1], p.hair[2], 0]);
       for (const s of [-1, 1]) { const legA = p.mode === 1 ? -1.45 : sw * s; const pc4                                   = [p.pants[0], p.pants[1], p.pants[2], 0]; if (p.mode === 1) { const hm = mC(base, mT(s * 0.1, 0.86, 0), mRX(legA)); draw(PM.thigh, hm, pc4); draw(PM.shin, mC(hm, mT(0, -0.43, 0), mRX(-legA)), pc4); } else draw(PM.leg, mC(base, mT(s * 0.1, 0.86, 0), mRX(legA)), pc4); const armA = p.mode === 1 ? -0.5 : -sw * s * 0.8; const am = mC(base, mT(s * 0.225, 1.41, 0), mRX(armA), mRZ(s * 0.07)); draw(PM.arm, am, [p.jacket[0], p.jacket[1], p.jacket[2], 0]); draw(PM.hand, am, [p.skin[0], p.skin[1], p.skin[2], 0]); }
       if (p.bag && p.mode !== 1) draw(PM.bag, mC(base, mT(0.36, 0, 0.42), mRX(p.mode === 0 ? 0.35 : 0)), [p.bag[0], p.bag[1], p.bag[2], 0]);
     }
@@ -2960,7 +3021,7 @@ function startGame(host                )             {
       else { const t = (T - 70) / 70; const dist = 2400 * t * t * 1.3; const z = -280 + dist; const y = Math.max(0, (dist - 1600) * 0.13); dyn.push({ i: 0, m: mC(mT(RW1.x, y, z), mRY(Math.PI), mRX(y > 0 ? -Math.min(0.17, y * 0.004) : 0)) }); }
       const tx = ((S.t * 9) % 1300) - 290; const tx2 = tx < 590 ? tx : 590 - (tx - 590); dyn.push({ i: 2, m: mC(mT(Math.min(tx2, 600), 0, -280), mRY(tx < 590 ? -Math.PI / 2 : Math.PI / 2)) }); }
     { const u = (S.t * 7) % 390; const zz = u < 195 ? -275 + u : -275 + (390 - u); dyn.push({ i: 3, m: mC(mT(-270, 0, zz), mRY(u < 195 ? Math.PI : 0)) }); }
-    V16.dyn(dyn); V17.dyn(dyn); for (const d of dyn) draw(dynPlanes[d.i].mesh, d.m); V16.draw(draw); V17.draw(draw);
+    V16.dyn(dyn); V17.dyn(dyn); for (const d of dyn) draw(dynPlanes[d.i].mesh, d.m); V16.draw(draw); V17.draw(draw); V18.draw(draw);
     // v15: moving apron life, suitcases on the reclaim belts, check-in bag drops, passport e-gate flaps
     { const T = S.t; const path = (pts, s, loop) => { let L = 0; const seg = []; const n = loop ? pts.length : pts.length - 1; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a, b, l]); L += l; } let u = loop ? ((s % L) + L) % L : ((s % (2 * L)) + 2 * L) % (2 * L); let rev = false; if (!loop && u > L) { u = 2 * L - u; rev = true; } for (const [a, b, l] of seg) { if (u <= l) { const f = u / l; const ddx = (b[0] - a[0]) * (rev ? -1 : 1), ddz = (b[1] - a[1]) * (rev ? -1 : 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(-ddx, -ddz)]; } u -= l; } return [pts[0][0], pts[0][1], 0]; };
       const veh = (m, p) => draw(m, mC(mT(p[0], 0, p[1]), mRY(p[2]))); const near = (x, z, R) => S.fly || Math.hypot(x - S.x, z - S.z) < R;
@@ -3295,7 +3356,7 @@ function startGame(host                )             {
     const walkPath = (p, dt) => { if (p.wait > 0) { p.wait -= dt; return; } const t = p.pth[p.pi]; const tx = t[0] + p.pox, tz = t[1]; const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d < 0.35) { p.pi++; if (p.pi === 4 && p.belt) p.wait = 4 + Math.random() * 6; if (p.pi >= p.pth.length) { p.pi = 1; p.x = p.pth[0][0] + p.pox * 0.6; p.z = p.pth[0][1]; } return; } const sp = (p.evac ? 2.4 : p.speed) * dt; p.x += dx / d * sp; p.z += dz / d * sp; const tr = Math.atan2(-dx, -dz); let da = tr - p.ry; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; p.ry += da * Math.min(1, dt * 8); p.ph += sp * 3.2; };
     // ---------- apron buses (terminal bus gates <-> remote stands) ----------
     const BUSR = [[[-60, -207], [-60, -232], [140, -232], [140, -214], [136, -214]], [[55, -57], [55, -120], [184, -120], [184, -144]], [[-30, -207], [-30, -250], [-166, -250], [-166, -266]], [[70, -57], [70, -100], [234, -100], [234, -144]], [[-100, -207], [-100, -120], [-236, -120], [-236, -116]]];
-    const pathAt = (pts, s) => { let L = 0; const seg = []; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a, b, l]); L += l; } const per = 2 * L + 24; let u = ((s % per) + per) % per; let rev = false; if (u < 12) u = 0; else if (u < L + 12) u -= 12; else if (u < L + 24) u = L; else { u = 2 * L + 24 - u; rev = true; } for (const [a, b, l] of seg) { if (u <= l) { const f = u / l; const dx = (b[0] - a[0]) * (rev ? -1 : 1), dz = (b[1] - a[1]) * (rev ? -1 : 1); return [a[0] + (b[0] - a[0]) * f, b[1] - (b[1] - a[1]) * (1 - f), Math.atan2(-dx, -dz)]; } u -= l; } const e = seg[seg.length - 1]; return [e[1][0], e[1][1], Math.atan2(-(e[1][0] - e[0][0]) * (rev ? -1 : 1), -(e[1][1] - e[0][1]) * (rev ? -1 : 1))]; };
+    const pathAt = (pts, s) => { let L = 0; const seg = []; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a, b, l]); L += l; } const per = 2 * L + 120; let u = ((s % per) + per) % per; let rev = false; if (u < 60) u = 0; else if (u < L + 60) u -= 60; else if (u < L + 120) u = L; else { u = 2 * L + 120 - u; rev = true; } for (const [a, b, l] of seg) { if (u <= l) { const f = u / l; const dx = (b[0] - a[0]) * (rev ? -1 : 1), dz = (b[1] - a[1]) * (rev ? -1 : 1); return [a[0] + (b[0] - a[0]) * f, b[1] - (b[1] - a[1]) * (1 - f), Math.atan2(-dx, -dz)]; } u -= l; } const e = seg[seg.length - 1]; return [e[1][0], e[1][1], Math.atan2(-(e[1][0] - e[0][0]) * (rev ? -1 : 1), -(e[1][1] - e[0][1]) * (rev ? -1 : 1))]; };
     // ---------- per-frame ----------
     V.ctl = () => !!V.mode;
     V.walk = walkPath;
@@ -3682,6 +3743,65 @@ function startGame(host                )             {
     { const qr = rnd(1717); for (const [sx, sz] of (w.cab17 || [])) { if (qr() > 0.42) continue; const p = mkP(CB.x + sx, CB.y + 0.1, CB.z + sz + 0.02, 1); p.ry = Math.PI; p.bag = null; } for (const [cx, cz, ry] of (w.saga17 || [])) { if (qr() > 0.5) continue; const p = mkP(cx, L2 + 0.02, cz, 1); p.ry = ry + Math.PI; p.bag = null; } }
     V.enter = enter; V.leave = leave; V.setSky = setSky; V.skyLook = skyLook; V.TR = TR; V.JB = JB; V.DI = DI; V.PB = PB; V.AR = AR; V.bg = () => bg; V.arrGo = arrGo; V.arrGrab = arrGrab; V.pbConnect = pbConnect; V.pbDisconnect = pbDisconnect; V.jbToggle = jbToggle; V.selRadar = (id) => { rsel = id; renderCard(true); }; V.arrBag = arrBag; V.proj = proj;
     return V;
+  })();
+
+
+  // ===================== v18: clean HUD drawer, Komur apron-bus drop-off with walking arrivals =====================
+  const V18 = (() => {
+    const V = {};
+    const mkM = (f) => { const m = new MB(); f(m); return mkMesh(gl, m); };
+    const doorM = mkM(m => { m.box(-0.02, 0.35, 0, 0.02, 2.6, 0.95, hex("#26323f"), 1); m.box(-0.03, 2.6, 0, 0.03, 2.68, 0.95, hex("#d9dde2"), 1); });
+    try {
+      const css = document.createElement("style");
+      css.textContent = [
+        ".kef .glass{background:rgba(14,22,44,.4)}",
+        ".kef .side{gap:6px!important}",
+        ".kef .side .ib.v18p{width:auto!important;height:38px!important;padding:0 12px 0 10px!important;border-radius:19px!important;font-size:16px!important;gap:5px}",
+        ".kef .side .ib.v18p::after{content:attr(data-l);font-size:12.5px;font-weight:700;letter-spacing:.2px;color:#fff}",
+        ".kef .v18drawer{position:absolute;left:10px;right:10px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 50px);padding:10px;z-index:40;pointer-events:auto}",
+        ".kef .v18dh{font:700 11px system-ui,sans-serif;opacity:.7;margin:0 2px 8px;color:#fff;text-transform:uppercase;letter-spacing:.8px}",
+        ".kef .v18dg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}",
+        ".kef .v18cell{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:12px;background:rgba(255,255,255,.07);color:#fff;font:600 10.5px system-ui,sans-serif;text-align:center;cursor:pointer}",
+        ".kef .v18cell .ib{width:36px!important;height:36px!important}",
+        ".kef .compass{opacity:.7}",
+        ".kef .hint{display:none!important}"
+      ].join("\n");
+      document.head.appendChild(css);
+      const kids = Array.from(side.children);
+      const bPlay = kids.find(b => b.classList.contains("play"));
+      const bJump = mkIB("📍", "Jump to…", () => jumpMenu());
+      const drawer = el("div", "v18drawer glass"); drawer.style.display = "none"; root.appendChild(drawer);
+      drawer.appendChild(el("div", "v18dh", "More tools")); const grid = el("div", "v18dg"); drawer.appendChild(grid);
+      const close = () => { drawer.style.display = "none"; bMore.classList.remove("on"); };
+      const bMore = mkIB("⚙️", "More", () => { const open = drawer.style.display === "none"; drawer.style.display = open ? "block" : "none"; bMore.classList.toggle("on", open); });
+      for (const b of kids) { if (b === bPlay || b === bWx) continue; const c = el("div", "v18cell"); c.appendChild(b); c.appendChild(el("span", "", b.title || "")); c.addEventListener("click", (e) => { if (e.target !== b) b.click(); }); b.addEventListener("click", close); grid.appendChild(c); }
+      const core = [bPlay, bJump, bWx, bMore].filter(Boolean); side.replaceChildren(...core);
+      if (bPlay) bPlay.dataset.l = "Play"; bJump.dataset.l = "Jump"; bWx.dataset.l = "Sky"; bMore.dataset.l = "More"; for (const b of core) b.classList.add("v18p");
+      root.addEventListener("pointerdown", (e) => { if (drawer.style.display !== "none" && !drawer.contains(e.target) && !bMore.contains(e.target)) close(); });
+      V.drawer = drawer; V.more = bMore;
+    } catch (e) { console.warn("v18 hud", e); }
+    try { JUMPS.push(["🛬 Arrivals · Duty Free & belts", 50, 0, -16, -0.9, 0, 0], ["🚌 Komur bus drop-off", 64, 0.05, -67, 2.45, 0, 0], ["🚗 Car rental & Kaffitár", 52, 0, -4, -2.36, 0, 0]); } catch (e) { }
+    // Komur drop-off: apron bus #2 (route 55,-57 → remote stands) pauses ~9 s with doors open and passengers walk into baggage reclaim
+    const R1 = [[55, -57], [55, -120], [184, -120], [184, -144]]; let L1 = 0; for (let i = 0; i < R1.length - 1; i++) L1 += Math.hypot(R1[i + 1][0] - R1[i][0], R1[i + 1][1] - R1[i][1]);
+    const PAL = [[0.12, 0.2, 0.45], [0.75, 0.12, 0.15], [0.15, 0.15, 0.17], [0.85, 0.6, 0.2], [0.2, 0.45, 0.3], [0.9, 0.9, 0.88], [0.45, 0.3, 0.6], [0.3, 0.55, 0.75]];
+    const SK = [[0.95, 0.8, 0.68], [0.8, 0.6, 0.45], [0.55, 0.38, 0.28], [0.98, 0.85, 0.75]];
+    const c4 = (c, f = 1) => [c[0] * f, c[1] * f, c[2] * f, 0];
+    const person = (draw, x, z, hd, k, ph) => { const base = mC(mT(x, 0.05, z), mRY(hd), mS(0.96 + (k % 3) * 0.03, 0.96 + (k % 3) * 0.03, 0.96 + (k % 3) * 0.03)); const jc = PAL[k % 8], pc = PAL[(k * 3 + 2) % 8], sk = SK[k % 4]; const sw = Math.sin(ph) * 0.5;
+      draw(PM.torso, base, c4(jc)); draw(PM.hips, base, c4(pc, 0.6)); if (k % 2) draw(PM.coat, base, c4(jc, 0.85)); draw(PM.head, base, c4(sk));
+      if (k % 4 === 1) draw(PM.beanie, base, c4(PAL[(k + 5) % 8])); else draw(k % 3 ? PM.hair : PM.hairL, base, c4([0.15 + 0.1 * (k % 3), 0.1 + 0.05 * (k % 2), 0.06])); if (PM.scarf && k % 3 === 0) draw(PM.scarf, base, c4(PAL[(k + 1) % 8]));
+      for (const s of [-1, 1]) { draw(PM.leg, mC(base, mT(s * 0.1, 0.86, 0), mRX(sw * s)), c4(pc, 0.6)); const am = mC(base, mT(s * 0.21, 1.4, 0), mRX(-sw * s * 0.7)); draw(PM.arm, am, c4(jc)); draw(PM.hand, am, c4(sk)); }
+      if (k % 3 !== 2) draw(PM.bag, mC(base, mT(0.36, 0, 0.42), mRX(0.35)), c4(PAL[(k + 3) % 8])); else draw(PM.pack, base, c4(PAL[(k + 6) % 8])); };
+    V.phase = () => { const per = 2 * L1 + 120; return ((S.t * 6.5 + 57) % per + per) % per; };
+    V.draw = (draw) => {
+      if (!S.fly && Math.hypot(S.x - 55, S.z - 52) > 150) return;
+      const u = V.phase(); const ts = u / 6.5;
+      if (u < 60) { const op = Math.max(0, Math.min(1, ts / 0.8, (60 - u) / 6.5 / 0.8)); for (const dz of [-55.85, -60.85]) draw(doorM, mC(mT(56.47, 0, dz), mRY(op * 1.4))); }
+      for (let k = 0; k < 12; k++) { const tt = ts - (0.8 + k * 0.55); if (tt < 0) continue; const sp = 1.25 + (k % 3) * 0.12; let dl = tt * sp; const z0 = k % 2 ? -55.2 : -60.2; const lx = 55.2 - (k % 3) * 0.7;
+        const pts = [[56.2, z0], [57.0, z0], [57.0, -50.7], [lx, -50.1], [lx, -46.5], [53 + (k % 4), -41.5]]; let x = 0, z = 0, hd = 0, done = true;
+        for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (dl <= l) { const f = dl / l; x = a[0] + (b[0] - a[0]) * f; z = a[1] + (b[1] - a[1]) * f; hd = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])); done = false; break; } dl -= l; }
+        if (!done) person(draw, x, z, hd, k, tt * sp * 3.3); }
+    };
+    (window).V18 = V; return V;
   })();
   (window).__kef.V17 = V17;
 
