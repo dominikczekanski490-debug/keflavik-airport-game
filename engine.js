@@ -1394,9 +1394,10 @@ function buildWorld(w       , rng              ) {
   for (const lv of [0, L2]) {
     const nm = lv === 0 ? "D Gates · Level 1 (non-Schengen)" : "C Gates · Level 2 (Schengen)";
     const fc = lv === 0 ? hex("#b39b78") : C.lterr, fm = lv === 0 ? 3 : 2;
-    w.flat(SX0, SZ0, SX1, SZ1, lv + 0.02, fc, IN + fm, nm); w.flat(HX0, SZ1, HX1, HZ1, lv + 0.02, fc, IN + fm, nm);
+    if (lv === 0) w.flat(SX0, SZ0, SX1, SZ1, lv + 0.02, fc, IN + fm, nm); else { w.flat(SX0, SZ0, -28, SZ1, lv + 0.02, fc, IN + fm, "-"); w.flat(-20, SZ0, SX1, SZ1, lv + 0.02, fc, IN + fm, "-"); w.flat(-28, -184, -20, SZ1, lv + 0.02, fc, IN + fm, "-"); }
+    w.flat(HX0, SZ1, HX1, HZ1, lv + 0.02, fc, IN + fm, nm);
     w.areas.push({ name: nm, x0: SX0, z0: SZ0, x1: SX1, z1: SZ1, y: lv }); w.areas.push({ name: nm, x0: HX0, z0: SZ1, x1: HX1, z1: HZ1, y: lv });
-    const ch = lv === 0 ? L1C : 11.5; mb.quad([SX0, ch, SZ0], [SX1, ch, SZ0], [SX1, ch, SZ1], [SX0, ch, SZ1], C.ceil, IN); mb.quad([HX0, ch, SZ1], [HX1, ch, SZ1], [HX1, ch, HZ1], [HX0, ch, HZ1], C.ceil, IN); ceilLights(w, SX0, SZ0, SX1, SZ1, ch - 0.02, 5);
+    const ch = lv === 0 ? L1C : 11.5; const cq = (a, b, c, d) => mb.quad([a, ch, b], [c, ch, b], [c, ch, d], [a, ch, d], C.ceil, IN); if (lv === 0) { cq(SX0, SZ0, -28, SZ1); cq(-20, SZ0, SX1, SZ1); cq(-28, -184, -20, SZ1); } else cq(SX0, SZ0, SX1, SZ1); mb.quad([HX0, ch, SZ1], [HX1, ch, SZ1], [HX1, ch, HZ1], [HX0, ch, HZ1], C.ceil, IN); ceilLights(w, SX0, SZ0, SX1, SZ1, ch - 0.02, 5);
     const top = lv === 0 ? L1C : 12;
     w.glassWall(SX0, SZ1, HX0, SZ1, lv, top, C.bronze, 3); w.glassWall(HX1, SZ1, SX1, SZ1, lv, top, C.bronze, 3); w.glassWall(SX0, SZ0, SX0, SZ1, lv, top, C.bronze, 3); w.glassWall(SX1, SZ0, SX1, SZ1, lv, top, C.bronze, 3);
     w.glassWall(HX0, SZ1, HX0, HZ1, lv, top, C.bronze, 3); w.glassWall(HX1, SZ1, HX1, HZ1, lv, top, C.bronze, 3);
@@ -1406,18 +1407,44 @@ function buildWorld(w       , rng              ) {
   mb.box(SX0, L1C, SZ0, SX1, L2, SZ1, C.conc, 0, "tb"); mb.box(HX0, L1C, SZ1, HX1, L2, HZ1, C.conc, 0, "tb"); mb.box(SX0, 12, SZ0, SX1, 12.6, SZ1, hex("#6f7174"), 16); mb.box(HX0, 12, SZ1, HX1, 12.6, HZ1, hex("#6f7174"), 16);
   // escalator down from C (L2) to D (L1) with passport control on L2
   const eh = [-28, -199, -20, -184];
-  w.ramp(eh[0] + 0.5, eh[1], eh[2] - 0.5, eh[3], 0.02, L2 + 0.02, 3, hex("#5a5e63"), IN + 18, "Escalator · D Gates");
-  // hole for escalator: re-cover L2 flat excluded? (draw railing) -- the L2 floor above is the same flat; mark hole via collider railings and a separate floor gap
+  // v15: a real open escalator shaft from C gates (Level 2) down to D gates (Level 1): two lanes, steps, glass balustrades, handrails
+  { const EZ0 = -197, EZ1 = -184, Y0 = 0.02, Y1 = L2 + 0.02; const fyz = (z) => Y0 + (Y1 - Y0) * (z - EZ0) / (EZ1 - EZ0);
+    w.ramp(eh[0] + 0.5, EZ0, eh[2] - 0.5, EZ1, Y0, Y1, 3, hex("#3a3e43"), IN + 18, "Escalator · D Gates");
+    const wallC = hex("#d9d6cf");
+    mb.box(eh[0] - 0.12, L1C - 0.02, -200, eh[0], L2 + 0.02, eh[3], wallC, IN + 1); mb.box(eh[2], L1C - 0.02, -200, eh[2] + 0.12, L2 + 0.02, eh[3], wallC, IN + 1); mb.box(eh[0], L1C - 0.02, eh[3], eh[2], L2 + 0.02, eh[3] + 0.12, wallC, IN + 1);
+    mb.box(eh[0] - 0.3, L2 + 0.02, -200, eh[0], L2 + 0.06, eh[3], C.steel, 19); mb.box(eh[2], L2 + 0.02, -200, eh[2] + 0.3, L2 + 0.06, eh[3], C.steel, 19);
+    const rail = (x, za, ya, zb, yb, hw, h0, h1, col, mat) => { const A = [x - hw, ya + h0, za], B = [x + hw, ya + h0, za], C2 = [x + hw, yb + h0, zb], D = [x - hw, yb + h0, zb], A2 = [x - hw, ya + h1, za], B2 = [x + hw, ya + h1, za], C3 = [x + hw, yb + h1, zb], D3 = [x - hw, yb + h1, zb]; mb.quad(A2, B2, C3, D3, col, mat); mb.quad(A, B, C2, D, col, mat); mb.quad(A, D, D3, A2, col, mat); mb.quad(B, C2, C3, B2, col, mat); };
+    for (const [la, lb] of [[eh[0] + 0.5, -24.3], [-23.7, eh[2] - 0.5]]) {
+      for (let z = EZ0; z < EZ1 - 0.01; z += 0.4) { const z2 = Math.min(EZ1, z + 0.4); mb.box(la + 0.06, fyz(z) - 0.03, z, lb - 0.06, fyz(z2) + 0.01, z2, hex("#2b2f33"), IN + 18); mb.box(la + 0.06, fyz(z2) + 0.01, z2 - 0.05, lb - 0.06, fyz(z2) + 0.025, z2, hex("#f2c230"), 0); }
+      mb.box(la, Y0, EZ0 - 1.2, lb, Y0 + 0.03, EZ0, hex("#8d9399"), 19); mb.box(la, Y1, EZ1, lb, Y1 + 0.03, EZ1 + 1.2, hex("#8d9399"), 19);
+      mb.box(la, Y1 + 0.03, EZ1 + 0.02, lb, Y1 + 0.045, EZ1 + 0.14, hex("#f2c230"), 0); mb.box(la, Y0 + 0.03, EZ0 - 0.14, lb, Y0 + 0.045, EZ0 - 0.02, hex("#f2c230"), 0);
+    }
+    for (const x of [eh[0] + 0.5, -24.0, eh[2] - 0.5]) {
+      for (const [za, ya, zb, yb] of [[EZ0 - 1.2, Y0, EZ0, Y0], [EZ0, Y0, EZ1, Y1], [EZ1, Y1, EZ1 + 1.2, Y1]]) {
+        w.glass.quad([x, ya + 0.16, za], [x, yb + 0.16, zb], [x, yb + 0.95, zb], [x, ya + 0.95, za], C.glass, IN + 7);
+        rail(x, za, ya, zb, yb, 0.07, 0.94, 1.06, hex("#141518"), 1); rail(x, za, ya, zb, yb, x === -24.0 ? 0.3 : 0.1, 0.0, 0.16, C.steel, 19);
+      }
+    }
+    for (const x of [eh[0] + 0.42, eh[2] - 0.42]) { mb.quad([x, 0.02, EZ0], [x, 0.02, EZ1], [x, Y1 - 0.05, EZ1], [x, Y0, EZ0], hex("#c3c7cc"), 19); }
+    mb.quad([eh[0] + 0.42, 0.02, EZ1 - 0.02], [eh[2] - 0.42, 0.02, EZ1 - 0.02], [eh[2] - 0.42, Y1 - 0.05, EZ1 - 0.02], [eh[0] + 0.42, Y1 - 0.05, EZ1 - 0.02], hex("#c3c7cc"), 19);
+    w.col(eh[0], eh[3], eh[2], eh[3] + 0.3, 0, L1C);
+    w.col(eh[0] - 0.2, EZ0 + 0.4, eh[0] + 0.5, eh[3], 0, L2 + 1.2); w.col(eh[2] - 0.5, EZ0 + 0.4, eh[2] + 0.2, eh[3], 0, L2 + 1.2);
+    w.col(-24.3, EZ0 + 0.6, -23.7, eh[3] - 0.6, 0, L2 + 1.2);
+  }
   w.floors = w.floors.filter(f => !(f.y0 === L2 + 0.02 && f.name.indexOf("C Gates") === 0 && f.x0 === SX0));
   w.floors.push({ x0: SX0, z0: SZ0, x1: eh[0], z1: SZ1, y0: L2 + 0.02, y1: L2 + 0.02, ax: 0, name: "C Gates · Level 2 (Schengen)" }, { x0: eh[2], z0: SZ0, x1: SX1, z1: SZ1, y0: L2 + 0.02, y1: L2 + 0.02, ax: 0, name: "C Gates · Level 2 (Schengen)" }, { x0: eh[0], z0: eh[3], x1: eh[2], z1: SZ1, y0: L2 + 0.02, y1: L2 + 0.02, ax: 0, name: "C Gates · Level 2 (Schengen)" });
-  mb.box(eh[0], L2 + 0.025, eh[1], eh[2], L2 + 0.03, eh[3], hex("#111"), 0);
-  w.glassWall(eh[0], eh[1], eh[0], eh[3], L2, L2 + 1.1, C.steel, 2); w.glassWall(eh[2], eh[1], eh[2], eh[3], L2, L2 + 1.1, C.steel, 2); w.col(eh[0], eh[3], eh[2], eh[3] + 0.3, 0, L1C); w.col(eh[0], eh[1] - 0.3, eh[2], eh[1], L2, L2 + 1.2); w.col(eh[0] - 0.2, eh[1] + 3.5, eh[0] + 0.3, eh[3], 0, L2 + 1.2); w.col(eh[2] - 0.3, eh[1] + 3.5, eh[2] + 0.2, eh[3], 0, L2 + 1.2);
-  w.panel("dgates", () => drawSign("dgates"), -24, L2 + 4.0, -183.4, 6, 1.9, "s");
-  for (let i = 0; i < 4; i++) { const bx = -40 + i * 6; if (Math.abs(bx + 24) < 5) continue; w.solid(bx - 1.2, L2, -181, bx + 1.2, L2 + 1.2, -179.6, hex("#1d1f22"), IN + 1); mb.box(bx - 1.2, L2 + 1.2, -181, bx + 1.2, L2 + 2.4, -180.9, hex("#b8d8e8"), IN + 7); w.panel("pc" + i, () => drawSign("text", "Departures only · Brottfarir|#13204a|#ffffff"), bx, L2 + 2.9, -179.5, 2.4, 0.38, "s"); }
-  w.panel("passport", () => drawSign("text", "Passport control · Vegabréfaskoðun|#13204a|#ffffff|D Gates · Departures only"), -30, L2 + 4.4, -176.5, 10, 1.6, "s");
-  stanchions(w, [[-44, -172], [-18, -172], [-18, -174], [-44, -174], [-44, -176], [-18, -176]], L2);
-  { const pcC                               = { x0: -30, z0: -183, x1: -16, z1: -182.6, y0: L2, y1: L2 + 1.2 }; pcC.passGate = true; w.cols.push(pcC); mb.box(-30, L2, -183, -16, L2 + 1.0, -182.8, hex("#b8d8e8"), IN + 7); }
-  w.addInter(-24, L2, -180, 2.6, "passport", "pc", () => "Show passport at passport control", () => { });
+  w.glassWall(eh[0], -200, eh[0], eh[3], L2, L2 + 1.1, C.steel, 2); w.glassWall(eh[2], -200, eh[2], eh[3], L2, L2 + 1.1, C.steel, 2);
+  w.glassWall(eh[0], eh[3], eh[0], -179.8, L2, L2 + 1.1, C.steel, 2); w.glassWall(eh[2], eh[3], eh[2], -179.8, L2, L2 + 1.1, C.steel, 2);
+  w.panel("dgates", () => drawSign("dgates"), -24, L2 + 4.25, -186.0, 6, 1.9, "s"); mb.box(-24.05, L2 + 5.2, -186.05, -23.95, 11.5, -185.95, C.steel, 19);
+  // v15 passport control: three booths, two lanes lined up with the escalator lanes, e-gate flaps that swing open after your stamp
+  for (const bx of [-27.2, -24, -20.8]) { w.solid(bx - 0.6, L2, -181.6, bx + 0.6, L2 + 1.15, -179.8, hex("#e4e1da"), IN + 1); mb.box(bx - 0.61, L2 + 0.85, -179.82, bx + 0.61, L2 + 0.97, -179.78, hex("#1f4f9a"), 1); mb.box(bx - 0.61, L2, -179.82, bx + 0.61, L2 + 0.1, -179.78, hex("#555"), 1); mb.box(bx - 0.6, L2 + 1.15, -181.6, bx + 0.6, L2 + 2.3, -181.5, hex("#b8d8e8"), IN + 7); mb.box(bx - 0.62, L2 + 2.3, -181.7, bx + 0.62, L2 + 2.42, -179.7, hex("#13204a"), 1); mb.box(bx - 0.5, L2 + 1.15, -179.85, bx + 0.5, L2 + 1.2, -179.6, C.steel, 19); }
+  w.panel("passport", () => drawSign("text", "Passport control · Vegabréfaskoðun|#13204a|#ffffff|D Gates · Departures only"), -24, L2 + 4.75, -179.5, 7.5, 1.2, "s"); mb.box(-27.6, L2 + 4.1, -179.62, -20.4, L2 + 5.4, -179.56, hex("#0b1638"), 1); for (const x of [-26, -22]) mb.box(x - 0.03, L2 + 5.35, -179.6, x + 0.03, 11.5, -179.54, C.steel, 19);
+  stanchions(w, [[-30.5, -171], [-30.5, -179.6]], L2); stanchions(w, [[-17.5, -171], [-17.5, -179.6]], L2);
+  { const pcC = { x0: eh[0], z0: -182.45, x1: eh[2], z1: -182.15, y0: L2, y1: L2 + 1.2 }; pcC.passGate = true; w.cols.push(pcC); for (const x of [eh[0] + 0.15, -24, eh[2] - 0.15]) mb.box(x - 0.12, L2, -182.45, x + 0.12, L2 + 1.05, -182.15, C.steel, 19); }
+  w.r15flaps = [[-26.6, -24.6], [-23.4, -21.4]];
+  w.addInter(-24, L2, -178.6, 6.5, "passport", "pc", () => "🛂 Show passport", () => { });
+  { const cart = (x, y, z, body, top) => { w.solid(x - 1.3, y, z - 0.8, x + 1.3, y + 1.0, z + 0.8, body, IN + 1); mb.box(x - 1.4, y + 1.0, z - 0.9, x + 1.4, y + 1.06, z + 0.9, C.steel, 19); mb.cylY(x, z, y + 1.06, y + 2.5, 0.05, 6, C.steel, 19); mb.cylY(x, z, y + 2.5, y + 2.62, 1.7, 16, top, 1); for (const s of [-1, 1]) mb.cylY(x + s * 0.9, z, y + 1.06, y + 1.4, 0.18, 10, hex("#e9e4da"), 1); };
+    cart(-57, L2, -174, hex("#c8102e"), hex("#f4f4f4")); cart(-38, 0, -170, hex("#5a3a24"), hex("#1b3f94")); }
   // C + D gates on arms
   const arms                     = [[-85, 22], [-125, 24], [-165, 26], [-205, 28], [5, 31], [45, 33], [85, 35]];
   for (const [x, n] of arms) {
@@ -2180,6 +2207,7 @@ function startGame(host                )             {
   const dynW = new World(); const dynPlanes                                                                = [];
   for (const al of ["Icelandair", "Icelandair", "PLAY", "easyJet"]) { const dw = new World(); buildPlane(dw.mb, dw, al, m4()); const decals                                      = []; dw.tex.forEach((e, k) => { const src = w.tex.get(k); const t = src && src.mesh && src.mesh.tex ? src.mesh.tex : mkTex(gl, e.cv); decals.push({ mesh: mkMesh(gl, e.mb), tex: t }); }); dynPlanes.push({ mesh: mkMesh(gl, dw.mb), decals }); }
   void dynW;
+  const R15M = (() => { const mk = (k) => { const m = new MB(); buildVehicle(m, k, m4()); return mkMesh(gl, m); }; const bm = new MB(); bm.box(-0.34, 0, -0.22, 0.34, 0.48, 0.22, [1, 1, 1], 1); bm.box(-0.22, 0.48, -0.035, 0.22, 0.53, 0.035, [0.12, 0.12, 0.13], 1); bm.box(-0.35, 0.2, -0.225, 0.35, 0.24, 0.225, [0.75, 0.75, 0.78], 1); const fm = new MB(); fm.box(0, 0, -0.04, 0.98, 0.95, 0.04, hex("#9fd0ea"), IN + 7); fm.box(0, 0.95, -0.05, 0.98, 1.02, 0.05, hex("#e8384f"), 1); return { tug: mk("tug"), cart: mk("cart"), fuel: mk("fuel"), bus: mk("bus"), bag: mkMesh(gl, bm), flap: mkMesh(gl, fm) }; })();
   const ships         = [];
   const shipDefs                                             = [["cargo", -1500, -3300, 1, 7], ["trawler", 900, -2850, -1, 5], ["coast", -3500, -900, 1, 6], ["whale", 3300, -1100, -1, 4], ["cargo", 2500, -4200, -1, 6], ["trawler", -2600, -2700, 1, 4]];
   for (const [k, x, z, d, v] of shipDefs) { const m = new MB(); buildShip(m, k); ships.push({ mesh: mkMesh(gl, m), x, z, dir: d, v, ph: Math.random() * 6, L: k === "cargo" ? 140 : k === "coast" ? 90 : k === "trawler" ? 60 : 30 }); }
@@ -2196,7 +2224,7 @@ function startGame(host                )             {
   const S = {
     phase: "title", mode: "mission", diff: 1, clock: 340, secPerMin: 6, preset: 0, fly: false, run: false, alarm: false, alarmT: 0,
     x: -55, y: 0, z: 34, vy: 0, yaw: 0, pitch: 0, step: 0, checkedIn: false, secDone: false, gateFound: false, passDone: false, scanned: false, boarded: false,
-    score: 0, bought: []            , myCode: "FI450", boardMsg: "", t: 0, page: 0, lastHint: -99, missed: 0, startClock: 340,
+    fun: new Set(), escDir: 0, onEsc: false, scanT: -9, pgT: -9, paT: 0, score: 0, bought: []            , myCode: "FI450", boardMsg: "", t: 0, page: 0, lastHint: -99, missed: 0, startClock: 340,
   };
   let flights           = mkFlights();
   try { const raw = window.localStorage.getItem("kefgame_v1"); if (raw) { const o = JSON.parse(raw)                                                         ; if (o.flights && o.flights.length) flights = o.flights; if (o.msg) S.boardMsg = o.msg; if (typeof o.preset === "number") S.preset = o.preset; } } catch (e) { /* storage not available */ }
@@ -2237,13 +2265,13 @@ function startGame(host                )             {
   const seats = w.seats.slice(); for (const s of seats) if (pr() < ((s.y < 1 && (s.z < -180 || (s.x > 22 && s.z > -12))) ? 0.5 : 0.42)) { const p = mkP(s.x, s.y, s.z, 1); p.ry = s.ry; p.bag = pr() < 0.3 ? p.bag : null; }
   const queue = (pts            , y        , n        ) => { for (let i = 0; i < n; i++) { const t = i / n * (pts.length - 1); const k = Math.floor(t), f = t - k; const a = pts[k], b = pts[Math.min(k + 1, pts.length - 1)]; const p = mkP(a[0] + (b[0] - a[0]) * f, y, a[1] + (b[1] - a[1]) * f + 0.0, 2); p.ry = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])) + Math.PI; } };
   queue([[-31, 37], [-17, 37], [-17, 35], [-31, 35], [-31, 33], [-17, 33], [-17, 31]], L2, 22);
-  queue([[-43, -173], [-19, -173], [-19, -175], [-43, -175]], L2, 12); for (let i = 0; i < 4; i++) queue([[-74 + i * 10, 36], [-74 + i * 10, 32.3]], L2, 3);
+  queue([[-29.4, -177.5], [-29.4, -171]], L2, 5); queue([[-18.6, -177.5], [-18.6, -171]], L2, 4); for (let i = 0; i < 26; i++) { const n = 33 + Math.floor(pr() * 7); const nd = NODES[n]; mkP(nd[0] + (pr() - 0.5) * 6, L2, nd[2] + (pr() - 0.5) * 3, 0, n); } for (let i = 0; i < 4; i++) queue([[-74 + i * 10, 36], [-74 + i * 10, 32.3]], L2, 3);
   const staff = (x        , y        , z        , ry        , vest           , jacket    ) => { const p = mkP(x, y, z, 3); p.ry = ry; p.vest = vest; p.jacket = jacket; p.pants = hex("#1a1f2e"); p.bag = null; p.coat = false; p.pack = false; p.hat = vest ? 2 : 0; p.hatC = jacket; return p; };
   for (const q of R9.q) { const p = mkP(q[0], q[1], q[2], 2); p.ry = q[3]; p.bag = q[4] ? pick(bags) : null; if (!q[4] && pr() < 0.5) p.pack = true; }
   for (const t of R9.t) { const p = mkP(t[0], t[1], t[2], 2); p.ry = t[3]; p.bag = null; }
   for (const s of R9.s) staff(s[0], s[1], s[2], s[3], null, hex(s[4] === 0 ? "#1b2a5a" : s[4] === 2 ? "#c8102e" : "#26324a"));
   for (let i = 0; i < 4; i++) { const lx = -74 + i * 10; staff(lx + 1.2, L2, 22.5, -Math.PI / 2, hex("#d7ff1f"), hex("#141a2a")); staff(lx + 4.9, L2, 20, Math.PI / 2, null, hex("#141a2a")); staff(lx - 2.3, L2, 31.5, 0.3, hex("#d7ff1f"), hex("#141a2a")); }
-  for (let i = 0; i < 4; i++) { const bx = -40 + i * 6; if (Math.abs(bx + 24) < 5) continue; staff(bx, L2, -181.8, Math.PI, null, hex("#0d1a33")); }
+  for (const bx of [-27.2, -24, -20.8]) staff(bx, L2, -182.0, Math.PI, null, hex("#0d1a33")); staff(-58.7, L2, -174, -Math.PI / 2, null, hex("#c8102e")); staff(-39.8, 0, -170, -Math.PI / 2, null, hex("#5a3a24"));
   for (const g of w.gates) { const fx = g.door[0] - g.x, fz = g.door[2] - g.z; const L = Math.hypot(fx, fz) || 1; staff(g.x - fx / L * 3.2 + (Math.abs(fz) > Math.abs(fx) ? 0.6 : 0), g.y, g.z - fz / L * 3.2, Math.atan2(fx, fz), null, hex("#1b3f94")); }
   for (const s of w.shops) { const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2; staff(cx + 1, s.y, cz, s.face === "s" ? 0 : s.face === "n" ? Math.PI : s.face === "e" ? -Math.PI / 2 : Math.PI / 2, null, hex(s.name.indexOf("Duty") >= 0 ? "#c8102e" : "#222")); }
   for (const g of w.gates) { if (g.kind !== "bridge") continue; const [px, , pz] = g.planeAt; staff(px + 7, 0, pz + 3, pr() * 6, hex("#ff8a00"), hex("#20242c")); staff(px - 3, 0, pz - 20, pr() * 6, hex("#d7ff1f"), hex("#20242c")); }
@@ -2265,33 +2293,49 @@ function startGame(host                )             {
   const toastEl = document.createElement("div"); toastEl.className = "toast glass"; let toastT = 0;
   const toast = (s        , dur = 2.6) => { toastEl.textContent = s; toastEl.classList.add("show"); toastT = dur; };
   for (const it of w.inter) {
-    if (it.kind === "checkin") { it.label = () => S.checkedIn ? "Desk " + it.id.slice(4) + " · You're checked in ✓" : "Check in & drop bag · Desk " + it.id.slice(4); it.act = () => { if (S.checkedIn) { toast("You're already checked in ✓"); return; } S.checkedIn = true; S.score += 200; chime(); toast("✅ Bag dropped! Boarding pass for " + S.myCode + " printed"); }; }
-    if (it.kind === "security") { it.label = () => S.secDone ? "Security cleared ✓" : S.checkedIn ? "Walk through the scanner" : "Check in first (desks 21–24)"; it.act = () => { if (!S.checkedIn) toast("You need a boarding pass first — check in at desks 21–24 in the check-in hall (Level 2)."); }; }
-    if (it.kind === "passport") { it.label = () => S.passDone ? "Passport checked ✓" : "Show passport · Departures only"; it.act = () => { if (!S.secDone) { toast("Go through security first"); return; } if (!S.passDone) { S.passDone = true; S.score += 150; chime(); toast("🛂 Passport stamped! Down the escalator to the D gates"); } }; }
-    if (it.kind === "buy") { const names                         = { bakad: "Kanilsnúður from Bakað 🥐", elda: "Burger from Elda 🍔" }; it.act = () => { if (S.bought.indexOf(it.id) >= 0) { toast("Yum, you already got one!"); return; } S.bought.push(it.id); S.score += 50; toast("😋 " + (names[it.id] || it.id) + "  +50"); }; }
+    if (it.kind === "checkin") { it.label = () => S.checkedIn ? "🧳 Drop a bag · Desk " + it.id.slice(4) : "Check in & drop bag · Desk " + it.id.slice(4); it.act = () => { spawnBag(it); if (S.checkedIn) { fun("bagdrop", "🧳 Bag on the belt — watch it ride away!"); return; } S.checkedIn = true; S.score += 200; S.fun.add("bagdrop"); chime(); toast("✅ Bag dropped — it's riding the belt! Boarding pass for " + S.myCode + " printed", 3.2); }; }
+    if (it.kind === "security") { it.label = () => S.checkedIn ? "🟢 Walk through the scanner" : "Check in first (desks 21–24)"; it.act = () => { if (!S.checkedIn) { toast("You need a boarding pass first — check in at desks 21–24 in the check-in hall (Level 2)."); return; } beepSfx(false); fun("scanner", "🟢 Beep-beep! Scanner says: all clear"); }; }
+    if (it.kind === "passport") { it.any = true; it.pri = () => S.passDone ? 0 : 3; it.label = () => S.passDone ? "🛂 Passport stamped ✓ · get another stamp" : "🛂 Show passport"; it.act = () => { if (S.mode === "mission" && !S.secDone) { toast("Go through security first"); return; } const first = !S.passDone; S.passDone = true; stampSfx(); if (first) { S.score += 150; S.fun.add("stamp"); chime(); toast("🛂 STAMP! Passport checked — the gates are open. Ride the escalator down to the D gates ↓", 3.8); } else fun("stamp", "🛂 Ka-chunk! Another stamp for your collection"); }; }
+    if (it.kind === "buy") { const names = { bakad: ["pastry", "🥐 Warm kanilsnúður from Bakað"], elda: ["burger", "🍔 Juicy burger from Elda"] }; it.act = () => { const nm = names[it.id] || [it.id, it.id]; if (S.bought.indexOf(it.id) < 0) S.bought.push(it.id); popSfx(); fun(nm[0], nm[1] + " — yum!"); }; }
   }
-  w.inter.push({ x: -56, y: L2, z: -10, r: 4, kind: "buy", id: "duty", label: () => "Buy Icelandic chocolate at Duty Free", act: () => { if (S.bought.indexOf("duty") >= 0) { toast("You already have chocolate 🍫"); return; } S.bought.push("duty"); S.score += 50; toast("🍫 Bought Icelandic chocolate  +50"); } });
-  w.inter.push({ x: 70, y: L2, z: 4, r: 3.5, kind: "buy", id: "jomf", label: () => "Order smørrebrød at Jómfrúin", act: () => { if (S.bought.indexOf("jomf") >= 0) { toast("Already ate, delicious!"); return; } S.bought.push("jomf"); S.score += 50; toast("🥪 Smørrebrød at Jómfrúin  +50"); } });
+  w.inter.push({ x: -56, y: L2, z: -10, r: 4, kind: "buy", id: "duty", label: () => "🍫 Buy Icelandic chocolate at Duty Free", act: () => { if (S.bought.indexOf("duty") < 0) S.bought.push("duty"); popSfx(); fun("chocolate", "🍫 A bar of Nói Síríus chocolate — yum!"); } });
+  w.inter.push({ x: 70, y: L2, z: 4, r: 3.5, kind: "buy", id: "jomf", label: () => "🥪 Order smørrebrød at Jómfrúin", act: () => { if (S.bought.indexOf("jomf") < 0) S.bought.push("jomf"); popSfx(); fun("smorre", "🥪 Smørrebrød at Jómfrúin — delicious!"); } });
+  const r15buy = (x, y, z, r, id, funId, label, msg) => w.inter.push({ x, y, z, r, kind: "buy", id, any: true, pri: 0.6, label: () => label, act: () => { if (S.bought.indexOf(id) < 0) S.bought.push(id); popSfx(); fun(funId, msg); } });
+  r15buy(-60, L2, 6, 3.5, "puffin", "souvenir", "🐧 Buy a puffin plush souvenir", "🐧 A fluffy puffin plush is coming home with you");
+  r15buy(-54.6, L2, -174, 3, "hotdog", "hotdog", "🌭 Get a Reykjavík hot dog", "🌭 Pylsa með öllu — crispy onions, remoulade & sweet mustard!");
+  r15buy(-38, 0, -172.2, 3, "coffee", "coffee", "☕ Hot chocolate & kleina", "☕ Hot chocolate and a twisty kleina doughnut");
+  for (const s of w.shops) { const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2; if (s.name === "Blue Lagoon") r15buy(cx, s.y, cz, 5, "lagoon", "lagoon", "💆 Try a Blue Lagoon silica mud mask", "💆 Silica mud mask on — you look super relaxed 😎"); if (s.name === "Rammagerðin") r15buy(cx, s.y, cz, 5, "lopi", "sweater", "🧶 Try on a lopapeysa wool sweater", "🧶 Cosy lopapeysa on — ready for an Icelandic winter"); }
   for (const a of w.alarms) w.inter.push({ x: a[0], y: a[1] - 1.4, z: a[2], r: 2.2, kind: "alarm", id: "alarm", label: () => S.alarm ? "Reset the fire alarm" : "Pull the fire alarm 🔥", act: () => setAlarm(!S.alarm) });
   for (const b of w.boardSpots) w.inter.push({ x: b[0], y: b[1] > 4 ? (b[1] > 8 ? L2 : 0) : b[1] - 1, z: b[2], r: 6, kind: "board", id: "board", label: () => "✏️ Edit flight board", act: () => openEditor() });
   for (const g of w.gates) {
     w.inter.push({ x: g.x, y: g.y, z: g.z, r: 2.6, kind: "gate", id: g.id, label: () => gateLabel(g), act: () => gateAct(g) });
     if (g.kind === "bridge") w.inter.push({ x: g.door[0], y: g.door[1], z: g.door[2], r: 2.2, kind: "door", id: g.id, label: () => S.scanned && myFlight().gate === g.id ? "Board the plane ✈" : "Aircraft door · " + g.id, act: () => { if (S.scanned && myFlight().gate === g.id) finish(); else toast("Scan your boarding pass at the gate first"); } });
   }
-  function gateLabel(g          )         { const f = myFlight(); if (S.mode !== "mission") return "Gate " + g.id; if (f.gate !== g.id) return "Gate " + g.id + " · not your gate"; if (S.scanned) return g.kind === "bus" ? "Board the bus 🚌" : "Walk the jet bridge →"; return "Scan boarding pass · " + g.id; }
+  function gateLabel(g          )         { const f = myFlight(); if (S.mode !== "mission") return "📢 Call boarding · Gate " + g.id; if (f.gate !== g.id) return "📢 Call boarding · " + g.id + " (not your gate)"; if (S.scanned) return g.kind === "bus" ? "Board the bus 🚌" : "Walk the jet bridge →"; return "Scan boarding pass · " + g.id; }
   function gateAct(g          ) {
-    if (S.mode !== "mission") { toast("Gate " + g.id); return; } const f = myFlight(); const st = fStatus(f, S.clock);
-    if (f.gate !== g.id) { toast("This isn't your gate. " + f.code + " leaves from " + (st.gateShown ? f.gate : "a gate shown at " + hm(fTime(f) - 50))); return; }
+    if (S.mode !== "mission") { boardCall(g); return; } const f = myFlight(); const st = fStatus(f, S.clock);
+    if (f.gate !== g.id) { boardCall(g); toast("📢 You called boarding at " + g.id + "! Your own flight " + f.code + " leaves from " + (st.gateShown ? f.gate : "a gate shown at " + hm(fTime(f) - 50)), 3.6); return; } if (false) { toast("" + f.code + " leaves from " + (st.gateShown ? f.gate : "a gate shown at " + hm(fTime(f) - 50))); return; }
     if (!S.secDone) { toast("Go through security first"); return; }
     if (g.id.charAt(0) === "D" && !S.passDone) { toast("Non-Schengen flight: show your passport first"); return; }
     if (st.key === "wait" || st.key === "Go to Gate" || st.key === "On time" || st.key === "Delayed") { toast("Boarding hasn't started yet — it opens at " + hm(fTime(f) - 30) + ". Grab a seat!"); return; }
     if (S.scanned) { if (g.kind === "bus") finish(); return; }
-    S.scanned = true; S.score += 200; chime(); if (g.kind === "bus") { toast("✅ Boarding pass OK — board the bus!"); } else toast("✅ Boarding pass OK — walk down the jet bridge to the plane!");
+    S.scanned = true; S.score += 200; chime(); crowdBoard(g); if (g.kind === "bus") { toast("✅ Boarding pass OK — board the bus!"); } else toast("✅ Boarding pass OK — walk down the jet bridge to the plane!");
   }
   // ---------- audio ----------
   let ac                      = null; let siren                        = null; let sirenG                  = null;
   const audio = ()                      => { try { if (!ac) { const Ctx = (window                                                                                               ).AudioContext || (window                                                           ).webkitAudioContext; if (Ctx) ac = new Ctx(); } if (ac && ac.state === "suspended") void ac.resume(); } catch (e) { ac = null; } return ac; };
   function chime() { const a = audio(); if (!a) return; const t = a.currentTime; for (const [f, d] of [[659, 0], [523, 0.32]]              ) { const o = a.createOscillator(); const g = a.createGain(); o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.18, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.9); o.connect(g); g.connect(a.destination); o.start(t + d); o.stop(t + d + 1); } }
+  // ---------- v15: fun activities, sounds, boarding calls ----------
+  const FUN_IDS = ["hotdog", "coffee", "pastry", "burger", "chocolate", "souvenir", "sweater", "smorre", "lagoon", "bagdrop", "scanner", "stamp", "boardcall", "escalator", "jump"];
+  const R15 = { drops: [], flap: 0 }; const BAGC = ["#c8102e", "#1f4f9a", "#1b1b1b", "#f5c518", "#2f7a3a", "#e0218a", "#ff8a1f", "#6fb7ff", "#8a5a3c", "#d8d8d8"].map(hex);
+  function fun(id, msg, pts = 50) { const first = !S.fun.has(id); if (first) { S.fun.add(id); S.score += pts; } toast(msg + (first ? "  +" + pts + " ⭐ · 🎉 " + S.fun.size + "/" + FUN_IDS.length : ""), 3.2); updHud(true); }
+  function tone(f, t0, dur, type = "sine", vol = 0.15, f2 = 0) { const a = audio(); if (!a) return; try { const t = a.currentTime + t0; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.05); } catch (e) { /* audio not ready */ } }
+  function stampSfx() { tone(140, 0, 0.18, "square", 0.2, 60); tone(90, 0.02, 0.25, "sine", 0.3, 45); tone(1200, 0.28, 0.12, "triangle", 0.08); }
+  function beepSfx(bad) { if (bad) tone(880, 0, 0.6, "square", 0.07); else { tone(1320, 0, 0.09, "square", 0.06); tone(1760, 0.12, 0.12, "square", 0.06); } }
+  function popSfx() { tone(520, 0, 0.12, "triangle", 0.12, 900); tone(1040, 0.1, 0.15, "sine", 0.08); }
+  function spawnBag(it) { R15.drops.push({ x0: S.x, z0: S.z, x1: it.x, z1: it.z, y: it.y, t: 0, c: BAGC[Math.floor(Math.random() * BAGC.length)] }); popSfx(); }
+  function crowdBoard(g) { let n = 0; for (const p of people) { if (p.brd || p.mode === 3) continue; if (Math.abs(p.y - g.y) > 1.5) continue; if (Math.hypot(p.x - g.x, p.z - g.z) > 26) continue; p.brd = { gx: g.x, gz: g.z, tx: g.door[0], tz: g.door[2], ox: p.x, oy: p.y, oz: p.z, om: p.mode, ory: p.ry, t: 0, stage: 0 }; p.mode = 0; n++; if (n >= 18) break; } return n; }
+  function boardCall(g) { const now = S.clock; const fl = sorted().find(x => x.gate === g.id && fTime(x) - now > -10) || r8Synth(g.id, now); const a = audio(); if (a) { try { paChime(a, a.currentTime + 0.05); } catch (e) { /* */ } } paShow(fl.airline + " flight " + fl.code + " to " + fl.dest + " is now boarding at gate " + g.id + " · Góða ferð!"); clearTimeout(S.paT); S.paT = setTimeout(() => { if (!paRec) paHide(); }, 7000); const n = crowdBoard(g); fun("boardcall", "📢 Boarding call! " + n + " passengers head for " + (g.kind === "bus" ? "the bus" : "the jet bridge") + " at " + g.id); }
   function setAlarm(on         ) {
     S.alarm = on; const a = audio();
     if (on) { for (const s of w.shops) s.target = 0; for (const p of people) if (p.mode === 0) p.evac = true; toast("🚨 FIRE ALARM! Shutters closing — everyone heads for the exits"); if (a) { siren = a.createOscillator(); sirenG = a.createGain(); siren.type = "square"; siren.frequency.value = 700; sirenG.gain.value = 0.05; siren.connect(sirenG); sirenG.connect(a.destination); siren.start(); } }
@@ -2406,14 +2450,15 @@ function startGame(host                )             {
   function target()            {
     if (S.phase !== "play" || S.mode !== "mission") return null; const f = myFlight(); const g = w.gates.find(gg => gg.id === f.gate);
     if (!S.checkedIn) return deskPos; if (!S.secDone) return [-54, L2, 34]; if (!S.gateFound) return [13, L2, -4];
-    if (g && g.id.charAt(0) === "D" && !S.passDone) return [-24, L2, -180]; if (!S.scanned) return g ? [g.x, g.y, g.z] : null; return g ? g.door : null;
+    if (g && g.id.charAt(0) === "D" && !S.passDone) return [-25.6, L2, -178.4]; if (!S.scanned) return g ? [g.x, g.y, g.z] : null; return g ? g.door : null;
   }
   let r9WpLbl = "";
   function waypoint(tg    )     {
     const zone = (x        , y        , z        )         => {
       if (z > 40.3) return y > 3 ? "deck" : "out";
-      if (x < -80.2) return y > 3 ? "wingU" : "wingL";
+      if (y <= 3 && z < -196.4 && z > -201 && x > -28.0 && x < -20.0) return "southLE";
       if (z < -165) return y > 3 ? "southU" : "southL";
+      if (x < -80.2) return y > 3 ? "wingU" : "wingL";
       if (y > 3 && x > 80.2) return "east";
       if (y > 3 && z < -50.2) return "pier";
       if (y > 3 && x < -36 && z < 8.2 && z > -32) return "duty";
@@ -2426,18 +2471,20 @@ function startGame(host                )             {
       ["wingL", "wingU", [-87, 0, 31.8], [-87, L2, 12.2], "Escalator"], ["wingL", "mainL", [-83, 0, 24], [-77, 0, 24], ""],
       ["wingU", "sec", [-83, L2, 35], [-76, L2, 35], "Security"], ["mainL", "sec", [-25, 0, 3.4], [-25, L2, 27], "Escalator"],
       ["sec", "duty", [-56, L2, 11], [-58, L2, 5], "Duty Free"], ["duty", "mainU", [-39, L2, -19], [-32, L2, -19], "All gates"],
-      ["mainU", "east", [76, L2, -38], [84, L2, -38], "Gates A1–A6"], ["mainU", "pier", [-40, L2, -44], [-40, L2, -55], "Gates A11–16 · C · D"],
-      ["pier", "southU", [-40, L2, -162], [-40, L2, -170], ""], ["southU", "southL", [-24, L2, -183.5], [-24, 0, -198], "Escalator"],
+      ["mainU", "east", [76, L2, -38], [84, L2, -38], "Gates A1–A6"], ["mainU", "pier", [-36.5, L2, -44], [-36.5, L2, -55], "Gates A11–16 · C · D"],
+      ["pier", "southU", [-36.5, L2, -162], [-36.5, L2, -170], ""], ["southU", "southLE", [-25.9, L2, -182.9], [-25.9, 0, -198.3], "Escalator"], ["southLE", "southL", [-27, 0, -198.6], [-31.5, 0, -198.4], "D gates"],
     ];
     const za = zone(S.x, S.y, S.z), zb = zone(tg[0], tg[1], tg[2]); r9WpLbl = "";
-    if (za === zb) return tg;
+    { const ef = escFloor(S.x, S.z, S.y); if (ef) { const up = Math.abs(tg[1] - ef.y1) < Math.abs(tg[1] - ef.y0); r9WpLbl = up ? "Escalator ↑" : "Escalator ↓"; const lx = Math.max(ef.x0 + 0.9, Math.min(ef.x1 - 0.9, S.x)), lz = Math.max(ef.z0 + 0.9, Math.min(ef.z1 - 0.9, S.z)); const axZ = ef.ax === 1 || ef.ax === 3; const sg = (ef.ax === 3 || ef.ax === 2 ? 1 : -1) * (up ? 1 : -1); if (axZ && Math.abs(S.x - lx) > 0.25) return [lx, S.y, S.z + 0.5 * sg]; if (!axZ && Math.abs(S.z - lz) > 0.25) return [S.x + 0.5 * sg, S.y, lz]; if (ef.ax === 3) return up ? [lx, ef.y1, ef.z1 + 1.4] : [lx, ef.y0, ef.z0 - 1.4]; if (ef.ax === 1) return up ? [lx, ef.y1, ef.z0 - 1.4] : [lx, ef.y0, ef.z1 + 1.4]; if (ef.ax === 2) return up ? [ef.x1 + 1.4, ef.y1, lz] : [ef.x0 - 1.4, ef.y0, lz]; return up ? [ef.x0 - 1.4, ef.y1, lz] : [ef.x1 + 1.4, ef.y0, lz]; } }
+    if (za === zb) return aroundEsc(tg);
     const prev                         = {}; const seen                          = { [za]: true }; const qq = [za];
     while (qq.length) { const z = qq.shift()          ; if (z === zb) break; E.forEach((e, k) => { const o = e[0] === z ? e[1] : e[1] === z ? e[0] : ""; if (o && !seen[o]) { seen[o] = true; prev[o] = k; qq.push(o); } }); }
     if (!seen[zb]) return tg;
     let cur = zb; let ek = prev[cur]; while (true) { const e = E[ek]; const from = e[0] === cur ? e[1] : e[0]; if (from === za) break; cur = from; ek = prev[cur]; }
-    const e = E[ek]; const mine = e[0] === za ? e[2] : e[3], other = e[0] === za ? e[3] : e[2];
+    let e = E[ek]; if (e[0] === "southLE" && e[1] === "southL" && ((za === "southLE" ? tg[0] : S.x) > -24)) e = ["southLE", "southL", [-21, 0, -198.6], [-16.5, 0, -198.4], "D gates"]; if (e[0] === "southU" && e[1] === "southLE") { const lx = za === "southU" ? -25.9 : -22.1; e = ["southU", "southLE", [lx, L2, -182.9], [lx, 0, -198.3], "Escalator"]; } const mine = e[0] === za ? e[2] : e[3], other = e[0] === za ? e[3] : e[2];
     const lv = other[1] - mine[1]; const nm = e[0] === za ? e[4] : ({ "Security": "Check-in", "Duty Free": "Security", "All gates": "Duty Free", "Gates A1–A6": "All gates", "Gates A11–16 · C · D": "Main lounge" }                          )[e[4]] ?? e[4]; r9WpLbl = Math.abs(lv) > 2 ? nm + (lv > 0 ? " ↑" : " ↓") : nm;
-    return Math.hypot(S.x - mine[0], S.z - mine[2]) < 2.2 ? other : mine;
+    const dm = Math.hypot(S.x - mine[0], S.z - mine[2]), po = Math.hypot(S.x - other[0], S.z - other[2]), mo = Math.hypot(mine[0] - other[0], mine[2] - other[2]);
+    return dm < 2.2 || (po < mo && dm < mo + 3) ? other : aroundEsc(mine);
   }
   const STEPS = ["Check in at desks 21–24 (Level 2, west hall)", "Clear security (Level 2)", "Find your gate on a flight board", "Passport control (D gates)", "Scan your boarding pass at the gate", "Walk the jet bridge & board"];
   let hudCache = "";
@@ -2447,7 +2494,7 @@ function startGame(host                )             {
     let a = w.areas.filter(ar => S.x >= ar.x0 && S.x <= ar.x1 && S.z >= ar.z0 && S.z <= ar.z1 && Math.abs(ar.y - (S.y > 3 ? L2 : 0)) < 2).map(ar => ar.name)[0] || (S.fly ? "Flying over BIKF" : "Keflavík Airport");
     if (S.y > 2.5 && S.y < 5.2 && !S.fly) a = "Jet bridge";
     const lvl = S.fly ? "Bird's-eye" : S.y > 3 ? "Level 2" : "Level 1";
-    const key = [a, lvl, hm(S.clock), f.code, f.gate, st.text, cur, S.score, S.mode, S.alarm, S.phase].join("|");
+    const key = [a, lvl, hm(S.clock), f.code, f.gate, st.text, cur, S.score, S.mode, S.alarm, S.phase, S.fun.size].join("|");
     if (key === hudCache && !force) return; hudCache = key;
     locEl.replaceChildren(h("small", {}, "KEF · BIKF · " + lvl), a);
     clockEl.replaceChildren(hm(S.clock), h("small", {}, S.alarm ? "🚨 ALARM" : "LOCAL TIME"));
@@ -2455,8 +2502,8 @@ function startGame(host                )             {
       mission.style.display = "";
       const gTxt = st.gateShown ? f.gate : "—"; const gc = st.gateShown ? gateColor(f.gate) : "#3a4566";
       mission.replaceChildren(h("div", { cls: "bp" }, h("div", {}, h("div", { cls: "code" }, "✈ " + f.code), h("div", { cls: "dest" }, f.dest + " · " + hm(fTime(f))), h("div", { cls: "dest", css: "opacity:.95" }, st.text)), h("div", { cls: "gatepill", css: "background:" + gc }, gTxt)),
-        h("ul", { cls: "steps" }, STEPS.map((s, i) => (i === 3 && !isD) ? null : h("li", { cls: done[i] ? "done" : i === cur ? "cur" : "" }, (done[i] ? "✓ " : i === cur ? "▸ " : "· ") + s))), h("div", { cls: "score" }, h("span", {}, "⭐ " + S.score), h("span", {}, "Gate closes " + hm(fTime(f) - 15))), h("div", { cls: "more" }, "Tap for all steps"));
-    } else if (S.phase === "play") { mission.style.display = ""; mission.replaceChildren(h("div", { css: "font-weight:800;font-size:14px" }, "🧭 Explore mode ", h("span", { css: "opacity:.5;font-weight:500;font-size:11px" }, "· tap")), h("p", { cls: "xp", css: "font-size:12px" }, "Walk anywhere, edit boards 🪧, pull a fire alarm 🚨, close shop shutters 🛍️, change the weather, or fly 🚁 over the runways and ships.")); }
+        h("ul", { cls: "steps" }, STEPS.map((s, i) => (i === 3 && !isD) ? null : h("li", { cls: done[i] ? "done" : i === cur ? "cur" : "" }, (done[i] ? "✓ " : i === cur ? "▸ " : "· ") + s))), h("div", { cls: "score" }, h("span", {}, "⭐ " + S.score + " · 🎉 " + S.fun.size + "/" + FUN_IDS.length), h("span", {}, "Gate closes " + hm(fTime(f) - 15))), h("div", { cls: "more" }, "Tap for all steps"));
+    } else if (S.phase === "play") { mission.style.display = ""; mission.replaceChildren(h("div", { css: "font-weight:800;font-size:14px" }, "🧭 Explore mode ", h("span", { css: "opacity:.5;font-weight:500;font-size:11px" }, "· tap")), h("p", { cls: "xp", css: "font-size:12px" }, "⭐ " + S.score + " · 🎉 " + S.fun.size + "/" + FUN_IDS.length + " fun things. Call boarding at any gate desk 📢, grab a hot dog 🌭, drop a bag 🧳, ride the escalators 🛗, beep through security — or ☰ → 🚀 Jump to anywhere!")); }
     else mission.style.display = "none";
     alarmBar.style.display = S.alarm ? "block" : "none"; bAlarm.classList.toggle("on", S.alarm);
   }
@@ -2490,9 +2537,15 @@ function startGame(host                )             {
   function openMenu() {
     const o = showOvl(h("h2", {}, "Menu"), h("p", {}, h("span", { cls: "tag" }, PRESETS[S.preset].icon + " " + PRESETS[S.preset].name), h("span", { cls: "tag" }, S.mode === "mission" ? "Mission" : "Explore")),
       h("div", { cls: "chips" }, PRESETS.map((p, i) => h("button", { cls: "chip" + (i === S.preset ? " on" : ""), data: { p: String(i) } }, p.icon))),
-      h("button", { cls: "bt", id: "rs" }, "Resume"), h("button", { cls: "bt sec", id: "ed" }, "🪧 Edit flight boards"), h("button", { cls: "bt sec", id: "al" }, S.alarm ? "✅ Reset fire alarm" : "🚨 Test the fire alarm"), h("button", { cls: "bt sec", id: "sh" }, "🛍️ Toggle all shop shutters"), h("button", { cls: "bt sec", id: "mp" }, "🗺️ Terminal map"), h("button", { cls: "bt sec", id: "hp" }, "❓ How to play"), h("button", { cls: "bt sec", id: "qt" }, "🏠 Title screen"));
+      h("p", {}, h("span", { cls: "tag" }, "⭐ " + S.score), h("span", { cls: "tag" }, "🎉 " + S.fun.size + "/" + FUN_IDS.length + " fun things")), h("button", { cls: "bt", id: "rs" }, "Resume"), h("button", { cls: "bt", id: "jt" }, "🚀 Jump to…"), h("button", { cls: "bt sec", id: "ed" }, "🪧 Edit flight boards"), h("button", { cls: "bt sec", id: "al" }, S.alarm ? "✅ Reset fire alarm" : "🚨 Test the fire alarm"), h("button", { cls: "bt sec", id: "sh" }, "🛍️ Toggle all shop shutters"), h("button", { cls: "bt sec", id: "mp" }, "🗺️ Terminal map"), h("button", { cls: "bt sec", id: "hp" }, "❓ How to play"), h("button", { cls: "bt sec", id: "qt" }, "🏠 Title screen"));
     o.querySelectorAll(".chip").forEach((b         ) => b.addEventListener("click", (e       ) => { e.stopPropagation(); S.preset = parseInt((b               ).dataset.p || "0", 10); bWx.textContent = PRESETS[S.preset].icon; save(); openMenu(); }));
-    on(o, "#rs", closeOvl); on(o, "#ed", () => openEditor()); on(o, "#al", () => { closeOvl(); setAlarm(!S.alarm); }); on(o, "#sh", () => { closeOvl(); bShut.click(); }); on(o, "#mp", () => { closeOvl(); mmCv.dispatchEvent(new Event("click")); }); on(o, "#hp", () => help()); on(o, "#qt", () => title());
+    on(o, "#rs", closeOvl); on(o, "#jt", () => jumpMenu()); on(o, "#ed", () => openEditor()); on(o, "#al", () => { closeOvl(); setAlarm(!S.alarm); }); on(o, "#sh", () => { closeOvl(); bShut.click(); }); on(o, "#mp", () => { closeOvl(); mmCv.dispatchEvent(new Event("click")); }); on(o, "#hp", () => help()); on(o, "#qt", () => title());
+  }
+  const JUMPS = [["🧳 Check-in hall", -96.5, L2, 36.5, 0.62, 0, 0], ["🛃 Security scanners", -28, L2, 37, 1.1, 0, 0], ["🛍️ Duty Free", -58, L2, 10, 0, 1, 0], ["🍔 Shops & food court", -8, L2, -24, 0, 1, 0], ["🪟 Lounge · apron windows", 40, L2, -30, 0, 1, 0], ["🛫 A gates pier", -36.5, L2, -60, 0, 1, 0], ["🛂 Passport control & hot dogs", -36, L2, -170, -0.9, 1, 0], ["🇨 C gates (Level 2)", -60, L2, -191, 1.5708, 1, 0], ["🇩 D gates & D16 (Level 1)", -16.5, 0, -184, 3.1416, 2, 0], ["🛄 Baggage reclaim belts", 44, 0, -25, 0.33, 0, 0], ["👋 Arrivals hall", 60, 0, 8, 0.585, 0, 0], ["✈️ Apron & planes (fly)", 40, 30, -45, 0, 0, 1], ["🛬 Runway · watch landings (fly)", 760, 45, 260, -1.5708, 0, 1]];
+  function jumpMenu() {
+    const o = showOvl(h("h2", {}, "🚀 Jump to…"), h("p", {}, S.mode === "mission" ? "Mission: airside spots open after security, D gates after passport control." : "Explore mode: jump anywhere!"), h("div", {}, JUMPS.map((j, i) => h("button", { cls: "bt sec", data: { j: String(i) } }, j[0]))), h("button", { cls: "bt", id: "jx" }, "⬅ Back"));
+    o.querySelectorAll("[data-j]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); audio(); const j = JUMPS[parseInt(b.dataset.j || "0", 10)]; if (S.mode === "mission" && ((j[5] >= 1 && !S.secDone) || (j[5] === 2 && !S.passDone))) { toast(j[5] === 2 && S.secDone ? "🛂 Show your passport first (or play Explore to jump anywhere)" : "🛃 Clear security first (or play Explore to jump anywhere)"); return; } closeOvl(); if (j[6]) { if (!S.fly) toggleFly(); } else if (S.fly) { S.fly = false; bFly.classList.remove("on"); flyBox.style.display = "none"; } S.x = j[1]; S.y = j[2]; S.z = j[3]; S.yaw = j[4]; S.pitch = j[6] ? -0.3 : 0; S.vy = 0; fun("jump", "🚀 Jumped to " + j[0].replace(/^\S+\s/, "")); }));
+    on(o, "#jx", () => openMenu());
   }
   function help() {
     const o = showOvl(h("h2", {}, "How to play"), h("p", {}, h("b", {}, "📱 Phone: "), "drag your left thumb to walk, drag your right thumb to look around. Tap the big glowing button to do things (check in, edit boards, close shutters, board). Tap the mission card to see every step."), h("p", {}, h("b", {}, "⌨️ Keyboard: "), "WASD / arrows to walk, drag the mouse to look, Shift to run, E to interact, F to fly, B to edit boards, T for weather, M for the map."), h("p", {}, h("b", {}, "🎯 Mission: "), "check in at Icelandair desks 21–24, ride the escalator to security, find your gate on a blue flight board, (passport control for D gates), scan at the gate before it closes, then walk down the jet bridge onto your plane. Snacks give bonus points."), h("p", {}, h("b", {}, "✏️ Boards: "), "walk up to any flight board and tap ✏️ Edit, or use the 🪧 button."), h("button", { cls: "bt", id: "ok" }, "Got it"));
@@ -2511,7 +2564,7 @@ function startGame(host                )             {
   }
   function start(mode        ) {
     closeOvl(); S.mode = mode; S.phase = "play"; S.secPerMin = [10, 6, 3.5][S.diff]; S.clock = 340; S.startClock = 340; S.x = -58; S.y = 0; S.z = 43; S.yaw = Math.PI / 2; S.pitch = -0.05; S.fly = false; bFly.classList.remove("on");
-    S.checkedIn = mode !== "mission"; S.secDone = mode !== "mission"; S.gateFound = false; S.passDone = mode !== "mission"; S.scanned = false; S.boarded = false; S.score = 0; S.bought = []; S.missed = 0;
+    S.checkedIn = mode !== "mission"; S.secDone = mode !== "mission"; S.gateFound = false; S.passDone = mode !== "mission"; S.scanned = false; S.boarded = false; S.score = 0; S.bought = []; S.missed = 0; S.fun = new Set();
     const cands = flights.filter(f => f.airline === "Icelandair" && f.time >= 385 && f.time <= 420 && gateIds.indexOf(f.gate) >= 0); const f = cands.length ? cands[Math.floor(Math.random() * cands.length)] : flights[0]; if (f.status !== "Auto" && mode === "mission") f.status = "Auto"; S.myCode = f.code;
     setHudVisible(true); updHud(true); refresh(true); audio();
     toast(mode === "mission" ? "Your flight: " + f.code + " to " + f.dest + " · " + hm(f.time) + ". Check in at desks 21–24!" : "Explore Keflavík Airport!", 4);
@@ -2569,6 +2622,9 @@ function startGame(host                )             {
   let curInter               = null;
   act.addEventListener("click", (e       ) => { e.stopPropagation(); audio(); if (curInter) curInter.act(); updHud(true); });
   // ---------- physics ----------
+  function pickInter() { let bd = 1e9, best = null; const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw); for (const it of w.inter) { if (Math.abs(it.y - S.y) > 2.2) continue; const dx = it.x - S.x, dz = it.z - S.z; const d = Math.hypot(dx, dz); if (d > it.r) continue; const facing = d < 1.2 || it.any ? 1 : (dx * fx + dz * fz) / d; if (facing < 0.2) continue; const sc = d - facing * 1.5 - (it.kind === "gate" || it.kind === "door" || it.kind === "checkin" ? 1 : 0) - (typeof it.pri === "function" ? it.pri() : (it.pri || 0)); if (sc < bd) { bd = sc; best = it; } } return best; }
+  function aroundEsc(tg) { const L = S.y > 3; if ((tg[1] > 3) !== L || S.z > -160 || tg[2] > -160) return tg; const B = L ? [-28.6, -200.5, -19.4, -179.4] : [-28.6, -196.9, -19.4, -183.3]; const inB = (x, z) => x > B[0] && x < B[2] && z > B[1] && z < B[3]; if (inB(S.x, S.z)) return L && !inB(tg[0], tg[2]) ? [S.x < -24 ? -25.6 : -22.4, tg[1], B[3] + 1.2] : tg; if (inB(tg[0], tg[2])) { if (L && S.z < B[3]) return aroundEsc([tg[0], tg[1], B[3] + 0.9]); return tg; } const clear = (ax, az, bx, bz) => { for (let i = 1; i < 30; i++) { const f = i / 30; if (inB(ax + (bx - ax) * f, az + (bz - az) * f)) return false; } return true; }; if (clear(S.x, S.z, tg[0], tg[2])) return tg; let best = null, bd = 1e9; const cs = [[B[0] - 0.6, B[3] + 0.6], [B[2] + 0.6, B[3] + 0.6]]; if (!L) cs.push([B[0] - 0.6, B[1] - 0.6], [B[2] + 0.6, B[1] - 0.6]); for (const [cx, cz] of cs) { if (Math.hypot(cx - S.x, cz - S.z) < 0.5 || !clear(S.x, S.z, cx, cz)) continue; const d = Math.hypot(cx - S.x, cz - S.z) + Math.hypot(tg[0] - cx, tg[2] - cz) + (clear(cx, cz, tg[0], tg[2]) ? 0 : 30); if (d < bd) { bd = d; best = [cx, tg[1], cz]; } } return best || tg; }
+  function escFloor(x, z, y) { for (const f of w.floors) { if (f.name.indexOf("Escalator") !== 0) continue; if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue; let fy = f.y0; if (f.ax === 1) fy = f.y0 + (f.y1 - f.y0) * (f.z1 - z) / (f.z1 - f.z0); else if (f.ax === 3) fy = f.y0 + (f.y1 - f.y0) * (z - f.z0) / (f.z1 - f.z0); else if (f.ax === 2) fy = f.y0 + (f.y1 - f.y0) * (x - f.x0) / (f.x1 - f.x0); else if (f.ax === 4) fy = f.y0 + (f.y1 - f.y0) * (f.x1 - x) / (f.x1 - f.x0); if (Math.abs(fy - y) < 0.5) return f; } return null; }
   const floorAt = (x        , z        , y        )                => { let best                = null; for (const f of w.floors) { if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) continue; let fy = f.y0; if (f.ax === 1) fy = f.y0 + (f.y1 - f.y0) * (f.z1 - z) / (f.z1 - f.z0); else if (f.ax === 3) fy = f.y0 + (f.y1 - f.y0) * (z - f.z0) / (f.z1 - f.z0); else if (f.ax === 2) fy = f.y0 + (f.y1 - f.y0) * (x - f.x0) / (f.x1 - f.x0); else if (f.ax === 4) fy = f.y0 + (f.y1 - f.y0) * (f.x1 - x) / (f.x1 - f.x0); if (fy <= y + 0.7 && (best === null || fy > best)) best = fy; } return best; };
   const blocked = (x        , z        , y        )          => { const r = 0.32; for (const c of w.cols) { if (y + 1.75 < c.y0 || y + 0.35 > c.y1) continue; if (x + r < c.x0 || x - r > c.x1 || z + r < c.z0 || z - r > c.z1) continue; const cc = c                                                                ; if (cc.shop && cc.shop.open > 0.6) continue; if (cc.secGate && S.checkedIn) continue; if (cc.passGate && S.passDone) continue; return true; } return false; };
   (window       ).__nav = { floorAt, blocked }; let shotLock = 0;
@@ -2583,11 +2639,15 @@ function startGame(host                )             {
     const tryMove = (nx        , nz        ) => { const fy = floorAt(nx, nz, S.y); if (fy === null) return false; if (blocked(nx, nz, Math.max(S.y, fy))) return false; S.x = nx; S.z = nz; return true; };
     if (dx || dz) { if (!tryMove(S.x + dx, S.z + dz)) { tryMove(S.x + dx, S.z); tryMove(S.x, S.z + dz); } }
     const fy = floorAt(S.x, S.z, S.y); if (fy !== null) { if (fy >= S.y - 0.7) { S.y += (fy - S.y) * Math.min(1, dt * 14); S.vy = 0; } else { S.vy -= 20 * dt; S.y = Math.max(fy, S.y + S.vy * dt); } }
+    { const ef = escFloor(S.x, S.z, S.y); if (ef) { const axZ = ef.ax === 1 || ef.ax === 3; const mv = axZ ? dz : dx; const fw = axZ ? -Math.cos(S.yaw) : -Math.sin(S.yaw); const dir = Math.abs(mv) > 1e-4 ? Math.sign(mv) : Math.abs(fw) > 0.25 ? Math.sign(fw) : S.escDir; S.escDir = dir; const g = 2.3 * dt * dir; if (g) { if (axZ) tryMove(S.x, S.z + g); else tryMove(S.x + g, S.z); const fy2 = floorAt(S.x, S.z, S.y + 0.2); if (fy2 !== null && Math.abs(fy2 - S.y) < 0.6) S.y = fy2; } if (!S.onEsc) { S.onEsc = true; if (!S.fun.has("escalator")) fun("escalator", "🛗 Wheee! The escalator glides you — face up or down to choose"); } } else S.onEsc = false; }
+    for (const it of w.inter) { if (it.kind !== "security" || Math.abs(it.y - S.y) > 1.5 || Math.abs(it.x - S.x) > 1.0 || Math.abs(it.z - S.z) > 0.8) continue; if (S.checkedIn && S.t - S.scanT > 3) { S.scanT = S.t; const bad = S.fun.has("scanner") && Math.random() < 0.2; beepSfx(bad); if (bad) toast("🔴 BEEEEP! …forgot your keys? Just kidding 😄 all clear", 2.6); else fun("scanner", "🟢 Beep-beep! Walk-through scanner: all clear"); } }
+    if (S.mode === "mission" && !S.passDone && S.y > 5 && Math.abs(S.x + 24) < 4.3 && S.z < -181.3 && S.z > -183 && S.t - S.pgT > 4) { S.pgT = S.t; toast("🛂 Show your passport first — tap the 🛂 button at the booths"); }
     if (S.mode === "mission" && S.checkedIn && !S.secDone && S.y > 5 && S.x < -34 && S.z < 19 && S.z > 8) { S.secDone = true; S.score += 200; chime(); toast("✅ Beep! Security cleared — welcome airside"); }
   }
   // ---------- people update ----------
   function updPeople(dt        ) {
     for (const p of people) {
+      if (p.brd) { const b = p.brd; b.t += dt; if (b.t > 70) { p.x = b.ox; p.y = b.oy; p.z = b.oz; p.mode = b.om; p.ry = b.ory; p.hide = false; p.brd = null; continue; } if (p.hide) continue; const tx = b.stage ? b.tx : b.gx, tz = b.stage ? b.tz : b.gz; const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d < 0.8) { if (b.stage) p.hide = true; else b.stage = 1; continue; } const sp = 1.6 * dt; p.x += dx / d * sp; p.z += dz / d * sp; const tr = Math.atan2(-dx, -dz); let da = tr - p.ry; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; p.ry += da * Math.min(1, dt * 8); p.ph += sp * 3.2; continue; }
       if (p.mode !== 0) continue;
       if (p.wait > 0) { p.wait -= dt; continue; }
       if (p.next < 0) { const opts = ADJ[p.node] || []; if (!opts.length) { p.wait = 5; continue; } p.next = opts[Math.floor(Math.random() * opts.length)]; p.ox = (Math.random() - 0.5) * 3; p.oz = (Math.random() - 0.5) * 3; }
@@ -2630,7 +2690,7 @@ function startGame(host                )             {
     for (const s of w.shops) s.open += Math.max(-dt * 0.5, Math.min(dt * 0.5, s.target - s.open));
     updPeople(dt);
     // interaction
-    curInter = null; if (S.phase === "play" && !ovl && !S.fly) { let bd = 1e9; const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw); for (const it of w.inter) { if (Math.abs(it.y - S.y) > 2.2) continue; const dx = it.x - S.x, dz = it.z - S.z; const d = Math.hypot(dx, dz); if (d > it.r) continue; const facing = d < 1.2 ? 1 : (dx * fx + dz * fz) / d; if (facing < 0.2) continue; const sc = d - facing * 1.5 - (it.kind === "gate" || it.kind === "door" || it.kind === "checkin" ? 1 : 0); if (sc < bd) { bd = sc; curInter = it; } } }
+    curInter = null; if (S.phase === "play" && !ovl && !S.fly) curInter = pickInter();
     if (curInter) { const t = curInter.label(); if (act.textContent !== t) act.textContent = t; act.style.display = "block"; } else act.style.display = "none";
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.classList.remove("show"); }
     if (S.phase === "play") { updHud(); mmT += dt; if (mmT > 0.1) { mmT = 0; drawMap(mmc, 236, 236, false); } const tg = target(); if (tg && !S.fly) { const wp = waypoint(tg); const d = Math.hypot(wp[0] - S.x, wp[2] - S.z); const ang = Math.atan2(wp[0] - S.x, -(wp[2] - S.z)); const rel = ang + S.yaw; const lvlTxt = wp !== tg ? r9WpLbl : ""; compass.style.display = ""; compass.replaceChildren(h("span", { cls: "ar", css: "transform:rotate(" + rel + "rad)" }, "⬆️"), (lvlTxt ? lvlTxt + " · " : "") + Math.round(d) + " m"); } else compass.style.display = "none"; }
@@ -2653,7 +2713,7 @@ function startGame(host                )             {
     // people
     const fwx = -Math.sin(S.yaw), fwz = -Math.cos(S.yaw); let r8Det = 0;
     for (const p of people) {
-      const dx = p.x - S.x, dz = p.z - S.z; const d2 = dx * dx + dz * dz; if (d2 > 110 * 110 && !S.fly) continue; if (S.fly && d2 > 400 * 400) continue;
+      if (p.hide) continue; const dx = p.x - S.x, dz = p.z - S.z; const d2 = dx * dx + dz * dz; if (d2 > 110 * 110 && !S.fly) continue; if (S.fly && d2 > 400 * 400) continue;
       const d = Math.sqrt(d2); if (d > 3 && (dx * fwx + dz * fwz) / d < (asp < 1 ? -0.1 : 0.25)) continue;
       const base = mC(mT(p.x, p.y + (p.mode === 1 ? -0.4 : 0), p.z), mRY(p.ry), mS(p.h, p.h, p.h));
       if (d > r8DetR) { draw(PM.lod, base, [p.jacket[0], p.jacket[1], p.jacket[2], 0]); continue; }
@@ -2672,7 +2732,20 @@ function startGame(host                )             {
     { const T = (S.t % 140); if (T < 70) { const t = T / 70; let z = -5200 + t * 7000; let y = Math.max(0, (-60 - z) * 0.052); if (z > -60) { const tt = (z + 60) / 1400; z = -60 + 1400 * (1 - Math.pow(1 - Math.min(1, tt), 1.7)); y = 0; } dyn.push({ i: 1, m: mC(mT(RW1.x, y, z), mRY(Math.PI), mRX(y > 0 ? 0.03 : 0)) }); }
       else { const t = (T - 70) / 70; const dist = 2400 * t * t * 1.3; const z = -280 + dist; const y = Math.max(0, (dist - 1600) * 0.13); dyn.push({ i: 0, m: mC(mT(RW1.x, y, z), mRY(Math.PI), mRX(y > 0 ? -Math.min(0.17, y * 0.004) : 0)) }); }
       const tx = ((S.t * 9) % 1300) - 290; const tx2 = tx < 590 ? tx : 590 - (tx - 590); dyn.push({ i: 2, m: mC(mT(Math.min(tx2, 600), 0, -280), mRY(tx < 590 ? -Math.PI / 2 : Math.PI / 2)) }); }
+    { const u = (S.t * 7) % 390; const zz = u < 195 ? -275 + u : -275 + (390 - u); dyn.push({ i: 3, m: mC(mT(-270, 0, zz), mRY(u < 195 ? Math.PI : 0)) }); }
     for (const d of dyn) draw(dynPlanes[d.i].mesh, d.m);
+    // v15: moving apron life, suitcases on the reclaim belts, check-in bag drops, passport e-gate flaps
+    { const T = S.t; const path = (pts, s, loop) => { let L = 0; const seg = []; const n = loop ? pts.length : pts.length - 1; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a, b, l]); L += l; } let u = loop ? ((s % L) + L) % L : ((s % (2 * L)) + 2 * L) % (2 * L); let rev = false; if (!loop && u > L) { u = 2 * L - u; rev = true; } for (const [a, b, l] of seg) { if (u <= l) { const f = u / l; const ddx = (b[0] - a[0]) * (rev ? -1 : 1), ddz = (b[1] - a[1]) * (rev ? -1 : 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(-ddx, -ddz)]; } u -= l; } return [pts[0][0], pts[0][1], 0]; };
+      const veh = (m, p) => draw(m, mC(mT(p[0], 0, p[1]), mRY(p[2]))); const near = (x, z, R) => S.fly || Math.hypot(x - S.x, z - S.z) < R;
+      const rA = [[-25, -54.5], [78, -54.5], [78, -57], [-25, -57]];
+      for (const [k, off, sp] of [["bus", 0, 6], ["tug", 110, 5]]) { const p = path(rA, T * sp + off, true); if (near(p[0], p[1], 260)) { veh(R15M[k], p); if (k === "tug") for (let c = 1; c <= 3; c++) veh(R15M.cart, path(rA, T * sp + off - c * 3.8, true)); } }
+      { const p = path([[100, -56], [100, -150]], T * 4, false); if (near(p[0], p[1], 300)) veh(R15M.fuel, p); }
+      { const pts = [[-215, -205.5], [95, -205.5]]; for (const [off, sp] of [[0, 5], [300, 4.4]]) { const p = path(pts, T * sp + off, false); if (near(p[0], p[1], 260)) { veh(R15M.tug, p); for (let c = 1; c <= 3; c++) veh(R15M.cart, path(pts, T * sp + off - c * 3.8, false)); } } }
+      { const p = path([[-10, -205], [-10, -244], [-150, -244]], T * 7, false); if (near(p[0], p[1], 320)) veh(R15M.bus, p); }
+      if (!S.fly && S.y < 3) for (const cx of [42.5, 75]) { if (Math.hypot(cx - S.x, -34 - S.z) > 55) continue; const r = 1.2, za = -42.3, zb = -25.7, Ls = zb - za, Lc = Math.PI * r, L = 2 * Ls + 2 * Lc; for (let i = 0; i < 13; i++) { let u = ((T * 0.55 + i * L / 13 + cx) % L + L) % L; let x, z, ry; if (u < Ls) { x = cx + r; z = za + u; ry = Math.PI; } else if ((u -= Ls) < Lc) { const a = u / r; x = cx + r * Math.cos(a); z = zb + r * Math.sin(a); ry = Math.PI - a; } else if ((u -= Lc) < Ls) { x = cx - r; z = zb - u; ry = 0; } else { u -= Ls; const a = Math.PI + u / r; x = cx + r * Math.cos(a); z = za + r * Math.sin(a); ry = Math.PI - a; } const c = BAGC[(i * 7 + (cx | 0)) % BAGC.length]; draw(R15M.bag, mC(mT(x, 0.505, z), mRY(ry + Math.PI / 2)), [c[0], c[1], c[2], 0]); } }
+      for (let i = R15.drops.length - 1; i >= 0; i--) { const b = R15.drops[i]; b.t += dt; if (b.t > 4.5) { R15.drops.splice(i, 1); continue; } const vx = b.x1 - b.x0, vz = b.z1 - b.z0, L = Math.hypot(vx, vz) || 1; const ux = vx / L, uz = vz / L; let x, z, y = b.y + 0.55; if (b.t < 0.7) { const f = b.t / 0.7; x = b.x0 + ux * 0.6 + (b.x1 - b.x0 - ux * 0.6) * f; z = b.z0 + uz * 0.6 + (b.z1 - b.z0 - uz * 0.6) * f; y = b.y + 0.3 + Math.sin(f * Math.PI) * 0.6; } else { const d = (b.t - 0.7) * 1.3; x = b.x1 + ux * d; z = b.z1 + uz * d; } draw(R15M.bag, mC(mT(x, y, z), mRY(Math.atan2(-ux, -uz))), [b.c[0], b.c[1], b.c[2], 0]); }
+      R15.flap += Math.max(-dt * 2, Math.min(dt * 2, (S.passDone ? 1 : 0) - R15.flap)); if (!S.fly && Math.hypot(S.x + 24, S.z + 182) < 45 && w.r15flaps) { const a = R15.flap * 1.45; for (const [la, lb] of w.r15flaps) { draw(R15M.flap, mC(mT(la, L2 + 0.05, -182.3), mRY(a))); draw(R15M.flap, mC(mT(lb, L2 + 0.05, -182.3), mRY(Math.PI - a))); } }
+    }
     // transparent pass
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -4);
@@ -2697,6 +2770,7 @@ function startGame(host                )             {
     toastEl.classList.remove("show"); shotLock = 30; const r8GS = (kk        )                       => { if (kk.indexOf("gs") !== 0) return undefined; const gg = w.gates.find(q => q.id === kk.slice(2).toUpperCase()); if (!gg) return undefined; let fx = gg.door[0] - gg.x, fz = gg.door[2] - gg.z; if (Math.abs(fz) > Math.abs(fx)) { fx = 0; fz = Math.sign(fz); } else { fz = 0; fx = Math.sign(fx); } return [gg.x - fx * 9.0, gg.y, gg.z - fz * 9.0, Math.atan2(-fx, -fz), 0.2]; }; const sp = spots[k] || r8GS(k); if (sp) { S.x = sp[0]; S.y = sp[1]; S.z = sp[2]; S.yaw = sp[3]; S.pitch = sp[4]; } if (k === "night") S.preset = 2; if (k === "snow") S.preset = 3; if (k === "fly") { S.fly = true; S.preset = 0; } if (k === "hall") S.preset = 0;
     if (k === "title") title(); (window       ).__S = S; (window       ).__w = w; if (k === "planeside" || k === "planefront" || k === "planeclose" || k === "planeport" || k.indexOf("plane") === 0) S.fly = true; if (k === "dutyfree" || k === "dutyfree2") { const PP = (window       ).__P         ; for (let i = PP.length - 1; i >= 0; i--) { const p = PP[i]; if (Math.abs(p.y - L2) < 1.5 && p.x > -67 && p.x < -49 && p.z > -16 && p.z < 16) PP.splice(i, 1); else if (p.mode === 0 && Math.hypot(p.x + 58, p.z) < 45) p.mode = 2; } } if (k === "papanel") { paPanel.style.display = "block"; paTxt.value = "Final call for flight FI544 to Paris, please go to gate A1 now."; pbCap.disabled = false; } if (k === "pabanner") { paTxt.value = "Final call for flight FI544 to Paris, please go to gate A1 now."; paShow(paTxt.value); }
   } else title();
+  (window).__kef = { S, w, keys, start, cur: () => curInter, doAct: () => { if (curInter) { curInter.act(); updHud(true); } }, unlock: () => { shotLock = 0; }, floorAt, blocked, target, waypoint: (t) => waypoint(t), wpLbl: () => r9WpLbl, flights: () => flights, myFlight: () => myFlight(), step: (dt) => movePlayer(dt), pick: () => pickInter(), R15, escFloor: (x, z, y) => escFloor(x, z, y) };
   raf = requestAnimationFrame(frame);
   return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); if (siren) { try { siren.stop(); } catch (e) { /* */ } } try { if (ac) void ac.close(); } catch (e) { /* */ } host.replaceChildren(); };
 }
