@@ -1893,6 +1893,42 @@ function buildWorld(w       , rng              ) {
 
 const RW1 = { x: 900, zN: -327, zS: 2727 }; // 01/19 (3054 m)
 const RW2 = { z: 1200, xW: -632, xE: 2433 }; // 10/28 (3065 m)
+
+// ---------- v16: arrivals entrance + bus drop-off, customs guide lines, pier arrivals signs, apron ground equipment, more detail ----------
+function buildV16(w) {
+  const mb = w.mb; const dkf = hex("#2a2c30"), gl7 = hex("#9fd0ea"), steel = hex("#a9aeb4");
+  const plant = (x, y, z) => { mb.cylY(x, z, y, y + 0.6, 0.4, 10, hex("#2f3236"), IN + 1); for (let i = 0; i < 9; i++) { const a = i * 0.7; mb.cb(x + Math.cos(a) * 0.2, y + 0.95 + (i % 3) * 0.2, z + Math.sin(a) * 0.2, 0.3, 0.6, 0.3, hex(["#3e6b4a", "#4f7d3a", "#2f5a36"][i % 3]), IN + 1); } w.col(x - 0.4, z - 0.4, x + 0.4, z + 0.4, y, y + 1.2); };
+  // Arrivals entrance doors on the airside (north) wall of baggage reclaim
+  mb.box(49.1, 0, -49.96, 56.5, 3.55, -49.82, dkf, IN); mb.box(49.4, 0.04, -49.84, 52.7, 3.2, -49.76, gl7, IN + 7); mb.box(52.9, 0.04, -49.84, 56.2, 3.2, -49.76, gl7, IN + 7); mb.box(52.72, 0.04, -49.86, 52.88, 3.2, -49.74, dkf, IN);
+  mb.box(49.4, 3.25, -49.8, 56.2, 3.4, -49.72, hex("#3ddc84"), 8);
+  w.panel("v16arr", () => r9Txt("Arrivals · Komur", "#13204a", "#ffffff", 1024, 256, 118, "800", "From gates & buses · Frá hliðum og rútum"), 52.8, 4.2, -49.7, 6.4, 1.6, "s");
+  w.panel("v16recl", () => r9Txt("↓ Baggage Reclaim · Farangursafhending", "#141619", "#ffd23a", 1024, 192, 84, "800", "Belts 1–6 · then Customs · Tollur →"), 53.4, 4.35, -41, 6.8, 1.25, "s");
+  w.panel("v16recl2", () => r9Txt("Customs · Tollur  ↓", "#141619", "#ffffff", 1024, 192, 96, "800", "Green: nothing to declare · Red: goods to declare"), 50, 4.35, -24, 6.8, 1.25, "s");
+  mb.box(53.4 - 3.5, 4.98, -41.05, 53.4 + 3.5, 5.25, -40.95, dkf, IN); mb.box(50 - 3.5, 4.98, -24.05, 50 + 3.5, 5.25, -23.95, dkf, IN);
+  plant(50.6, 0, -48.6); plant(59.4, 0, -48.6);
+  // green / red channel guide lines on the floor
+  const gl = hex("#1c9a4a"), rd = hex("#c8102e");
+  mb.box(54.6, 0.012, -48.5, 55.2, 0.03, -36, gl, IN + 1); mb.box(53.4, 0.012, -36, 54.0, 0.03, -18, gl, IN + 1); mb.box(47.7, 0.012, -18, 54.0, 0.03, -17.4, gl, IN + 1); mb.box(47.7, 0.012, -17.4, 48.3, 0.03, -12.4, gl, IN + 1);
+  mb.box(44.2, 0.012, -14.5, 51.8, 0.03, -12.4, gl, IN + 1); mb.box(30, 0.012, -14.5, 36, 0.03, -12.4, rd, IN + 1);
+  // trolleys by the entrance
+  for (let i = 0; i < 5; i++) r8Trolley(w, 61.5 + i * 0.75, -47.6, 0, 0);
+  // outside: bus drop-off canopy + entrance sign facing the apron
+  mb.box(49.5, 4.0, -60.5, 60.5, 4.25, -50.1, hex("#d9dcdf"), 1); for (const x of [50, 60]) for (const z of [-60, -55]) mb.cylY(x, z, 0, 4.0, 0.14, 8, steel, 19);
+  mb.box(49.5, 0.02, -60.5, 60.5, 0.05, -50.1, hex("#8a8f96"), 1); for (let i = 0; i < 6; i++) mb.box(50.5 + i * 1.8, 0.05, -59.5, 51.3 + i * 1.8, 0.07, -57.5, hex("#f2f2f2"), 1);
+  w.panel("v16arrout", () => r9Txt("Arrivals Entrance · Komur", "#13204a", "#ffffff", 1024, 256, 110, "800", "Bus drop-off · Rútustæði"), 55, 4.9, -50.25, 7.5, 1.8, "n");
+  mb.box(51.5, 0, -50.3, 58.5, 3.6, -50.12, gl7, 7);
+  // pier: arrivals corridor signs (to Level 1 baggage reclaim)
+  for (const z of [-95, -140]) { w.panel("v16pier" + z, () => r9Txt("Arrivals · Komur ↓", "#ffd23a", "#141619", 1024, 192, 100, "800", "Baggage reclaim · Farangur · Level 1"), -40, L2 + 3.3, z, 6, 1.12, "s"); w.panel("v16pierb" + z, () => r9Txt("Arrivals · Komur ↓", "#ffd23a", "#141619", 1024, 192, 100, "800", "Baggage reclaim · Farangur · Level 1"), -40, L2 + 3.3, z - 0.06, 6, 1.12, "n"); }
+  // apron ground equipment at remote stands: belt loaders, tugs, carts with ULD containers, GPUs, cones
+  for (const [x, z] of [[200, -150], [250, -150], [150, -220], [210, -230], [-150, -260], [-220, -110]]) {
+    buildVehicle(mb, "belt", mC(mT(x + 4.4, 0, z - 9), mRY(-0.25))); buildVehicle(mb, "tug", mC(mT(x + 11, 0, z - 14), mRY(0.3)));
+    for (let k = 0; k < 3; k++) { const cx = x + 12 + k * 0.3, cz = z - 7 + k * 3.6; buildVehicle(mb, "cart", mC(mT(cx, 0, cz), mRY(0.08))); }
+    for (let k = 0; k < 4; k++) mb.box(x - 14 + k * 1.9, 0, z + 14, x - 12.4 + k * 1.9, 1.6, z + 15.6, hex(k % 2 ? "#b9bec4" : "#9aa0a7"), 19);
+    mb.cb(x - 6, 0.7, z - 18, 1.4, 1.2, 2.4, hex("#f5c518"), 1);
+  }
+  // more life by the bridge gates & lounge windows: extra cones and a row of baggage carts along the service road
+  for (let i = 0; i < 10; i++) buildVehicle(mb, "cart", mC(mT(-20 + i * 9, 0, -62), mRY(Math.PI / 2)));
+}
 function terrainH(x        , z        )         {
   const c1 = z - (-2300 + 260 * Math.sin(x / 700) + 140 * Math.sin(x / 230 + 1));
   const c2 = x - (-2900 + 300 * Math.sin(z / 800) + 120 * Math.sin(z / 260));
@@ -2063,6 +2099,7 @@ const PRESETS           = [
   { name: "Low subarctic sun", icon: "🌅", sun: [-0.75, 0.13, 0.4], sunCol: [1.35, 0.92, 0.6], sky: [0.86, 0.72, 0.6], skyTop: [0.35, 0.47, 0.68], ground: [0.26, 0.23, 0.22], fog: [0.84, 0.72, 0.62], fogD: 0.00016, night: 0, snow: 0, wet: 0.45 },
   { name: "Twilight + aurora", icon: "🌌", sun: [0.4, -0.08, -0.6], sunCol: [0.06, 0.08, 0.14], sky: [0.08, 0.11, 0.2], skyTop: [0.02, 0.03, 0.08], ground: [0.04, 0.045, 0.06], fog: [0.07, 0.1, 0.17], fogD: 0.00018, night: 1, snow: 0, wet: 0.6 },
   { name: "Snow storm", icon: "❄️", sun: [0.3, 0.6, -0.3], sunCol: [0.45, 0.47, 0.5], sky: [0.78, 0.8, 0.84], skyTop: [0.62, 0.66, 0.72], ground: [0.45, 0.46, 0.48], fog: [0.8, 0.82, 0.86], fogD: 0.0016, night: 0, snow: 1, wet: 0.3 },
+  { name: "Blizzard", icon: "🌨️", sun: [0.3, 0.6, -0.3], sunCol: [0.42, 0.44, 0.47], sky: [0.85, 0.87, 0.9], skyTop: [0.76, 0.79, 0.83], ground: [0.62, 0.63, 0.65], fog: [0.87, 0.89, 0.92], fogD: 0.0055, night: 0, snow: 1, wet: 0.2 },
 ];
 
                                                                                                                                                                                                                                                                                                                                                                      
@@ -2197,7 +2234,7 @@ function startGame(host                )             {
 
   // ---------- build world ----------
   const rng = rnd(1234);
-  const w = new World(); buildWorld(w, rng); buildOutside(w, rng);
+  const w = new World(); buildWorld(w, rng); buildOutside(w, rng); buildV16(w);
   const worldMesh = mkMesh(gl, w.mb); const glassMesh = mkMesh(gl, w.glass); w.mb.d = []; w.glass.d = [];
   const texs             = []; w.tex.forEach(e => { e.mesh = mkMesh(gl, e.mb, mkTex(gl, e.cv)); e.mb.d = []; texs.push(e); });
   for (const s of w.shops) { s.mesh = mkMesh(gl, s.mb); }
@@ -2647,6 +2684,7 @@ function startGame(host                )             {
   // ---------- people update ----------
   function updPeople(dt        ) {
     for (const p of people) {
+      if (p.pth && !p.brd) { V16.walk(p, dt); continue; }
       if (p.brd) { const b = p.brd; b.t += dt; if (b.t > 70) { p.x = b.ox; p.y = b.oy; p.z = b.oz; p.mode = b.om; p.ry = b.ory; p.hide = false; p.brd = null; continue; } if (p.hide) continue; const tx = b.stage ? b.tx : b.gx, tz = b.stage ? b.tz : b.gz; const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d < 0.8) { if (b.stage) p.hide = true; else b.stage = 1; continue; } const sp = 1.6 * dt; p.x += dx / d * sp; p.z += dz / d * sp; const tr = Math.atan2(-dx, -dz); let da = tr - p.ry; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; p.ry += da * Math.min(1, dt * 8); p.ph += sp * 3.2; continue; }
       if (p.mode !== 0) continue;
       if (p.wait > 0) { p.wait -= dt; continue; }
@@ -2678,7 +2716,7 @@ function startGame(host                )             {
     pageT += dt; if (pageT > 8) { pageT = 0; S.page++; refresh(false); }
     texT += dt; if (texT > 2) { texT = 0; refresh(false); }
     if (S.phase === "play" && !ovl) {
-      movePlayer(dt);
+      if (!V16.ctl()) movePlayer(dt);
       if (S.mode === "mission") {
         const f = myFlight(); const st = fStatus(f, S.clock);
         if (S.secDone && !S.gateFound) { let nb = 1e9; for (const b of w.boardSpots) nb = Math.min(nb, Math.hypot(b[0] - S.x, b[2] - S.z) + Math.abs((b[1] > 8 ? L2 : 0) - S.y) * 3); if (nb < 9) { if (st.gateShown) { S.gateFound = true; S.score += 200; chime(); toast("🪧 Found it! " + f.code + " → gate " + f.gate); } else if (S.t - S.lastHint > 12) { S.lastHint = S.t; toast("Gate shown at " + hm(fTime(f) - 50) + " — explore the shops while you wait!"); } } }
@@ -2688,7 +2726,7 @@ function startGame(host                )             {
     } else if (S.phase !== "play") { const a = S.t * 0.05; S.x = 10 + Math.cos(a) * 190; S.z = 80 + Math.sin(a) * 190 - 60; S.y = 55; const tx = 0, tz = -40; S.yaw = Math.atan2(-(tx - S.x), -(tz - S.z)); S.pitch = -0.2; }
     // shutters
     for (const s of w.shops) s.open += Math.max(-dt * 0.5, Math.min(dt * 0.5, s.target - s.open));
-    updPeople(dt);
+    updPeople(dt); V16.update(dt);
     // interaction
     curInter = null; if (S.phase === "play" && !ovl && !S.fly) curInter = pickInter();
     if (curInter) { const t = curInter.label(); if (act.textContent !== t) act.textContent = t; act.style.display = "block"; } else act.style.display = "none";
@@ -2733,7 +2771,7 @@ function startGame(host                )             {
       else { const t = (T - 70) / 70; const dist = 2400 * t * t * 1.3; const z = -280 + dist; const y = Math.max(0, (dist - 1600) * 0.13); dyn.push({ i: 0, m: mC(mT(RW1.x, y, z), mRY(Math.PI), mRX(y > 0 ? -Math.min(0.17, y * 0.004) : 0)) }); }
       const tx = ((S.t * 9) % 1300) - 290; const tx2 = tx < 590 ? tx : 590 - (tx - 590); dyn.push({ i: 2, m: mC(mT(Math.min(tx2, 600), 0, -280), mRY(tx < 590 ? -Math.PI / 2 : Math.PI / 2)) }); }
     { const u = (S.t * 7) % 390; const zz = u < 195 ? -275 + u : -275 + (390 - u); dyn.push({ i: 3, m: mC(mT(-270, 0, zz), mRY(u < 195 ? Math.PI : 0)) }); }
-    for (const d of dyn) draw(dynPlanes[d.i].mesh, d.m);
+    V16.dyn(dyn); for (const d of dyn) draw(dynPlanes[d.i].mesh, d.m); V16.draw(draw);
     // v15: moving apron life, suitcases on the reclaim belts, check-in bag drops, passport e-gate flaps
     { const T = S.t; const path = (pts, s, loop) => { let L = 0; const seg = []; const n = loop ? pts.length : pts.length - 1; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a, b, l]); L += l; } let u = loop ? ((s % L) + L) % L : ((s % (2 * L)) + 2 * L) % (2 * L); let rev = false; if (!loop && u > L) { u = 2 * L - u; rev = true; } for (const [a, b, l] of seg) { if (u <= l) { const f = u / l; const ddx = (b[0] - a[0]) * (rev ? -1 : 1), ddz = (b[1] - a[1]) * (rev ? -1 : 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(-ddx, -ddz)]; } u -= l; } return [pts[0][0], pts[0][1], 0]; };
       const veh = (m, p) => draw(m, mC(mT(p[0], 0, p[1]), mRY(p[2]))); const near = (x, z, R) => S.fly || Math.hypot(x - S.x, z - S.z) < R;
@@ -2760,7 +2798,7 @@ function startGame(host                )             {
     gl.uniformMatrix4fv(LU.uVP, false, VP); gl.uniform3f(LU.uCam, S.x, eyeY, S.z); gl.uniform1f(LU.uScale, H / 900 * 1.0); gl.uniform1f(LU.uTime, S.t); gl.uniform1f(LU.uNight, P.night); gl.uniform1f(LU.uAlarm, S.alarm ? 1 : 0); gl.uniform1f(LU.uFogD, P.fogD);
     const lp = (buf             , n        ) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.vertexAttribPointer(LA.aP, 3, gl.FLOAT, false, 36, 0); gl.vertexAttribPointer(LA.aC, 4, gl.FLOAT, false, 36, 12); gl.vertexAttribPointer(LA.aS, 1, gl.FLOAT, false, 36, 28); gl.vertexAttribPointer(LA.aPh, 1, gl.FLOAT, false, 36, 32); gl.drawArrays(gl.POINTS, 0, n); };
     lp(lightBuf, lightCount);
-    if (P.snow > 0) { for (let i = 0; i < SNOW; i++) { let y = snowP[i * 3 + 1] - dt * 3.2; let x = snowP[i * 3] + Math.sin(S.t + i) * dt * 1.5 + dt * 2; let z = snowP[i * 3 + 2]; if (y < -2) y += 30; if (x > 30) x -= 60; snowP[i * 3] = x; snowP[i * 3 + 1] = y; const o = i * 9; snowArr[o] = S.x + x; snowArr[o + 1] = eyeY - 6 + y; snowArr[o + 2] = S.z + z; snowArr[o + 3] = 0.9; snowArr[o + 4] = 0.92; snowArr[o + 5] = 0.95; snowArr[o + 6] = 7; snowArr[o + 7] = 9; snowArr[o + 8] = 0; } gl.bindBuffer(gl.ARRAY_BUFFER, snowBuf); gl.bufferData(gl.ARRAY_BUFFER, snowArr, gl.DYNAMIC_DRAW); lp(snowBuf, SNOW); }
+    if (P.snow > 0) { for (let i = 0; i < SNOW; i++) { let y = snowP[i * 3 + 1] - dt * 3.2; let x = snowP[i * 3] + Math.sin(S.t + i) * dt * 1.5 + dt * (2 + V16.wind * 16); let z = snowP[i * 3 + 2]; if (y < -2) y += 30; if (x > 30) x -= 60; snowP[i * 3] = x; snowP[i * 3 + 1] = y; const o = i * 9; snowArr[o] = S.x + x; snowArr[o + 1] = eyeY - 6 + y; snowArr[o + 2] = S.z + z; snowArr[o + 3] = 0.9; snowArr[o + 4] = 0.92; snowArr[o + 5] = 0.95; snowArr[o + 6] = 7; snowArr[o + 7] = 9; snowArr[o + 8] = 0; } gl.bindBuffer(gl.ARRAY_BUFFER, snowBuf); gl.bufferData(gl.ARRAY_BUFFER, snowArr, gl.DYNAMIC_DRAW); lp(snowBuf, SNOW); }
     for (const k of ["aP", "aC", "aS", "aPh"]) gl.disableVertexAttribArray(LA[k]);
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
@@ -2771,6 +2809,334 @@ function startGame(host                )             {
     if (k === "title") title(); (window       ).__S = S; (window       ).__w = w; if (k === "planeside" || k === "planefront" || k === "planeclose" || k === "planeport" || k.indexOf("plane") === 0) S.fly = true; if (k === "dutyfree" || k === "dutyfree2") { const PP = (window       ).__P         ; for (let i = PP.length - 1; i >= 0; i--) { const p = PP[i]; if (Math.abs(p.y - L2) < 1.5 && p.x > -67 && p.x < -49 && p.z > -16 && p.z < 16) PP.splice(i, 1); else if (p.mode === 0 && Math.hypot(p.x + 58, p.z) < 45) p.mode = 2; } } if (k === "papanel") { paPanel.style.display = "block"; paTxt.value = "Final call for flight FI544 to Paris, please go to gate A1 now."; pbCap.disabled = false; } if (k === "pabanner") { paTxt.value = "Final call for flight FI544 to Paris, please go to gate A1 now."; paShow(paTxt.value); }
   } else title();
   (window).__kef = { S, w, keys, start, cur: () => curInter, doAct: () => { if (curInter) { curInter.act(); updHud(true); } }, unlock: () => { shotLock = 0; }, floorAt, blocked, target, waypoint: (t) => waypoint(t), wpLbl: () => r9WpLbl, flights: () => flights, myFlight: () => myFlight(), step: (dt) => movePlayer(dt), pick: () => pickInter(), R15, escFloor: (x, z, y) => escFloor(x, z, y) };
+
+  // ===================== v16: Quick Play — fly a plane, staff jobs, apron vehicles, events & emergencies, airport sounds =====================
+  const V16 = (() => {
+    const V = { mode: "", sub: "", saved: null, random: false, randT: 100, sound: true, wind: 0, ev: { evac: false, snow: false, fire: false }, keys: {}, cam: 0, pts: 0 };
+    try { V.sound = window.localStorage.getItem("kef16_snd") !== "0"; } catch (e) { /* ignore */ }
+    const mkM = (f) => { const m = new MB(); f(m); return mkMesh(gl, m); };
+    const dk = hex("#1c1d20");
+    const wheels = (m, xs, zs, r) => { for (const x of xs) for (const z of zs) m.cb(x, r, z, 0.45, r * 2, r * 2, dk, 0); };
+    const M = {
+      follow: mkM(m => { m.cb(0, 0.85, 0, 1.9, 0.8, 4.4, hex("#f5c518"), 1); m.cb(0, 1.55, 0.3, 1.7, 0.65, 2.4, hex("#1c2b36"), 1); m.cb(0, 1.95, 0.3, 1.75, 0.12, 2.5, hex("#f5c518"), 1); for (let i = 0; i < 6; i++) m.cb(-0.75 + i * 0.3, 2.15, 0.3, 0.3, 0.28, 0.5, hex(i % 2 ? "#111111" : "#f5c518"), 1); m.cb(0, 2.42, 0.3, 1.2, 0.16, 0.3, hex("#ff9a00"), 8); m.cb(0, 0.6, -2.21, 1.6, 0.25, 0.05, hex("#111"), 1); wheels(m, [-0.95, 0.95], [-1.4, 1.4], 0.36); }),
+      bus: R15M.bus,
+      fire: mkM(m => { const red = hex("#d0161e"), wh = hex("#f2f2f2"), st = hex("#c0c4c8"); m.cb(0, 0.75, 0, 2.6, 0.4, 9.2, dk, 0); m.cb(0, 2.05, 1.0, 2.6, 2.3, 6.6, red, 1); m.cb(0, 1.95, -3.3, 2.6, 2.1, 2.4, red, 1); m.cb(0, 2.45, -4.52, 2.3, 0.9, 0.06, hex("#1c2b36"), 1); m.cb(0, 1.35, 0, 2.64, 0.26, 9.2, wh, 1); m.cb(0, 3.08, -3.3, 1.7, 0.18, 0.4, hex("#2a6bff"), 8); m.cb(0, 3.08, -3.3, 0.5, 0.2, 0.42, hex("#ff2a2a"), 8); m.cb(0, 3.35, -1.6, 0.6, 0.5, 0.6, st, 19); m.cb(0, 3.5, -2.5, 0.22, 0.22, 1.5, st, 19); m.cb(0, 3.3, 1.8, 0.9, 0.12, 5.6, st, 19); for (const z of [-0.5, 1.4, 3.3]) m.cb(1.31, 2.2, z, 0.04, 1.6, 1.6, hex("#9a1015"), 1); wheels(m, [-1.25, 1.25], [-3.2, 1.0, 3.0], 0.55); }),
+      flame: mkM(m => m.cb(0, 0, 0, 1, 1, 1, hex("#ff6a10"), 8)), core: mkM(m => m.cb(0, 0, 0, 1, 1, 1, hex("#ffd23a"), 8)), smoke: mkM(m => m.cb(0, 0, 0, 1, 1, 1, hex("#3b3d40"), 0)), drop: mkM(m => m.cb(0, 0, 0, 1, 1, 1, hex("#d8efff"), 8)), foam: mkM(m => m.cb(0, 0, 0, 1, 1, 1, hex("#f4f8fb"), 1)),
+    };
+    // ---------- UI ----------
+    const css2 = document.createElement("style"); css2.textContent = [
+      ".kef.v16on .mission,.kef.v16on .compass,.kef.v16on .mm,.kef.v16on .side,.kef.v16on .act,.kef.v16on .fly{display:none!important}",
+      ".kef .ib.play{background:linear-gradient(135deg,#2453d6,#e0218a);border-color:rgba(255,255,255,.5)}",
+      "@media (max-width:430px){.kef .side .ib{width:36px;height:36px;font-size:16px;border-radius:12px}.kef .side{gap:4px}}",
+      ".kef .v16sheet{position:absolute;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-height:74vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 12px;z-index:60;pointer-events:auto;touch-action:pan-y}",
+      ".kef .v16sheet h3{margin:0 0 4px;font-size:19px}.kef .v16sheet p{margin:2px 0 10px;font-size:12.5px;opacity:.8}",
+      ".kef .v16grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}",
+      ".kef .v16b{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);border-radius:14px;padding:11px 8px;font-size:14px;font-weight:750;min-height:48px;line-height:1.2;text-align:center}",
+      ".kef .v16b small{display:block;font-size:10.5px;font-weight:500;opacity:.75;margin-top:2px}.kef .v16b.big{grid-column:1/3;background:linear-gradient(135deg,#2453d6,#7a3be0);font-size:16px}.kef .v16b.red{background:linear-gradient(135deg,#c8102e,#ff6a10)}.kef .v16b.on{background:#1c7a3a}",
+      ".kef .v16sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin:8px 2px 6px;font-weight:700}",
+      ".kef .v16hud{position:absolute;left:8px;right:8px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);padding:7px 10px;z-index:40;pointer-events:none;display:none}",
+      ".kef .v16inst{display:flex;justify-content:space-between;gap:4px;font-variant-numeric:tabular-nums}.kef .v16inst div{flex:1;text-align:center;font-size:17px;font-weight:800}.kef .v16inst small{display:block;font-size:9.5px;font-weight:600;opacity:.65;letter-spacing:.06em}",
+      ".kef .v16hint{font-size:12.5px;font-weight:650;color:#ffe27a;margin-top:4px;text-align:center}",
+      ".kef .v16pad{position:absolute;left:0;right:0;bottom:max(10px,env(safe-area-inset-bottom));height:186px;z-index:45;pointer-events:none;display:none}",
+      ".kef .v16pad button{position:absolute;pointer-events:auto;border-radius:18px;border:1px solid rgba(255,255,255,.28);background:rgba(12,20,44,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:22px;font-weight:800;touch-action:none;padding:0}",
+      ".kef .v16pad button.hold{background:rgba(36,83,214,.85)}.kef .v16pad button small{display:block;font-size:10px;font-weight:600;opacity:.8}",
+      ".kef .v16top{position:absolute;left:8px;right:8px;top:calc(max(10px,env(safe-area-inset-top)) + 128px);display:none;gap:6px;justify-content:center;flex-wrap:wrap;z-index:46}",
+      ".kef .v16top button{pointer-events:auto;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(12,20,44,.66);font-size:12.5px;font-weight:750;padding:7px 9px;min-height:34px}.kef .v16top button.x{background:rgba(200,16,46,.85)}",
+      ".kef .v16game{position:absolute;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));padding:12px;z-index:50;display:none;pointer-events:auto}",
+      ".kef .v16game .row{display:flex;gap:8px;margin-top:10px}.kef .v16game .row button{flex:1;min-height:50px;border-radius:14px;border:none;font-size:15px;font-weight:800}",
+      ".kef .ok{background:#1c9a4a}.kef .no{background:#c8102e}.kef .mid{background:#d98a00}",
+      ".kef .v16card{background:#f4efe2;color:#1b1b1b;border-radius:12px;padding:10px;font-size:13px;line-height:1.45;display:flex;gap:10px;align-items:center}",
+      ".kef .v16card .ph{font-size:44px;line-height:1}.kef .v16card b{font-size:15px}.kef .v16ghead{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;margin-bottom:8px}",
+      ".kef .v16xray{position:relative;height:150px;border-radius:12px;background:#03101c;overflow:hidden;border:2px solid #1d6fa5}",
+      ".kef .v16bag{position:absolute;top:18px;height:112px;width:200px;border:3px solid rgba(120,220,255,.65);border-radius:16px;background:rgba(40,140,200,.18);transition:left 1.1s ease-out}",
+      ".kef .v16bag span{position:absolute;font-size:30px;filter:grayscale(1) brightness(1.4) sepia(1) hue-rotate(150deg) saturate(3) contrast(1.2);opacity:.9}",
+      ".kef .v16timer{height:5px;border-radius:3px;background:#ffd23a;margin-top:8px;transition:width .2s linear}",
+      ".kef .v16radar{position:absolute;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 56px);width:132px;height:132px;border-radius:50%;background:radial-gradient(circle,#06331c 0,#021a0e 70%);border:2px solid #2ee07a;overflow:hidden;z-index:44;display:none;pointer-events:none}",
+      ".kef .v16radar:after{content:'';position:absolute;inset:0;background:conic-gradient(from 0deg,rgba(46,224,122,.45),rgba(46,224,122,0) 25%);animation:v16sw 2.4s linear infinite;border-radius:50%}",
+      "@keyframes v16sw{to{transform:rotate(360deg)}}.kef .v16radar i{position:absolute;width:6px;height:6px;margin:-3px;border-radius:50%;background:#7dffb0;box-shadow:0 0 6px #7dffb0}.kef .v16radar i.rw{width:3px;height:50px;margin:0;border-radius:1px;background:rgba(255,255,255,.35);box-shadow:none}",
+      ".kef .v16req{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border-radius:12px;padding:7px 8px;margin-top:6px;font-size:12.5px}.kef .v16req b{font-size:13.5px}.kef .v16req div{flex:1}.kef .v16req button{min-height:40px;min-width:74px;border-radius:12px;border:none;font-weight:800;font-size:13px}",
+      ".kef .v16red{position:absolute;inset:0;pointer-events:none;z-index:30;display:none;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 40%,rgba(255,0,0,.45) 100%);animation:v16fl .7s steps(2) infinite}@keyframes v16fl{50%{opacity:.15}}",
+      ".kef .v16banner{position:absolute;left:10px;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);z-index:55;padding:10px 12px;border-radius:14px;font-weight:800;font-size:14px;display:none;background:linear-gradient(135deg,#ffd23a,#ff8a1f);color:#1b1b1b;box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:auto}",
+      ".kef.v16on .v16banner{top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 196px)}",
+      ".kef .v16banner button{margin-top:6px;width:100%;min-height:40px;border:none;border-radius:10px;background:#c8102e;color:#fff;font-weight:800;font-size:14px}",
+      ".kef .v16win{position:absolute;inset:0;pointer-events:none;z-index:20;display:none;box-shadow:inset 0 0 0 26px #e9e6df;border-radius:40% 40% 40% 40%/30% 30% 30% 30%}",
+      ".kef .v16dash{position:absolute;left:0;right:0;bottom:0;height:34%;pointer-events:none;z-index:20;display:none;background:linear-gradient(#2a2d33,#15171b);border-top:3px solid #3c4048;clip-path:polygon(0 18%,30% 0,70% 0,100% 18%,100% 100%,0 100%)}",
+    ].join("\n"); root.appendChild(css2);
+    const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+    const stop = (e) => e.stopPropagation(); const shield = (e) => { for (const t of ["pointerdown", "pointermove", "pointerup", "touchstart", "mousedown", "click", "wheel"]) e.addEventListener(t, stop); };
+    const sheet = mk("div", "v16sheet glass"); sheet.style.display = "none"; shield(sheet); root.appendChild(sheet);
+    const hud = mk("div", "v16hud glass"); root.appendChild(hud); const inst = mk("div", "v16inst"); const hint = mk("div", "v16hint"); hud.appendChild(inst); hud.appendChild(hint);
+    const pad = mk("div", "v16pad"); root.appendChild(pad); const topB = mk("div", "v16top"); root.appendChild(topB); shield(topB);
+    const game = mk("div", "v16game glass"); shield(game); root.appendChild(game);
+    const radar = mk("div", "v16radar"); root.appendChild(radar);
+    const red = mk("div", "v16red"); root.appendChild(red); const banner = mk("div", "v16banner"); shield(banner); root.appendChild(banner);
+    const win = mk("div", "v16win"); root.appendChild(win); const dash = mk("div", "v16dash"); root.appendChild(dash);
+    let bannerT = 0; const showBanner = (txt, btn, fn, dur = 6) => { banner.replaceChildren(mk("div", "", txt)); if (btn) { const b = mk("button", "", btn); b.addEventListener("click", (e) => { e.stopPropagation(); banner.style.display = "none"; fn(); }); banner.appendChild(b); } banner.style.display = "block"; bannerT = dur; };
+    const bPlay = mkIB("🎮", "Play: fly, staff jobs, vehicles, events", () => openSheet()); bPlay.classList.add("play"); side.insertBefore(bPlay, side.firstChild);
+    // ---------- audio ----------
+    const SND = { ready: false };
+    const initSnd = () => { const a = audio(); if (!a || SND.ready) return; try { SND.ready = true; const len = a.sampleRate * 2; const buf = a.createBuffer(1, len, a.sampleRate); const d = buf.getChannelData(0); let b0 = 0; for (let i = 0; i < len; i++) { const wn = Math.random() * 2 - 1; b0 = 0.97 * b0 + 0.03 * wn; d[i] = b0 * 3.5 + wn * 0.08; }
+        SND.master = a.createGain(); SND.master.gain.value = V.sound ? 1 : 0; SND.master.connect(a.destination);
+        const chain = (type, f, q) => { const s = a.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = 0.7 + Math.random() * 0.6; const fl = a.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = a.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(SND.master); s.start(); return { g, fl }; };
+        SND.mur = chain("lowpass", 420, 0.5); SND.jet = chain("lowpass", 900, 0.7); SND.wind = chain("bandpass", 650, 0.9);
+        const o = a.createOscillator(); o.type = "sawtooth"; o.frequency.value = 700; const og = a.createGain(); og.gain.value = 0; const of = a.createBiquadFilter(); of.type = "lowpass"; of.frequency.value = 1800; o.connect(of); of.connect(og); og.connect(SND.master); o.start(); SND.sir = { o, g: og };
+      } catch (e) { SND.ready = false; } };
+    const sg = (n, v) => { if (SND.ready && SND[n]) { try { SND[n].g.gain.setTargetAtTime(v, ac.currentTime, 0.25); } catch (e) { /* */ } } };
+    const setSound = (on) => { V.sound = on; try { window.localStorage.setItem("kef16_snd", on ? "1" : "0"); } catch (e) { /* */ } initSnd(); if (SND.master) SND.master.gain.value = on ? 1 : 0; toast(on ? "🔊 Airport sounds on" : "🔇 Airport sounds off"); };
+    const horn = () => { tone(310, 0, 0.45, "sawtooth", 0.12); tone(390, 0, 0.45, "sawtooth", 0.09); };
+    const buzz = () => tone(150, 0, 0.35, "square", 0.12, 110); const ding = () => { tone(988, 0, 0.12, "sine", 0.12); tone(1319, 0.1, 0.18, "sine", 0.1); };
+    const bell = () => { for (let i = 0; i < 6; i++) tone(1250, i * 0.16, 0.12, "square", 0.08); };
+    // ---------- helpers ----------
+    const fwd = (h) => [-Math.sin(h), -Math.cos(h)];
+    const look = (fx, fy, fz, tx, ty, tz) => { S.x = fx; S.y = fy; S.z = fz; S.yaw = Math.atan2(-(tx - fx), -(tz - fz)); S.pitch = Math.atan2(ty - fy, Math.hypot(tx - fx, tz - fz)); };
+    const addPts = (n, msg) => { V.pts += n; S.score += n; if (msg) toast(msg + (n ? "  " + (n > 0 ? "+" : "") + n + " ⭐" : ""), 2.2); };
+    const holdBtn = (label, sub, css, key) => { const b = mk("button", ""); b.innerHTML = label + (sub ? "<small>" + sub + "</small>" : ""); b.style.cssText = css; const on = (e) => { e.stopPropagation(); e.preventDefault(); audio(); V.keys[key] = 1; b.classList.add("hold"); }; const off = (e) => { e.stopPropagation(); V.keys[key] = 0; b.classList.remove("hold"); }; b.addEventListener("pointerdown", on); for (const t of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(t, off); b.addEventListener("click", stop); b.addEventListener("touchstart", stop); pad.appendChild(b); return b; };
+    const tapBtn = (label, fn, cls) => { const b = mk("button", cls || "", label); b.addEventListener("click", (e) => { e.stopPropagation(); audio(); fn(b); }); topB.appendChild(b); return b; };
+    const kd = (k) => V.keys[k] || keys[k];
+    // ---------- enter / exit ----------
+    const enter = (mode, sub) => {
+      if (S.phase !== "play") start("explore");
+      if (V.mode) leave(true); initSnd();
+      if (closeOvl) try { closeOvl(); } catch (e) { /* */ }
+      V.saved = { x: S.x, y: S.y, z: S.z, yaw: S.yaw, pitch: S.pitch, fly: S.fly }; V.mode = mode; V.sub = sub; V.keys = {}; V.cam = 0;
+      root.classList.add("v16on"); sheet.style.display = "none"; pad.replaceChildren(); topB.replaceChildren(); game.style.display = "none"; game.replaceChildren(); hud.style.display = "none"; radar.style.display = "none"; win.style.display = "none"; dash.style.display = "none";
+      S.fly = mode === "plane" || mode === "drive" || (mode === "staff" && sub === "atc"); flyBox.style.display = "none";
+      tapBtn("🚶 Exit", () => leave(), "x");
+      if (mode === "plane") startPlane(); else if (mode === "drive") startDrive(sub); else if (mode === "staff") startStaff(sub);
+    };
+    const leave = (quiet) => {
+      if (!V.mode) return; const sv = V.saved; V.mode = ""; V.sub = ""; V.keys = {}; root.classList.remove("v16on"); pad.style.display = "none"; topB.style.display = "none"; hud.style.display = "none"; game.style.display = "none"; radar.style.display = "none"; win.style.display = "none"; dash.style.display = "none";
+      sg("jet", 0); sg("sir", 0); V.siren = false; clearTimeout(V.gTimer);
+      if (sv) { S.x = sv.x; S.y = sv.y; S.z = sv.z; S.yaw = sv.yaw; S.pitch = sv.pitch; S.fly = sv.fly; if (S.fly) flyBox.style.display = "flex"; }
+      if (!quiet) toast("🚶 Back to walking" + (V.pts ? " · ⭐ " + V.pts + " points this session" : ""));
+    };
+    // ---------- ✈️ FLY A PLANE ----------
+    const PL = { x: 0, z: 0, y: 0, h: 0, v: 0, pitch: 0, roll: 0, thr: 0, gear: true, flaps: 1, phase: "gate", pushT: 0, cam: 0, wp: 0, landed: 0, air: 0 };
+    const TAXI = [[30, -150], [30, -280], [300, -280], [860, -280], [900, -262]];
+    const startPlane = () => {
+      Object.assign(PL, { x: 30, z: -112, y: 0, h: Math.PI, v: 0, pitch: 0, roll: 0, thr: 0, gear: true, flaps: 1, phase: "gate", pushT: 0, cam: 0, wp: 0, air: 0 });
+      pad.style.display = "block"; topB.style.display = "flex"; hud.style.display = "block";
+      holdBtn("◀", "steer", "left:10px;bottom:0;width:66px;height:66px", "L"); holdBtn("▶", "steer", "left:84px;bottom:0;width:66px;height:66px", "R");
+      holdBtn("▲", "nose up", "left:10px;bottom:76px;width:66px;height:58px", "U"); holdBtn("▼", "nose dn", "left:84px;bottom:76px;width:66px;height:58px", "D");
+      holdBtn("＋", "throttle", "right:10px;bottom:76px;width:76px;height:58px", "T+"); holdBtn("－", "throttle", "right:10px;bottom:0;width:76px;height:66px", "T-");
+      holdBtn("⏪", "pushback", "right:94px;bottom:0;width:66px;height:66px", "P");
+      const camB = tapBtn("🎥 Chase", (b) => { PL.cam = (PL.cam + 1) % 3; b.textContent = ["🎥 Chase", "🧑‍✈️ Cockpit", "💺 Cabin"][PL.cam]; });
+      const gB = tapBtn("⚙️ Gear ↓", (b) => { if (PL.y < 1 && PL.gear) { toast("Can't raise the gear on the ground!"); return; } PL.gear = !PL.gear; b.textContent = PL.gear ? "⚙️ Gear ↓" : "⚙️ Gear ↑"; tone(200, 0, 0.6, "sawtooth", 0.05, 120); });
+      const fB = tapBtn("🪶 Flaps 1", (b) => { PL.flaps = (PL.flaps + 1) % 4; b.textContent = "🪶 Flaps " + PL.flaps; });
+      tapBtn("⏩ Runway", () => { Object.assign(PL, { x: 900, z: -250, y: 0, h: Math.PI, v: 0, pitch: 0, thr: 0, phase: "taxi", wp: TAXI.length }); toast("🛫 Lined up on runway 19 — full throttle!"); });
+      tapBtn("🛬 Approach", () => { Object.assign(PL, { x: 900, z: -3000, y: 160, h: Math.PI, v: 70, pitch: -0.05, thr: 0.45, phase: "air", gear: true, flaps: 3, air: 1 }); gB.textContent = "⚙️ Gear ↓"; fB.textContent = "🪶 Flaps 3"; toast("🛬 On final for runway 19 — keep it steady and touch down gently"); });
+      void camB; toast("✈️ You're the captain! Tap ⏪ to push back from the gate");
+    };
+    const planeStep = (dt) => {
+      const steer = (kd("R") || kd("ArrowRight") || kd("KeyD") ? 1 : 0) - (kd("L") || kd("ArrowLeft") || kd("KeyA") ? 1 : 0);
+      const pin = (kd("U") || kd("ArrowDown") || kd("KeyS") ? 1 : 0) - (kd("D") || kd("ArrowUp") || kd("KeyW") ? 1 : 0);
+      if (kd("T+") || kd("ShiftLeft")) PL.thr = Math.min(1, PL.thr + dt * 0.45); if (kd("T-") || kd("ControlLeft")) PL.thr = Math.max(0, PL.thr - dt * 0.6);
+      const f = fwd(PL.h); const ground = PL.y <= 0.01;
+      if (kd("P") && ground && (PL.phase === "gate" || PL.phase === "push")) { if (PL.phase === "gate") { PL.phase = "push"; toast("🚜 Pushback started — steer to turn the tail"); tone(90, 0, 1.2, "sawtooth", 0.05); } }
+      if (PL.phase === "push") { PL.pushT += dt; PL.v = -2.4; PL.h += (0.36 - steer * 0.12) * dt; if (PL.pushT > 9 || (PL.pushT > 2 && !kd("P") && PL.pushT > 6)) { PL.phase = "taxi"; PL.v = 0; PL.h = 0; addPts(100, "✅ Pushback complete! Throttle up ＋ and taxi to runway 19"); } }
+      else if (PL.phase === "gate") { PL.v = 0; if (PL.thr > 0.05) { PL.thr = 0; toast("Push back first with ⏪!"); } }
+      else if (ground) {
+        const acc = PL.thr * 3.4 - (PL.thr < 0.05 ? 1.2 : 0.15) - 0.0002 * PL.v * PL.v - (PL.landed > 0 ? 1.5 : 0); PL.v = Math.max(0, PL.v + acc * dt);
+        PL.h -= steer * dt * (PL.v < 25 ? 0.45 * Math.min(1, PL.v / 4) : 0.06);
+        if (PL.v > 64 && pin > 0) { PL.phase = "air"; PL.y = 0.2; PL.pitch = 0.12; PL.air = 1; addPts(300, "🛫 Rotate! You're flying! Raise the gear ⚙️"); }
+        if (PL.landed > 0) { PL.landed -= dt; }
+      }
+      if (PL.phase === "air") {
+        PL.pitch = Math.max(-0.3, Math.min(0.32, PL.pitch + pin * dt * 0.35)); PL.roll += (steer * 0.45 - PL.roll) * Math.min(1, dt * 2.5);
+        const drag = 0.00028 + (PL.gear ? 0.00008 : 0) + PL.flaps * 0.00005; PL.v = Math.max(30, PL.v + (PL.thr * 3.6 - drag * PL.v * PL.v - Math.sin(PL.pitch) * 9.8 * 0.6) * dt);
+        PL.h -= PL.roll * 0.55 * dt; let vs = PL.v * Math.sin(PL.pitch) * (0.85 + PL.flaps * 0.05); if (PL.v < 58 - PL.flaps * 4) vs -= (58 - PL.flaps * 4 - PL.v) * 0.6; PL.vs = vs; PL.y = Math.min(3500, PL.y + vs * dt);
+        if (PL.y <= 0) { PL.y = 0; const onRw = Math.abs(PL.x - RW1.x) < 32 && PL.z > RW1.zN && PL.z < RW1.zS || Math.abs(PL.z - RW2.z) < 32 && PL.x > RW2.xW && PL.x < RW2.xE;
+          if (PL.gear && vs > -7 && onRw) { PL.phase = "taxi"; PL.pitch = 0; PL.roll = 0; PL.landed = 25; PL.thr = 0; addPts(vs > -3.6 ? 800 : 500, vs > -3.6 ? "🧈 Butter landing! Welcome to Keflavík" : "🛬 Landed! A bit firm, but safe"); ding(); }
+          else { buzz(); toast(!PL.gear ? "💥 Belly landing — you forgot the gear! Try again" : !onRw ? "💥 That's not a runway! Back to the approach" : "💥 Too hard! Back to the approach", 3); Object.assign(PL, { x: 900, z: -3000, y: 160, h: Math.PI, v: 70, pitch: -0.05, thr: 0.45, phase: "air", gear: true, flaps: 3, roll: 0 }); }
+        }
+      }
+      { const nx = PL.x + f[0] * PL.v * dt * Math.cos(PL.pitch), nz = PL.z + f[1] * PL.v * dt * Math.cos(PL.pitch); if (PL.y <= 0.01 && PL.phase !== "push" && !limitOK(nx, nz)) { if (PL.v > 3) { buzz(); toast("🛑 Stop! Edge of the taxiway — steer back", 1.6); } PL.v = 0; } else { PL.x = nx; PL.z = nz; } }
+      if (PL.phase === "taxi" && PL.wp < TAXI.length && ground) { const t = TAXI[PL.wp]; if (Math.hypot(t[0] - PL.x, t[1] - PL.z) < 22) PL.wp++; }
+      // camera
+      const cy = PL.y + 3.9; const sp = Math.sin(PL.pitch);
+      if (PL.cam === 0) { const back = 52 + PL.v * 0.12; look(PL.x - f[0] * back, Math.max(1.5, PL.y + 14 - sp * back), PL.z - f[1] * back, PL.x + f[0] * 10, cy + 2, PL.z + f[1] * 10); }
+      else if (PL.cam === 1) { S.x = PL.x + f[0] * 23.4; S.z = PL.z + f[1] * 23.4; S.y = cy + 0.9 + sp * 22; S.yaw = PL.h; S.pitch = PL.pitch - 0.08; }
+      else { const r = [-f[1], f[0]]; const sd = -1; S.x = PL.x + r[0] * 3.2 * sd + f[0] * 3; S.z = PL.z + r[1] * 3.2 * sd + f[1] * 3; S.y = cy + 0.9; S.yaw = PL.h + Math.PI / 2 + 0.12; S.pitch = PL.pitch - 0.3; }
+      win.style.display = PL.cam === 2 ? "block" : "none"; dash.style.display = PL.cam === 1 ? "block" : "none";
+      // HUD
+      const kt = Math.round(Math.abs(PL.v) * 1.944), ft = Math.round(PL.y * 3.281), hdg = ((Math.round((-PL.h * 180 / Math.PI) % 360) + 360) % 360 || 360);
+      const cell = (l, v) => "<div>" + v + "<small>" + l + "</small></div>";
+      inst.innerHTML = cell("SPEED kt", kt) + cell("ALT ft", ft) + cell("HDG", String(hdg).padStart(3, "0")) + cell("THR", Math.round(PL.thr * 100) + "%") + cell("GEAR", PL.gear ? "↓" : "↑");
+      let ht = ""; if (PL.phase === "gate") ht = "Tap and hold ⏪ to push back"; else if (PL.phase === "push") ht = "Pushing back… steer ◀ ▶ to swing the tail";
+      else if (PL.phase === "taxi" && PL.landed > 0) ht = "Slow down: throttle to 0% — great flying!";
+      else if (PL.phase === "taxi" && PL.wp < TAXI.length) { const t = TAXI[PL.wp]; const ang = Math.atan2(t[0] - PL.x, -(t[1] - PL.z)) + PL.h; const a = ((ang % 6.283) + 6.283) % 6.283; const dir = a < 0.4 || a > 5.88 ? "⬆️ straight" : a < 3.14 ? "➡️ turn right" : "⬅️ turn left"; ht = "Taxi to runway 19: " + dir + " · " + Math.round(Math.hypot(t[0] - PL.x, t[1] - PL.z)) + " m (or ⏩ Runway)"; }
+      else if (PL.phase === "taxi") ht = kt < 125 ? "Full throttle ＋! Pull ▲ at 125 kt to take off" : "PULL ▲ NOW to rotate!";
+      else if (PL.phase === "air") ht = PL.y < 120 && PL.vs < 0 ? (PL.gear ? "Gear down ✓ Touch down gently (sink slowly)" : "⚠️ GEAR! Tap ⚙️ to lower the gear") : PL.y > 400 ? "Look at KEF below! Tap 🛬 Approach to land" : "Climb ▲, turn ◀ ▶ and fly over the airport";
+      hint.textContent = ht;
+      sg("jet", 0.03 + PL.thr * 0.16 * (PL.cam === 1 ? 0.6 : 1)); if (SND.jet && SND.ready) SND.jet.fl.frequency.value = 500 + PL.thr * 1400;
+    };
+    // ---------- 🚒 DRIVE ----------
+    const DV = { x: 0, z: 0, h: 0, v: 0, kind: "follow" };
+    const drops = []; let cannon = false;
+    const DEF = { follow: { max: 24, name: "Follow-Me Car", acc: 6, back: 12 }, bus: { max: 14, name: "Airport Bus", acc: 2.8, back: 27 }, fire: { max: 20, name: "Fire Truck", acc: 4, back: 17 } };
+    const startDrive = (k) => { if (k === "fire") banner.style.display = "none";
+      const P0 = { follow: [262, -66, 0.6 + Math.PI], bus: [40, -125, -Math.PI / 2], fire: [255, -95, Math.PI / 2] }[k]; Object.assign(DV, { x: P0[0], z: P0[1], h: P0[2], v: 0, kind: k });
+      pad.style.display = "block"; topB.style.display = "flex"; hud.style.display = "block";
+      holdBtn("◀", "", "left:10px;bottom:0;width:70px;height:70px", "L"); holdBtn("▶", "", "left:88px;bottom:0;width:70px;height:70px", "R");
+      holdBtn("⛽", "gas", "right:10px;bottom:0;width:80px;height:84px", "G"); holdBtn("🛑", "brake/rev", "right:98px;bottom:0;width:70px;height:70px", "B");
+      if (k === "fire") { holdBtn("💦", "water", "right:10px;bottom:94px;width:80px;height:66px", "W"); }
+      tapBtn(k === "fire" ? "🚨 Siren" : k === "follow" ? "🟡 Beacon" : "🔔 Bell", () => { V.siren = !V.siren; if (k !== "fire") { ding(); V.siren = false; } });
+      tapBtn("📯 Horn", () => horn());
+      if (k === "fire") tapBtn("🔥 Start engine fire", () => trigger("fire"));
+      toast({ follow: "🟡 Follow-Me car: lead the planes around the apron!", bus: "🚌 Airport bus: drive passengers to the remote stands", fire: "🚒 Fire truck: hold 💦 for the water cannon" }[k]);
+    };
+    const limitOK = (x, z) => { if (x < -295 || x > 960 || z < -345 || z > 2750) return false; if (x < 82 && z > -49) return false; if (x < 312 && z > 9) return false; if (Math.abs(x - 330) < 19 && Math.abs(z + 10) < 13) return false; return true; };
+    const driveStep = (dt) => {
+      const d = DEF[DV.kind]; const steer = (kd("R") || kd("ArrowRight") || kd("KeyD") ? 1 : 0) - (kd("L") || kd("ArrowLeft") || kd("KeyA") ? 1 : 0);
+      const gas = kd("G") || kd("ArrowUp") || kd("KeyW"), brk = kd("B") || kd("ArrowDown") || kd("KeyS");
+      if (gas) DV.v = Math.min(d.max, DV.v + d.acc * dt); else if (brk) DV.v = DV.v > 0.3 ? Math.max(0, DV.v - 12 * dt) : Math.max(-5, DV.v - 3 * dt); else DV.v *= Math.pow(0.6, dt);
+      DV.h -= steer * dt * DV.v / (d.back * 0.45) * 1.0; const f = fwd(DV.h); const nx = DV.x + f[0] * DV.v * dt, nz = DV.z + f[1] * DV.v * dt;
+      if (limitOK(nx, nz)) { DV.x = nx; DV.z = nz; } else { if (Math.abs(DV.v) > 6) { buzz(); toast("💥 Bonk! Careful around the terminal", 1.5); } DV.v = 0; }
+      look(DV.x - f[0] * d.back, 5.5 + d.back * 0.28, DV.z - f[1] * d.back, DV.x + f[0] * 6, 2.2, DV.z + f[1] * 6);
+      cannon = DV.kind === "fire" && !!(kd("W") || kd("Space"));
+      if (cannon) for (let i = 0; i < 3; i++) { const sx = (Math.random() - 0.5) * 2.2; drops.push({ x: DV.x + f[0] * 3.2, y: 3.5, z: DV.z + f[1] * 3.2, vx: f[0] * 26 + (-f[1]) * sx + DV.v * f[0], vy: 5 + Math.random() * 2.5, vz: f[1] * 26 + f[0] * sx + DV.v * f[1], t: 0 }); }
+      if (drops.length > 180) drops.splice(0, drops.length - 180);
+      const kmh = Math.round(Math.abs(DV.v) * 3.6); const cell = (l, v) => "<div>" + v + "<small>" + l + "</small></div>";
+      inst.innerHTML = cell("km/h", kmh) + cell("VEHICLE", { follow: "🟡", bus: "🚌", fire: "🚒" }[DV.kind]) + (DV.kind === "fire" ? cell("FIRE", FIRE.on ? Math.ceil(FIRE.hp) + "%" : "—") : cell("⭐", V.pts));
+      let ht = d.name + ": ⛽ gas · 🛑 brake · ◀ ▶ steer"; if (DV.kind === "fire" && FIRE.on) { const dd = Math.hypot(FIRE.x - DV.x, FIRE.z - DV.z); const ang = Math.atan2(FIRE.x - DV.x, -(FIRE.z - DV.z)) + DV.h; const a = ((ang % 6.283) + 6.283) % 6.283; ht = dd > 30 ? "🔥 Fire at stand — " + (a < 0.35 || a > 5.93 ? "⬆️ ahead" : a < 3.14 ? "➡️ right" : "⬅️ left") + " · " + Math.round(dd) + " m" : "💦 HOLD the water cannon on the flames!"; }
+      else if (DV.kind === "bus") ht = "🚌 Drive to the planes on the remote stands (east apron)"; hint.textContent = ht;
+      sg("jet", 0.02 + Math.abs(DV.v) / d.max * 0.05); if (SND.jet && SND.ready) SND.jet.fl.frequency.value = 250 + Math.abs(DV.v) * 20;
+      if (DV.kind === "bus") { for (const st of [[200, -150], [250, -150], [150, -220], [210, -230], [-150, -260], [-220, -110]]) { const key = "bus" + st[0]; if (Math.hypot(DV.x - st[0] + 16, DV.z - st[1] + 6) < 14 && Math.abs(DV.v) < 2 && !V[key]) { V[key] = 1; addPts(150, "🚌 Passengers delivered to the plane!"); ding(); } } }
+    };
+    // ---------- 🔥 ENGINE FIRE ----------
+    const FIRE = { on: false, hp: 100, x: 205.9, y: 1.85, z: -152.4 };
+    // ---------- AI traffic for ATC ----------
+    const AT = { list: [], t: 0, next: 4, seq: 0 };
+    const codes = ["FI204 London", "FI614 New York", "OG110 Copenhagen", "FI532 Paris", "W61714 Budapest", "U22340 Gatwick", "FI450 London", "SK596 Oslo", "OG901 Boston", "FI318 Stockholm", "LH865 Frankfurt", "AY992 Helsinki"];
+    const atNew = () => { const dep = Math.random() < 0.55 && !AT.list.some(a => a.ph === "gate" || a.ph === "reqPush"); const code = codes[AT.seq++ % codes.length]; const sx = [-120, -40, 60, 120][AT.seq % 4];
+      if (dep) AT.list.push({ code, dep: true, ph: "reqPush", t: 0, wait: 0, x: sx, z: -110, y: 0, h: Math.PI, v: 0, i: AT.seq % 3, wp: 0, path: [[sx, -150], [sx, -280], [300, -280], [860, -280]] });
+      else AT.list.push({ code, dep: false, ph: "reqLand", t: 0, wait: 0, x: RW1.x, z: -5200, y: 300, h: Math.PI, v: 75, i: AT.seq % 3, wp: 0 }); };
+    const rwBusy = (me) => AT.list.some(a => a !== me && (a.ph === "roll" || a.ph === "final" && a.z > -1500 || a.ph === "rollout"));
+    const atStep = (dt) => {
+      AT.t += dt; if (V.mode === "staff" && V.sub === "atc") { AT.next -= dt; if (AT.next <= 0 && AT.list.length < 4) { atNew(); AT.next = 14 + Math.random() * 10; tone(880, 0, 0.1, "sine", 0.08); } }
+      for (let i = AT.list.length - 1; i >= 0; i--) { const a = AT.list[i]; a.t += dt; const f = fwd(a.h);
+        if (a.ph === "reqPush" || a.ph === "reqTO" || a.ph === "reqLand") { a.wait += dt; if (a.wait > 32 && !a.warned) { a.warned = 1; addPts(-50, "😠 " + a.code.split(" ")[0] + " is tired of waiting!"); } }
+        if (a.ph === "reqLand" || a.ph === "final" || a.ph === "around") { a.z += a.v * dt; const gs = Math.max(0, (RW1.zN + 80 - a.z) * 0.052); a.y = a.ph === "around" ? a.y + 12 * dt : a.ph === "reqLand" ? Math.max(gs, Math.min(a.y, 300)) : gs;
+          if (a.ph === "reqLand" && a.z > -1300) { a.ph = "around"; addPts(-100, "🔄 " + a.code.split(" ")[0] + " going around — no landing clearance"); }
+          if (a.ph === "final" && a.z > RW1.zN + 80) { a.ph = "rollout"; a.y = 0; }
+          if (a.ph === "around" && a.y > 500) { AT.list.splice(i, 1); continue; } }
+        else if (a.ph === "rollout") { a.v = Math.max(9, a.v - 3.2 * dt); a.z += a.v * dt; if (a.v <= 9.2) { a.ph = "exit"; } }
+        else if (a.ph === "exit") { a.h = Math.PI / 2; a.x -= 12 * dt; a.z += 2 * dt; if (a.x < RW1.x - 110) { addPts(150, "✅ " + a.code.split(" ")[0] + " landed and vacated the runway"); AT.list.splice(i, 1); continue; } }
+        else if (a.ph === "push") { a.z -= 2.4 * dt; a.h += 0.08 * dt; if (a.t > 9) { a.ph = "taxi"; a.t = 0; a.h = Math.PI; } }
+        else if (a.ph === "taxi") { const t = a.path[a.wp]; if (!t) { a.ph = "reqTO"; a.wait = 0; a.warned = 0; tone(880, 0, 0.1, "sine", 0.08); continue; } const dx = t[0] - a.x, dz = t[1] - a.z, d = Math.hypot(dx, dz); if (d < 3) { a.wp++; continue; } const th = Math.atan2(-dx, -dz); let da = th - a.h; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; a.h += da * Math.min(1, dt * 2); a.x += dx / d * 14 * dt; a.z += dz / d * 14 * dt; }
+        else if (a.ph === "lineup") { const dx = RW1.x - a.x, dz = -262 - a.z, d = Math.hypot(dx, dz); if (d < 2) { a.ph = "roll"; a.h = Math.PI; a.v = 0; } else { a.h = Math.atan2(-dx, -dz); a.x += dx / d * 10 * dt; a.z += dz / d * 10 * dt; } }
+        else if (a.ph === "roll") { a.v += 2.6 * dt; a.z += a.v * dt; if (a.v > 70) a.y += (a.v - 70) * 0.6 * dt + a.y * 0.12 * dt + 0.5 * dt; if (a.y > 600) { addPts(200, "🛫 " + a.code.split(" ")[0] + " airborne — nice work, controller!"); AT.list.splice(i, 1); continue; } }
+        void f; }
+    };
+    const atClear = (a) => {
+      if (a.ph === "reqPush") { a.ph = "push"; a.t = 0; addPts(100, "✅ " + a.code.split(" ")[0] + " pushback approved"); }
+      else if (a.ph === "reqTO") { if (rwBusy(a)) { addPts(-150, "⚠️ RUNWAY CONFLICT! Someone is landing — wait next time"); buzz(); return; } a.ph = "lineup"; addPts(100, "✅ " + a.code.split(" ")[0] + " cleared for takeoff runway 19"); }
+      else if (a.ph === "reqLand") { if (AT.list.some(b => b !== a && (b.ph === "roll" || b.ph === "lineup"))) { addPts(-150, "⚠️ RUNWAY CONFLICT! A plane is taking off"); buzz(); return; } a.ph = "final"; addPts(100, "✅ " + a.code.split(" ")[0] + " cleared to land runway 19"); }
+      ding(); renderATC(true);
+    };
+    let atcHtml = "";
+    const renderATC = (force) => { if (!(V.mode === "staff" && V.sub === "atc")) return; const reqs = AT.list.filter(a => a.ph === "reqPush" || a.ph === "reqTO" || a.ph === "reqLand");
+      const key = reqs.map(a => a.code + a.ph).join("|") + "|" + AT.list.length + "|" + V.pts; if (!force && key === atcHtml) return; atcHtml = key;
+      const head = mk("div", "v16ghead"); head.innerHTML = "<span>🗼 KEF Tower · " + AT.list.length + " planes</span><span>⭐ " + V.pts + "</span>"; const kids = [head];
+      if (!reqs.length) kids.push(mk("div", "v16req", "📻 Quiet frequency… watch your planes. New calls coming."));
+      for (const a of reqs.slice(0, 3)) { const r = mk("div", "v16req"); const t = mk("div"); t.innerHTML = "<b>" + a.code + "</b><br>" + (a.ph === "reqPush" ? "At the gate · requests pushback" : a.ph === "reqTO" ? "Holding short rwy 19 · ready for takeoff" : "On final rwy 19 · requests landing"); const b = mk("button", "ok", a.ph === "reqPush" ? "Approve" : a.ph === "reqTO" ? "Cleared ✈️" : "Land 🛬"); b.addEventListener("click", (e) => { e.stopPropagation(); audio(); atClear(a); }); r.appendChild(mk("span", "", a.ph === "reqLand" ? "🛬" : a.ph === "reqTO" ? "🛫" : "🚜")); r.appendChild(t); r.appendChild(b); kids.push(r); }
+      game.replaceChildren(...kids); };
+    // ---------- 🧑‍✈️ STAFF ----------
+    const R = (a) => a[Math.floor(Math.random() * a.length)];
+    const NAMES = ["Anna Jónsdóttir", "Ben Carter", "Sofia Rossi", "Lukas Müller", "Emma Smith", "Kenji Sato", "Freya Olsen", "Mateo García", "Chloé Martin", "Omar Haddad", "Mia Kowalska", "Jón Gunnarsson", "Dominik Novak"];
+    const FACES = ["🧑", "👩", "👨", "👵", "👴", "🧔", "👱‍♀️", "👩‍🦰", "🧑‍🦱", "👲", "🧕", "👨‍🦳"];
+    const DESTS = ["London", "Paris", "New York", "Copenhagen", "Oslo", "Boston", "Berlin", "Tenerife", "Toronto", "Stockholm"];
+    let st = { n: 0, score: 0, cur: null, t0: 0, lim: 0 };
+    const startStaff = (k) => { st = { n: 0, score: 0, cur: null, t0: 0, lim: 0 }; game.style.display = "block";
+      if (k === "checkin") { S.x = -96.5; S.y = L2; S.z = 36.5; S.yaw = 0.62; S.pitch = -0.05; S.fly = false; }
+      if (k === "xray") { S.x = -28; S.y = L2; S.z = 37; S.yaw = 1.1; S.pitch = -0.08; S.fly = false; }
+      if (k === "pass") { S.x = -24; S.y = L2; S.z = -183.4; S.yaw = Math.PI; S.pitch = -0.04; S.fly = false; }
+      if (k === "atc") { AT.list.length = 0; AT.next = 1.5; atNew(); setTimeout(() => { if (V.sub === "atc") atNew(); }, 6000); radar.style.display = "block"; V.cam = 0; tapBtn("👀 Apron / Runway", () => { V.cam = (V.cam + 1) % 3; }); topB.style.display = "flex"; atcHtml = ""; renderATC(true); toast("🗼 You're in the KEF control tower! Clear planes for pushback, takeoff and landing"); return; }
+      topB.style.display = "flex"; nextRound(); };
+    const finishShift = () => { const k = V.sub; game.replaceChildren(); const h3 = mk("h3", "", "🏁 Shift complete!"); const p = mk("p", "", "You scored " + st.score + " points as " + { checkin: "Check-in Agent", xray: "Security Officer", pass: "Passport Officer" }[k] + "."); const row = mk("div", "row"); const a = mk("button", "ok", "▶ Another shift"); a.addEventListener("click", (e) => { e.stopPropagation(); startStaff(k); }); const b = mk("button", "no", "🚶 Exit"); b.addEventListener("click", (e) => { e.stopPropagation(); leave(); }); row.appendChild(a); row.appendChild(b); game.appendChild(h3); game.appendChild(p); game.appendChild(row); chime(); };
+    const judge = (good, msgOk, msgBad) => { clearTimeout(V.gTimer); st.onTimeout = null; if (good) { st.score += 100; addPts(100, msgOk); ding(); } else { st.score -= 50; addPts(-50, msgBad); buzz(); } st.n++; V.gTimer = setTimeout(() => { if (V.mode === "staff") nextRound(); }, 900); game.querySelectorAll(".row button").forEach(b => { b.disabled = true; b.style.opacity = "0.5"; }); };
+    const nextRound = () => { const k = V.sub; if (st.n >= 8) { finishShift(); return; } game.replaceChildren(); const head = mk("div", "v16ghead"); head.innerHTML = "<span>" + { checkin: "🧳 Check-in desk", xray: "🛃 X-ray scanner", pass: "🛂 Passport control" }[k] + " · " + (st.n + 1) + "/8</span><span>⭐ " + st.score + "</span>"; game.appendChild(head);
+      const row = mk("div", "row"); const btn = (cls, t, fn) => { const b = mk("button", cls, t); b.addEventListener("click", (e) => { e.stopPropagation(); audio(); fn(); }); row.appendChild(b); };
+      if (k === "checkin") { const name = R(NAMES); const bad = Math.random(); const kg = bad < 0.3 ? 24 + Math.floor(Math.random() * 9) : 8 + Math.floor(Math.random() * 15); const wrong = bad > 0.8; const tk = wrong ? R(NAMES.filter(n => n !== name)) : name; const dest = R(DESTS); const fl = "FI" + (200 + Math.floor(Math.random() * 700));
+        const c = mk("div", "v16card"); c.innerHTML = "<div class='ph'>" + R(FACES) + "</div><div><b>🎫 " + fl + " → " + dest + "</b><br>Ticket name: <b>" + tk + "</b><br>Passport: <b>" + name + "</b><br>🧳 Bag on scale: <b style='color:" + (kg > 23 ? "#c8102e" : "#1c7a3a") + "'>" + kg + " kg</b> <small>(max 23 kg)</small></div>"; game.appendChild(c);
+        btn("ok", "✅ Check in", () => judge(!wrong && kg <= 23, "🏷️ Bag tagged to " + dest + "!", wrong ? "❌ Names didn't match!" : "❌ That bag was too heavy!")); btn("mid", "💳 Heavy fee", () => judge(!wrong && kg > 23, "💳 Overweight fee paid, bag tagged", "❌ Wrong choice")); btn("no", "⛔ Names differ", () => judge(wrong, "👮 Good catch — wrong ticket!", "❌ The names matched")); }
+      else if (k === "xray") { const ok = ["👕", "👟", "📚", "🎧", "🧸", "📷", "🕶️", "🧦", "🪥", "💻", "🍫", "🧢", "👗", "🎮"]; const bad = ["🔪", "✂️", "🔫", "🧨", "🪓", "🔨"]; const isBad = Math.random() < 0.42; const items = []; const n = 4 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) items.push(R(ok)); if (isBad) items[Math.floor(Math.random() * n)] = R(bad);
+        const xr = mk("div", "v16xray"); const bag = mk("div", "v16bag"); bag.style.left = "-230px"; items.forEach((it, i) => { const s = mk("span", "", it); s.style.left = (12 + (i % 3) * 58 + Math.random() * 14) + "px"; s.style.top = (8 + Math.floor(i / 3) * 48 + Math.random() * 10) + "px"; s.style.transform = "rotate(" + Math.round(Math.random() * 80 - 40) + "deg)"; bag.appendChild(s); }); xr.appendChild(bag); game.appendChild(xr); setTimeout(() => { bag.style.left = "calc(50% - 100px)"; }, 30);
+        const tb = mk("div", "v16timer"); tb.style.width = "100%"; game.appendChild(tb); st.t0 = performance.now(); st.lim = 7000; st.tb = tb; st.onTimeout = () => judge(false, "", "⏰ Too slow — the belt jammed!");
+        tone(120, 0, 0.8, "sawtooth", 0.03); btn("ok", "✅ Clear bag", () => judge(!isBad, "🟢 Bag cleared", "🔴 You missed a forbidden item!")); btn("no", "🔍 Search bag", () => judge(isBad, "🚫 Forbidden item found! Confiscated", "😅 Nothing bad in there — passenger missed the flight")); }
+      else if (k === "pass") { const name = R(NAMES); const face = R(FACES); const r = Math.random(); const expired = r < 0.25, mism = r >= 0.25 && r < 0.45; const yr = expired ? 2019 + Math.floor(Math.random() * 7) : 2027 + Math.floor(Math.random() * 8); const pf = mism ? R(FACES.filter(f => f !== face)) : face; const flag = R(["🇮🇸", "🇬🇧", "🇺🇸", "🇩🇪", "🇵🇱", "🇫🇷", "🇯🇵", "🇪🇸", "🇳🇴", "🇨🇦"]);
+        const c = mk("div", "v16card"); c.innerHTML = "<div style='text-align:center'><div class='ph'>" + face + "</div><small>traveller</small></div><div style='flex:1;background:#14306b;color:#fff;border-radius:10px;padding:8px'><b>" + flag + " PASSPORT</b><div style='display:flex;gap:8px;align-items:center;margin-top:4px'><span style='font-size:34px;background:#e8e2d4;border-radius:6px;padding:0 3px'>" + pf + "</span><div style='font-size:12px'>" + name + "<br>Expires: <b>12 / " + yr + "</b><br><small>Today: 17 Dec 2026</small></div></div></div>"; game.appendChild(c);
+        btn("ok", "🛂 STAMP", () => { stampSfx(); judge(!expired && !mism, "✅ Stamped! Have a good trip", expired ? "❌ That passport was expired!" : "❌ The photo didn't match!"); }); btn("no", "⛔ DENY", () => judge(expired || mism, expired ? "👮 Expired passport stopped!" : "👮 Photo mismatch caught!", "😢 That passport was fine")); }
+      game.appendChild(row); };
+    // ---------- 🚨 EVENTS ----------
+    let snowSave = null;
+    const BLIZ = PRESETS.findIndex(p => p.name === "Blizzard");
+    const trigger = (k) => { initSnd();
+      if (k === "evac") { if (!S.alarm) setAlarm(true); V.ev.evac = true; red.style.display = "block"; showBanner("🚨 FIRE EVACUATION · Shutters down · Everyone to the exits!", null, null, 6); }
+      else if (k === "snow") { if (!V.ev.snow) { V.ev.snow = true; snowSave = { preset: S.preset, msg: S.boardMsg, est: flights.map(f => f.est) }; S.preset = BLIZ >= 0 ? BLIZ : 3; bWx.textContent = PRESETS[S.preset].icon; for (const f of flights) if (f.time > S.clock - 10) f.est = f.time + 20 + Math.floor(Math.random() * 6) * 10; S.boardMsg = "❄️ SNOWSTORM · De-icing · Delays expected"; refresh(false); chime(); showBanner("🌨️ Blizzard! Visibility is low — flights delayed for de-icing", null, null, 5); } }
+      else if (k === "gate") { const up = sorted().filter(f => fTime(f) > S.clock + 15); const f = S.mode === "mission" ? myFlight() : (up.length ? R(up.slice(0, 8)) : flights[0]); const old = f.gate; const opts = gateIds.filter(g => g !== old); f.gate = R(opts); refresh(false); save(); chime(); setTimeout(() => chime(), 900); showBanner("📢 GATE CHANGE: " + f.code + " to " + f.dest + " now departs from gate " + f.gate + " (was " + old + ")", null, null, 7); S.score += 25; }
+      else if (k === "fire") { FIRE.on = true; FIRE.hp = 100; bell(); showBanner("🔥 ENGINE FIRE on the PLAY plane at the east remote stand!", V.mode === "drive" && V.sub === "fire" ? "" : "🚒 Drive the Fire Truck", () => enter("drive", "fire"), 9); }
+    };
+    const clearAll = () => { if (S.alarm) setAlarm(false); V.ev.evac = false; red.style.display = "none"; if (V.ev.snow && snowSave) { S.preset = snowSave.preset; S.boardMsg = snowSave.msg; flights.forEach((f, i) => { if (i < snowSave.est.length) f.est = snowSave.est[i]; }); bWx.textContent = PRESETS[S.preset].icon; refresh(false); } V.ev.snow = false; FIRE.on = false; banner.style.display = "none"; toast("✅ All events cleared"); };
+    // ---------- 🎮 sheet ----------
+    const openSheet = () => { initSnd(); sheet.replaceChildren(); const add = (e) => { sheet.appendChild(e); return e; };
+      const hd = mk("div", "v16ghead"); hd.innerHTML = "<h3>🎮 Play</h3><span>⭐ " + S.score + "</span>"; add(hd); add(mk("p", "", "Jump straight into the action. Tap 🚶 Exit any time to walk again."));
+      const grid = (items) => { const g = mk("div", "v16grid"); for (const [t, s, fn, cls] of items) { const b = mk("button", "v16b " + (cls || "")); b.innerHTML = t + (s ? "<small>" + s + "</small>" : ""); b.addEventListener("click", (e) => { e.stopPropagation(); audio(); fn(); }); g.appendChild(b); } add(g); };
+      grid([["✈️ Fly a Plane", "Pushback · taxi · takeoff · land", () => enter("plane"), "big"]]);
+      add(mk("div", "v16sec", "🧑‍✈️ Work as staff")); grid([["🧳 Check-in Agent", "bags & tickets", () => enter("staff", "checkin")], ["🛃 X-Ray Security", "spot forbidden items", () => enter("staff", "xray")], ["🛂 Passport Officer", "stamp or deny", () => enter("staff", "pass")], ["🗼 ATC Tower", "clear planes", () => enter("staff", "atc")]]);
+      add(mk("div", "v16sec", "🚒 Drive an apron vehicle")); grid([["🟡 Follow-Me Car", "", () => enter("drive", "follow")], ["🚌 Airport Bus", "", () => enter("drive", "bus")], ["🚒 Fire Truck", "siren & water cannon", () => enter("drive", "fire"), "red"], ["🔊 Sounds: " + (V.sound ? "ON" : "OFF"), "chimes · jets · wind", () => { setSound(!V.sound); openSheet(); }, V.sound ? "on" : ""]]);
+      add(mk("div", "v16sec", "🚨 Events & emergencies")); grid([["🚨 Fire Evacuation", "alarm · shutters", () => { closeSheet(); trigger("evac"); }, "red"], ["🌨️ Snowstorm", "blizzard · delays", () => { closeSheet(); trigger("snow"); }], ["📢 Gate Change", "sudden PA call", () => { closeSheet(); trigger("gate"); }], ["🔥 Engine Fire", "put it out!", () => { closeSheet(); trigger("fire"); }, "red"], ["🎲 Random events: " + (V.random ? "ON" : "OFF"), "surprises every ~2 min", () => { V.random = !V.random; V.randT = 60; openSheet(); }, V.random ? "on" : ""], ["✅ Clear all events", "", () => { closeSheet(); clearAll(); }]]);
+      grid([["🚶 Back to Walking", "", () => { closeSheet(); leave(); }, "big"]]);
+      sheet.style.display = "block"; sheet.scrollTop = 0; };
+    const closeSheet = () => { sheet.style.display = "none"; };
+    root.addEventListener("pointerdown", (e) => { if (sheet.style.display === "block" && !sheet.contains(e.target) && e.target !== bPlay) closeSheet(); }, true);
+    // ---------- busier terminal: extra crowds, boarding queues, arrivals walk-in ----------
+    { const qr = rnd(1616); const P = (x, y, z, ry, bag) => { const p = mkP(x, y, z, 2); p.ry = ry; if (!bag) p.bag = null; return p; };
+      for (const id of ["D15", "D16", "D24", "C13", "A11", "A6", "A2"]) { const g = w.gates.find(q => q.id === id); if (!g) continue; let fx = g.door[0] - g.x, fz = g.door[2] - g.z; const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L; for (let i = 0; i < 10; i++) { const d = 4.2 + i * 0.62; P(g.x - fx * d + (qr() - 0.5) * 0.25 + (Math.abs(fz) > Math.abs(fx) ? 1.6 : 0), g.y, g.z - fz * d + (Math.abs(fx) > Math.abs(fz) ? 1.6 : 0), Math.atan2(fx, fz) + Math.PI, qr() < 0.6); } }
+      for (let i = 0; i < 70; i++) { const n = 14 + Math.floor(qr() * 15); const nd = NODES[n]; mkP(nd[0] + (qr() - 0.5) * 5, nd[1], nd[2] + (qr() - 0.5) * 5, 0, n); }
+      for (let i = 0; i < 24; i++) { const n = [14, 15, 16, 56, 57][Math.floor(qr() * 5)]; const nd = NODES[n]; mkP(nd[0] + (qr() - 0.5) * 4, nd[1], nd[2] + (qr() - 0.5) * 4, 0, n); }
+      const AP = [[52.8, -49], [53, -44], [53.5, -36], [52.5, -27], [50, -17], [48, -12.6], [48, -7], [54, 2], [60, 9], [66, 14]];
+      for (let i = 0; i < 34; i++) { const p = mkP(52.8, 0, -49, 0); p.pth = AP; p.pi = Math.floor(qr() * (AP.length - 1)); const a = AP[p.pi], b = AP[p.pi + 1], f = qr(); p.x = a[0] + (b[0] - a[0]) * f + (qr() - 0.5) * 1.5; p.z = a[1] + (b[1] - a[1]) * f; p.pox = (qr() - 0.5) * 2.4; p.pi++; p.bag = qr() < 0.8 ? p.bag || pick(bags) : null; p.belt = qr() < 0.5; }
+    }
+    const walkPath = (p, dt) => { if (p.wait > 0) { p.wait -= dt; return; } const t = p.pth[p.pi]; const tx = t[0] + p.pox, tz = t[1]; const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d < 0.35) { p.pi++; if (p.pi === 4 && p.belt) p.wait = 4 + Math.random() * 6; if (p.pi >= p.pth.length) { p.pi = 1; p.x = p.pth[0][0] + p.pox * 0.6; p.z = p.pth[0][1]; } return; } const sp = (p.evac ? 2.4 : p.speed) * dt; p.x += dx / d * sp; p.z += dz / d * sp; const tr = Math.atan2(-dx, -dz); let da = tr - p.ry; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; p.ry += da * Math.min(1, dt * 8); p.ph += sp * 3.2; };
+    // ---------- apron buses (terminal bus gates <-> remote stands) ----------
+    const BUSR = [[[-60, -207], [-60, -232], [140, -232], [140, -214], [136, -214]], [[55, -57], [55, -120], [184, -120], [184, -144]], [[-30, -207], [-30, -250], [-166, -250], [-166, -266]], [[70, -57], [70, -100], [234, -100], [234, -144]], [[-100, -207], [-100, -120], [-236, -120], [-236, -116]]];
+    const pathAt = (pts, s) => { let L = 0; const seg = []; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a, b, l]); L += l; } const per = 2 * L + 24; let u = ((s % per) + per) % per; let rev = false; if (u < 12) u = 0; else if (u < L + 12) u -= 12; else if (u < L + 24) u = L; else { u = 2 * L + 24 - u; rev = true; } for (const [a, b, l] of seg) { if (u <= l) { const f = u / l; const dx = (b[0] - a[0]) * (rev ? -1 : 1), dz = (b[1] - a[1]) * (rev ? -1 : 1); return [a[0] + (b[0] - a[0]) * f, b[1] - (b[1] - a[1]) * (1 - f), Math.atan2(-dx, -dz)]; } u -= l; } const e = seg[seg.length - 1]; return [e[1][0], e[1][1], Math.atan2(-(e[1][0] - e[0][0]) * (rev ? -1 : 1), -(e[1][1] - e[0][1]) * (rev ? -1 : 1))]; };
+    // ---------- per-frame ----------
+    V.ctl = () => !!V.mode;
+    V.walk = walkPath;
+    V.update = (dt) => {
+      if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) banner.style.display = "none"; }
+      if (V.ev.evac && !S.alarm) { V.ev.evac = false; red.style.display = "none"; }
+      atStep(dt);
+      if (V.mode === "plane") planeStep(dt); else if (V.mode === "drive") driveStep(dt);
+      else if (V.mode === "staff" && V.sub === "atc") { const views = [[322, 46, -10, 60, 0, -170], [338, 46, -10, 900, 0, 450], [338, 47, -16, 900, 0, -800]]; const v = views[V.cam]; look(v[0], v[1], v[2], v[3], v[4], v[5]); renderATC(false);
+        const dots = [mk("i", "rw")]; dots[0].style.cssText = "left:" + (66 + (RW1.x - 330) / 40) + "px;top:" + (66 + (-327 + 10) / 40) + "px;height:" + (3054 / 40) + "px"; for (const a of AT.list) { const d = mk("i"); const px = 66 + (a.x - 330) / 40, pz = 66 + (a.z + 10) / 40; if (px < 0 || px > 132 || pz < 0 || pz > 132) continue; d.style.left = px + "px"; d.style.top = pz + "px"; if (a.ph.indexOf("req") === 0) d.style.background = "#ffd23a"; dots.push(d); } if ((S.t * 4 | 0) % 2 === 0) radar.replaceChildren(...dots); }
+      else if (V.mode === "staff" && st.tb && st.lim && st.onTimeout && game.contains(st.tb)) { const r = 1 - (performance.now() - st.t0) / st.lim; st.tb.style.width = Math.max(0, r * 100) + "%"; if (r <= 0) { const fn = st.onTimeout; st.onTimeout = null; fn(); } }
+      if (V.random && S.phase === "play") { V.randT -= dt; if (V.randT <= 0) { V.randT = 80 + Math.random() * 60; const k = R(["gate", "gate", "fire", "snow", "evac"]); if (k === "snow" && V.ev.snow) clearAll(); else if (k === "evac") { trigger("evac"); setTimeout(() => { if (V.ev.evac) { setAlarm(false); V.ev.evac = false; red.style.display = "none"; } }, 20000); } else trigger(k); } }
+      // fire / water
+      if (FIRE.on && FIRE.hp <= 0) { FIRE.on = false; addPts(500, "🔥➡️💨 FIRE OUT! You saved the plane, firefighter!"); ding(); showBanner("✅ Engine fire extinguished — great job!", null, null, 4); }
+      for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.t += dt; d.vy -= 9.8 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; if (d.y < 0 || d.t > 2.2) { drops.splice(i, 1); continue; } if (FIRE.on && Math.abs(d.x - FIRE.x) < 5 && Math.abs(d.z - FIRE.z) < 5 && d.y < 7) { FIRE.hp -= dt * 1.1 * 10; drops.splice(i, 1); } }
+      // sounds
+      if (SND.ready) { const indoor = !S.fly && S.y < 12 && !V.mode || (V.mode === "staff" && V.sub !== "atc"); sg("mur", indoor ? 0.05 + Math.min(0.03, people.length / 30000) : 0.004); sg("wind", PRESETS[S.preset].snow > 0 ? (indoor ? 0.025 : 0.11) : 0); if (V.mode !== "plane" && V.mode !== "drive") sg("jet", indoor ? 0.004 : 0.018);
+        if (V.siren || (FIRE.on && V.mode === "drive" && V.sub === "fire" && V.siren)) { sg("sir", 0.05); try { SND.sir.o.frequency.setValueAtTime(700 + 400 * (0.5 + 0.5 * Math.sin(S.t * 5)), ac.currentTime); } catch (e) { /* */ } } else sg("sir", 0); }
+      V.wind = PRESETS[S.preset].name === "Blizzard" ? 1 : 0;
+    };
+    V.dyn = (dyn) => { if (V.mode === "plane") dyn.push({ i: 0, m: mC(mT(PL.x, PL.y, PL.z), mRY(PL.h), mRX(PL.pitch), mRZ(-PL.roll)) }); for (const a of AT.list) { if (a.ph === "gate") continue; dyn.push({ i: a.i, m: mC(mT(a.x, a.y, a.z), mRY(a.h), mRX(a.y > 0 && (a.ph === "roll") ? -0.12 : 0)) }); } };
+    V.draw = (draw) => {
+      const near = (x, z, R2) => S.fly || Math.hypot(x - S.x, z - S.z) < R2;
+      for (let i = 0; i < BUSR.length; i++) { const p = pathAt(BUSR[i], S.t * 6.5 + i * 57); if (near(p[0], p[1], 260)) draw(M.bus, mC(mT(p[0], 0, p[1]), mRY(p[2]))); }
+      if (V.mode === "drive") { const m = mC(mT(DV.x, 0, DV.z), mRY(DV.h)); draw(M[DV.kind], m); if ((V.siren || DV.kind === "follow") && Math.sin(S.t * 14) > 0) draw(M.core, mC(m, mT(DV.kind === "fire" ? 0.6 : 0, DV.kind === "fire" ? 3.3 : 2.6, DV.kind === "fire" ? -3.3 : 0.3), mS(0.4, 0.25, 0.45))); }
+      else if (near(255, -95, 300)) draw(M.fire, mC(mT(255, 0, -95), mRY(Math.PI / 2)));
+      for (const d of drops) draw(M.drop, mC(mT(d.x, d.y, d.z), mS(0.55, 0.55, 0.55)));
+      if (FIRE.on && near(FIRE.x, FIRE.z, 900)) { const s = 0.35 + 0.65 * Math.max(0, FIRE.hp) / 100; for (let i = 0; i < 16; i++) { const ph = (S.t * 1.6 + i * 0.37) % 1; const jx = Math.sin(i * 7.1 + S.t * 3) * 1.1 * s, jz = Math.cos(i * 3.7 + S.t * 2.6) * 1.1 * s; const sz = (1 - ph) * 1.7 * s + 0.2; draw(i % 3 ? M.flame : M.core, mC(mT(FIRE.x + jx, FIRE.y + ph * 4.5 * s, FIRE.z + jz), mRY(i + S.t), mS(sz, sz * 1.3, sz))); }
+        for (let i = 0; i < 12; i++) { const ph = (S.t * 0.35 + i / 12) % 1; const sz = 1 + ph * 5 * s; draw(M.smoke, mC(mT(FIRE.x + Math.sin(i * 2.3) * 2 + ph * 9, FIRE.y + 4 + ph * 28 * s, FIRE.z + Math.cos(i * 1.7) * 2 + ph * 4), mRY(i), mS(sz, sz * 0.8, sz))); } }
+      else if (!FIRE.on && FIRE.hp <= 0 && near(FIRE.x, FIRE.z, 300)) { for (let i = 0; i < 6; i++) draw(M.foam, mC(mT(FIRE.x + Math.sin(i * 2.1) * 2.2, 0.15, FIRE.z + Math.cos(i * 1.3) * 2.2), mS(2.2, 0.3, 1.6))); }
+    };
+    V.trigger = trigger; V.enter = enter; V.leave = leave; V.openSheet = openSheet; V.clearAll = clearAll; V.PL = PL; V.DV = DV; V.FIRE = FIRE; V.AT = AT; V.atClear = atClear; V.st = () => st; V.setSound = setSound;
+    return V;
+  })();
+  (window).__kef.V16 = V16;
   raf = requestAnimationFrame(frame);
   return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); if (siren) { try { siren.stop(); } catch (e) { /* */ } } try { if (ac) void ac.close(); } catch (e) { /* */ } host.replaceChildren(); };
 }
